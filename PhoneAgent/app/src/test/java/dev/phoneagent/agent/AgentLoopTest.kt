@@ -411,4 +411,42 @@ class AgentLoopTest {
         assertTrue(loop.state.value.steps[0].screenChanged)
     }
 
+
+    @Test
+    fun `never issues overlapping model requests for one run`() = runTest {
+        var inFlight = 0
+        var maxInFlight = 0
+        var calls = 0
+        val backend = object : LlmBackend {
+            override suspend fun complete(
+                messages: List<ChatMessage>,
+                temperature: Double,
+                maxTokens: Int
+            ): ChatCompletionResponse {
+                inFlight += 1
+                maxInFlight = maxOf(maxInFlight, inFlight)
+                kotlinx.coroutines.delay(50)
+                inFlight -= 1
+                val reply = if (calls == 0) {
+                    tapWifi
+                } else {
+                    """{"action":"done","params":{"summary":"ok"}}"""
+                }
+                calls += 1
+                return ChatCompletionResponse(
+                    choices = listOf(
+                        ChatCompletionResponse.Choice(message = ChatMessage.assistant(reply))
+                    )
+                )
+            }
+            override val description = "tracker"
+        }
+        val outcome = AgentLoop(
+            backend, FakeScreen(listOf("h1", "h2")), RecordingRunner(), config()
+        ).run()
+        assertTrue(outcome is RunOutcome.Success)
+        assertEquals(2, calls)
+        assertEquals("requests must be strictly sequential", 1, maxInFlight)
+    }
+
 }
