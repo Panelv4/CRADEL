@@ -1,6 +1,24 @@
-> Task :app:compileDebugUnitTestKotlin FAILED
-e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/PromptBenchmarkTest.kt:146:56 Argument type mismatch: actual type is 'kotlin.Int', but 'kotlin.String' was expected.
+> Task :app:compileDebugKotlin FAILED
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/agent/AgentRuntime.kt:73:42 Unresolved reference 'ModelProfiles'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/agent/AgentRuntime.kt:77:21 Unresolved reference 'timeoutMs'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/agent/AgentRuntime.kt:203:42 Unresolved reference 'promptBudgetChars'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/agent/AgentRuntime.kt:204:47 Unresolved reference 'historyKeepVerbatim'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/agent/AgentRuntime.kt:205:39 Unresolved reference 'temperature'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/agent/AgentRuntime.kt:206:43 Unresolved reference 'outputTokenBudget'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/agent/AgentRuntime.kt:208:41 Unresolved reference 'treeBudgetChars'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/llm/OpenAiCompatBackend.kt:112:90 Argument type mismatch: actual type is 'kotlin.String?', but 'kotlin.String' was expected.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/llm/OpenAiCompatBackend.kt:174:56 Argument type mismatch: actual type is 'okhttp3.Response', but 'kotlin.Nothing' was expected.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/llm/OpenAiCompatBackend.kt:186:31 Unresolved reference 'receivedResponseAtMillis'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/llm/OpenAiCompatBackend.kt:186:67 Unresolved reference 'sentRequestAtMillis'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/llm/OpenAiCompatBackend.kt:191:22 Unresolved reference 'body'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/llm/OpenAiCompatBackend.kt:202:23 Unresolved reference 'isSuccessful'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/ui/settings/SettingsScreen.kt:265:40 Unresolved reference 'ModelProfiles'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/ui/settings/SettingsScreen.kt:265:68 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/ui/settings/SettingsScreen.kt:266:25 @Composable invocations can only happen from the context of a @Composable function
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/ui/settings/SettingsScreen.kt:267:73 Unresolved reference 'id'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/ui/settings/SettingsScreen.kt:270:90 Unresolved reference 'id'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/ui/settings/SettingsScreen.kt:273:52 Unresolved reference 'label'.
 * What went wrong:
-Execution failed for task ':app:compileDebugUnitTestKotlin'.
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugUnitTestKotlin'.
-BUILD FAILED in 33s
+Execution failed for task ':app:compileDebugKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugKotlin'.
+BUILD FAILED in 23s
