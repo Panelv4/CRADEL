@@ -1,0 +1,337 @@
+package dev.phoneagent.ui.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import dev.phoneagent.PhoneAgentApp
+import dev.phoneagent.data.AppSettings
+import dev.phoneagent.data.ObservationMode
+import dev.phoneagent.llm.EndpointVerdict
+import dev.phoneagent.llm.LocalOnlyPolicy
+import kotlinx.coroutines.launch
+
+@Composable
+fun SettingsScreen() {
+    val app = PhoneAgentApp.instance
+    val settings by app.settings.settings.collectAsState(initial = AppSettings())
+    val scope = rememberCoroutineScope()
+
+    // Local edit buffers so typing doesn't fight the DataStore flow.
+    var baseUrl by remember(settings.baseUrl) { mutableStateOf(settings.baseUrl) }
+    var modelName by remember(settings.modelName) { mutableStateOf(settings.modelName) }
+    var apiKey by remember { mutableStateOf("") }
+    var showKey by remember { mutableStateOf(false) }
+    var hasKey by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var loadedKeyMask by remember { mutableStateOf<String?>(null) }
+
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        hasKey = app.keys.hasApiKey()
+        loadedKeyMask = app.keys.maskedApiKey()
+    }
+
+    val verdict = LocalOnlyPolicy.check(baseUrl, settings.localOnly)
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("Settings", style = MaterialTheme.typography.headlineSmall)
+
+        // ---------------------------------------------------------------- endpoint
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Model endpoint", style = MaterialTheme.typography.titleMedium)
+
+                OutlinedTextField(
+                    value = baseUrl,
+                    onValueChange = { baseUrl = it },
+                    label = { Text("Base URL") },
+                    singleLine = true,
+                    supportingText = {
+                        Text("llama.cpp in Termux: http://127.0.0.1:8080/v1")
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                when (val v = verdict) {
+                    is EndpointVerdict.Blocked -> Text(
+                        v.reason,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    is EndpointVerdict.Allowed -> Text(
+                        if ((v as EndpointVerdict.Allowed).isLocal) {
+                            "Loopback — local only."
+                        } else {
+                            "Remote host ${(v as EndpointVerdict.Allowed).info.host}."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                OutlinedTextField(
+                    value = modelName,
+                    onValueChange = { modelName = it },
+                    label = { Text("Model name") },
+                    singleLine = true,
+                    supportingText = { Text("Ask llama.cpp / your provider for the exact id") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = apiKey,
+                    onValueChange = { apiKey = it },
+                    label = { Text("API key (optional for local)") },
+                    singleLine = true,
+                    visualTransformation = if (showKey) {
+                        VisualTransformation.None
+                    } else {
+                        PasswordVisualTransformation()
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    supportingText = {
+                        Text(
+                            when {
+                                apiKey.isNotBlank() -> "Will be encrypted with the Android Keystore on save."
+                                loadedKeyMask != null -> "Stored: $loadedKeyMask"
+                                else -> "Not set."
+                            }
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { showKey = !showKey }) {
+                        Text(if (showKey) "Hide" else "Show")
+                    }
+                    if (hasKey) {
+                        OutlinedButton(onClick = {
+                            scope.launch {
+                                app.keys.clear()
+                                hasKey = false
+                                loadedKeyMask = null
+                                apiKey = ""
+                                status = "Stored key cleared."
+                            }
+                        }) { Text("Clear stored key") }
+                    }
+                }
+
+                ToggleRow(
+                    title = "Local-only models",
+                    description = "Blocks any endpoint that isn't this device. Keep on with Termux.",
+                    checked = settings.localOnly,
+                    onCheckedChange = { on ->
+                        scope.launch { app.settings.update { it.copy(localOnly = on) } }
+                    }
+                )
+
+                Button(
+                    onClick = {
+                        scope.launch {
+                            app.settings.update {
+                                it.copy(baseUrl = baseUrl, modelName = modelName).sanitized()
+                            }
+                            if (apiKey.isNotBlank()) {
+                                app.keys.saveApiKey(apiKey)
+                                apiKey = ""
+                                hasKey = true
+                                loadedKeyMask = app.keys.maskedApiKey()
+                            }
+                            status = "Saved."
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Save settings") }
+            }
+        }
+
+        // ---------------------------------------------------------------- behaviour
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Observation", style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ObservationMode.entries.forEach { mode ->
+                        FilterChip(
+                            selected = settings.observationMode == mode,
+                            onClick = {
+                                scope.launch {
+                                    app.settings.update { it.copy(observationMode = mode) }
+                                }
+                            },
+                            label = {
+                                Text(
+                                    when (mode) {
+                                        ObservationMode.TEXT_ONLY -> "Text only"
+                                        ObservationMode.VISION -> "Vision"
+                                    }
+                                )
+                            }
+                        )
+                    }
+                }
+                Text(
+                    "Text only is the default: cheaper, faster, and works with small local models. " +
+                        "Vision adds an annotated, downscaled screenshot per step — it needs a " +
+                        "vision-capable model and costs far more tokens.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (settings.observationMode == ObservationMode.VISION) {
+                    Text("Image quality: ${settings.imageMaxDimension}px longest edge")
+                    Slider(
+                        value = settings.imageMaxDimension.toFloat(),
+                        onValueChange = { v ->
+                            scope.launch {
+                                app.settings.update { it.copy(imageMaxDimension = v.toInt()) }
+                            }
+                        },
+                        valueRange = AppSettings.IMAGE_DIMENSION_RANGE.first.toFloat()..
+                            AppSettings.IMAGE_DIMENSION_RANGE.last.toFloat(),
+                        steps = 14
+                    )
+                    ToggleRow(
+                        title = "Set-of-marks numbering",
+                        description = "Draw numbered circles on interactive elements so the model " +
+                            "can pick a node id instead of guessing coordinates.",
+                        checked = settings.setOfMarks,
+                        onCheckedChange = { on ->
+                            scope.launch { app.settings.update { it.copy(setOfMarks = on) } }
+                        }
+                    )
+                }
+            }
+        }
+
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Limits", style = MaterialTheme.typography.titleMedium)
+
+                Text("Max steps per task: ${settings.maxSteps}")
+                Slider(
+                    value = settings.maxSteps.toFloat(),
+                    onValueChange = { v ->
+                        scope.launch { app.settings.update { it.copy(maxSteps = v.toInt()) } }
+                    },
+                    valueRange = AppSettings.MAX_STEPS_RANGE.first.toFloat()..
+                        AppSettings.MAX_STEPS_RANGE.last.toFloat(),
+                    steps = 18
+                )
+
+                Text("Max runtime: ${settings.maxRuntimeMinutes} min")
+                Slider(
+                    value = settings.maxRuntimeMinutes.toFloat(),
+                    onValueChange = { v ->
+                        scope.launch {
+                            app.settings.update { it.copy(maxRuntimeMinutes = v.toInt()) }
+                        }
+                    },
+                    valueRange = AppSettings.MAX_RUNTIME_MINUTES_RANGE.first.toFloat()..
+                        AppSettings.MAX_RUNTIME_MINUTES_RANGE.last.toFloat(),
+                    steps = 58
+                )
+
+                HorizontalDivider()
+
+                ToggleRow(
+                    title = "Confirm risky actions",
+                    description = "Approval required before messages, payments, deletes, installs, " +
+                        "security settings and logins.",
+                    checked = settings.confirmRiskyActions,
+                    onCheckedChange = { on ->
+                        scope.launch { app.settings.update { it.copy(confirmRiskyActions = on) } }
+                    }
+                )
+                ToggleRow(
+                    title = "Step-by-step mode",
+                    description = "Approve every single action instead of only sensitive ones.",
+                    checked = settings.stepByStep,
+                    onCheckedChange = { on ->
+                        scope.launch { app.settings.update { it.copy(stepByStep = on) } }
+                    }
+                )
+                ToggleRow(
+                    title = "Dry run",
+                    description = "Plan and log actions without performing them.",
+                    checked = settings.dryRun,
+                    onCheckedChange = { on ->
+                        scope.launch { app.settings.update { it.copy(dryRun = on) } }
+                    }
+                )
+            }
+        }
+
+        // ---------------------------------------------------------------- local model
+        LocalModelSettings(settings)
+
+        // ---------------------------------------------------------------- safety
+        PolicySettings(settings)
+        RiskSummaryCard()
+
+        status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+
+        Text(
+            "PhoneAgent 0.1.0 · Phase 1 · no telemetry, no analytics",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun ToggleRow(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}

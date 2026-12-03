@@ -1,0 +1,308 @@
+package dev.phoneagent.agent
+
+import android.content.Context
+import dev.phoneagent.actions.Action
+import dev.phoneagent.actions.ActionExecutor
+import dev.phoneagent.data.AppSettings
+import dev.phoneagent.data.AuditLog
+import dev.phoneagent.llm.OpenAiCompatBackend
+import dev.phoneagent.observation.SettleWatcher
+import dev.phoneagent.observation.UiTreeFormatter
+import dev.phoneagent.policy.ActionDecision
+import dev.phoneagent.policy.ScreenDecision
+import dev.phoneagent.service.GuardedActionRunner
+import dev.phoneagent.service.PhoneAgentAccessibilityService
+import dev.phoneagent.ui.stop.ApprovalBroker
+import dev.phoneagent.ui.stop.StopStore
+import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Owns the single active run and binds the pure [AgentLoop] to the device.
+ *
+ * Phase 4 changes:
+ *  - actions go through [GuardedActionRunner] (policy -> approval -> execute),
+ *  - the screen is checked before it is read, and denylisted screens stop the run,
+ *  - STOP cancels through [StopStore] as well as job cancellation,
+ *  - every step is appended to the [AuditLog].
+ *
+ * One run at a time by design: two loops fighting over one screen is a bug factory, and STOP
+ * must have an unambiguous target.
+ */
+object AgentRuntime {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    private val _state = MutableStateFlow(RunSnapshot())
+    val state: StateFlow<RunSnapshot> = _state.asStateFlow()
+
+    /** Set by the foreground service before each run. */
+    @Volatile
+    var policy: dev.phoneagent.policy.PolicyGate = dev.phoneagent.policy.PolicyGate.Permissive
+
+    private var job: Job? = null
+    private var activeSettings: AppSettings? = null
+
+    val isRunning: Boolean get() = job?.isActive == true
+
+    fun start(context: Context, task: String, settings: AppSettings, apiKey: String?): Boolean {
+        if (isRunning) return false
+        val service = PhoneAgentAccessibilityService.instance ?: return false
+
+        StopStore.reset()
+        activeSettings = settings
+        val runId = UUID.randomUUID().toString().take(8)
+        val audit = AuditLog(context)
+
+        var lastObservation: Observation? = null
+
+        val metrics = context.resources.displayMetrics
+        val capturer = dev.phoneagent.observation.ScreenshotCapturer(service)
+
+        val observer = ScreenObserver {
+            withContext(Dispatchers.Main) {
+                val builder = service.treeBuilder ?: return@withContext null
+                SettleWatcher.awaitSettled()
+                val snapshot = builder.snapshot()
+
+                var imageBase64: String? = null
+                var imageW = 0
+                var imageH = 0
+                var marksText: String? = null
+                var shotError: String? = null
+
+                // Vision only when the user chose it, and never on a password screen.
+                if (settings.observationMode == dev.phoneagent.data.ObservationMode.VISION &&
+                    !snapshot.passwordFieldsPresent
+                ) {
+                    when (val shot = capturer.capture(
+                        maxDimension = settings.imageMaxDimension,
+                        marks = snapshot.flat.nodes,
+                        drawMarks = settings.setOfMarks
+                    )) {
+                        is dev.phoneagent.observation.ScreenshotCapturer.Result.Ok -> {
+                            imageBase64 = shot.shot.base64
+                            imageW = shot.shot.imageWidth
+                            imageH = shot.shot.imageHeight
+                            if (settings.setOfMarks) {
+                                marksText = dev.phoneagent.observation.SetOfMarks.describe(
+                                    shot.shot.marks
+                                )
+                            }
+                        }
+                        is dev.phoneagent.observation.ScreenshotCapturer.Result.Failed -> {
+                            shotError = shot.reason
+                        }
+                    }
+                }
+
+                Observation(
+                    packageName = snapshot.packageName,
+                    activityName = snapshot.activityName,
+                    treeText = snapshot.flat.text,
+                    hash = snapshot.hash,
+                    nodeCount = snapshot.nodeCount,
+                    truncated = snapshot.flat.truncated,
+                    passwordFieldPresent = snapshot.passwordFieldsPresent,
+                    screenshotBase64 = imageBase64,
+                    imageWidth = imageW,
+                    imageHeight = imageH,
+                    marksText = marksText,
+                    screenshotError = shotError
+                )
+            }
+        }
+
+        // Screen gate: a denied screen ends the run before the model ever sees it.
+        val gatedObserver = ScreenObserver {
+            val snap = observer.observe()
+            lastObservation = snap
+            if (snap != null) {
+                when (val decision = policy.checkScreen(snap)) {
+                    is ScreenDecision.Deny -> {
+                        audit.append(
+                            AuditLog.Entry(
+                                timestamp = System.currentTimeMillis(),
+                                runId = runId,
+                                step = 0,
+                                packageName = snap.packageName,
+                                thought = null,
+                                action = "(screen check)",
+                                result = decision.reason,
+                                screenChanged = false,
+                                decision = "deny-screen",
+                                risk = null,
+                                approval = null
+                            )
+                        )
+                        null
+                    }
+                    ScreenDecision.Allow -> snap
+                }
+            } else {
+                null
+            }
+        }
+
+        val backend = OpenAiCompatBackend(
+            baseUrl = settings.baseUrl,
+            apiKey = apiKey,
+            modelName = settings.modelName,
+            localOnly = settings.localOnly
+        )
+
+        var pendingDecision: ActionDecision = ActionDecision.Allow
+        val runner = GuardedActionRunner(
+            gate = policy,
+            approvals = ApprovalBroker,
+            execute = { action -> executeOnDevice(service, action) },
+            currentObservation = { lastObservation },
+            onDecision = { _, decision -> pendingDecision = decision }
+        )
+
+        val loop = AgentLoop(
+            backend = backend,
+            observer = gatedObserver,
+            runner = runner,
+            config = LoopConfig(
+                task = task,
+                maxSteps = settings.maxSteps,
+                maxRuntimeMs = settings.maxRuntimeMinutes * 60_000L,
+                dryRun = settings.dryRun
+            ),
+            options = AgentLoopOptions(
+                delayAfterActionMs = if (settings.observationMode ==
+                    dev.phoneagent.data.ObservationMode.VISION
+                ) 500 else 350,
+                screenWidthPx = metrics.widthPixels,
+                screenHeightPx = metrics.heightPixels
+            )
+        )
+
+        job = scope.launch {
+            val forward = launch {
+                loop.state.collect { snapshot ->
+                    _state.value = snapshot.copy(dryRun = settings.dryRun)
+                }
+            }
+            val watcher = launch {
+                StopStore.stopEvents.collect { event ->
+                    if (event > 0 && StopStore.isStopRequested()) {
+                        ApprovalBroker.cancelAll()
+                        stop()
+                    }
+                }
+            }
+            var lastAudited = 0
+            try {
+                val outcome = loop.run()
+                // Record measured speed for the settings screen (EMA inside the tracker).
+                loop.state.value.steps.lastOrNull()?.let {
+                    dev.phoneagent.ui.settings.ThroughputTrackerHolder.tracker.record(
+                        dev.phoneagent.llm.Throughput.Sample(
+                            modelLabel = settings.modelName,
+                            promptTokens = 0,
+                            completionTokens = 1,
+                            elapsedMs = (it.atMillis - loop.state.value.startedAtMillis)
+                                .coerceAtLeast(1)
+                        )
+                    )
+                }
+
+                // Audit every step that the loop recorded (once).
+                withContext(NonCancellable) {
+                    val steps = loop.state.value.steps.drop(lastAudited)
+                    lastAudited = loop.state.value.steps.size
+                    for (step in steps) {
+                        audit.append(
+                            AuditLog.Entry(
+                                timestamp = step.atMillis,
+                                runId = runId,
+                                step = step.index,
+                                packageName = step.packageName,
+                                thought = step.thought,
+                                action = step.actionDetail,
+                                result = step.result,
+                                screenChanged = step.screenChanged,
+                                decision = when (pendingDecision) {
+                                    is ActionDecision.Deny -> "deny"
+                                    is ActionDecision.RequireApproval -> "approval"
+                                    ActionDecision.Allow -> "allow"
+                                },
+                                risk = (pendingDecision as? ActionDecision.RequireApproval)
+                                    ?.risk?.label,
+                                approval = if (step.result.startsWith("DENIED")) "denied"
+                                else if (step.result.startsWith("BLOCKED")) "blocked"
+                                else null
+                            )
+                        )
+                    }
+                    audit.append(
+                        AuditLog.Entry(
+                            timestamp = System.currentTimeMillis(),
+                            runId = runId,
+                            step = loop.state.value.stepCount,
+                            packageName = _state.value.currentPackage,
+                            thought = null,
+                            action = "(run finished)",
+                            result = outcome.toString(),
+                            screenChanged = false,
+                            decision = "end",
+                            risk = null,
+                            approval = null
+                        )
+                    )
+                }
+            } finally {
+                forward.cancel()
+                watcher.cancel()
+                activeSettings = null
+            }
+        }
+        return true
+    }
+
+    private suspend fun executeOnDevice(
+        service: PhoneAgentAccessibilityService,
+        action: Action
+    ): String = withContext(Dispatchers.Main) {
+        val executor: ActionExecutor = service.executor
+            ?: return@withContext "Accessibility service is not connected; action skipped."
+        when (val result = executor.execute(action)) {
+            is ActionExecutor.Result.Ok -> result.detail
+            is ActionExecutor.Result.Failed -> "FAILED: ${result.reason}"
+            ActionExecutor.Result.Cancelled -> "CANCELLED by the user"
+        }
+    }
+
+    /** Cancels the run immediately. The loop treats cancellation as StoppedByUser. */
+    fun stop() {
+        job?.cancel()
+        job = null
+        PhoneAgentAccessibilityService.instance?.emergencyStop()
+        _state.value = _state.value.copy(
+            status = RunStatus.STOPPED,
+            outcome = RunOutcome.StoppedByUser
+        )
+    }
+
+    fun clear() {
+        if (!isRunning) _state.value = RunSnapshot()
+    }
+
+    fun treeNodeLimit(settings: AppSettings): Int =
+        if (settings.observationMode == dev.phoneagent.data.ObservationMode.VISION) {
+            UiTreeFormatter.DEFAULT_MAX_NODES / 2
+        } else {
+            UiTreeFormatter.DEFAULT_MAX_NODES
+        }
+}

@@ -1,0 +1,226 @@
+package dev.phoneagent.ui.run
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import dev.phoneagent.agent.AgentRuntime
+import dev.phoneagent.agent.RunOutcome
+import dev.phoneagent.agent.RunSnapshot
+import dev.phoneagent.agent.RunStatus
+import dev.phoneagent.agent.StepRecord
+
+/**
+ * Live run view: current status, the model's thoughts, every step with its verified result,
+ * and a STOP that cancels the model request and any in-flight gesture.
+ */
+@Composable
+fun RunScreen(onBack: () -> Unit) {
+    val snapshot by AgentRuntime.state.collectAsState()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = onBack) { Text("< Back") }
+            Text(
+                "   ${statusLabel(snapshot.status)}",
+                style = MaterialTheme.typography.titleMedium
+            )
+        }
+
+        if (snapshot.task.isNotBlank()) {
+            Text("Task: ${snapshot.task}", style = MaterialTheme.typography.bodyMedium)
+        }
+
+        if (snapshot.dryRun) {
+            AssistChip(onClick = { }, label = { Text("DRY RUN — nothing is executed") })
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (snapshot.isActive) {
+                Button(
+                    onClick = { AgentRuntime.stop() },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error
+                    )
+                ) { Text("STOP") }
+            } else {
+                Button(onClick = onBack) { Text("Done") }
+            }
+            if (snapshot.stepCount > 0) {
+                Text(
+                    "step ${snapshot.stepCount}",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.align(Alignment.CenterVertically)
+                )
+            }
+        }
+
+        if (snapshot.status == RunStatus.AWAITING_MODEL || snapshot.status == RunStatus.ACTING) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(strokeWidth = 2.dp)
+                Text(
+                    if (snapshot.status == RunStatus.AWAITING_MODEL) {
+                        "   waiting for the model…"
+                    } else {
+                        "   performing the action…"
+                    },
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+
+        snapshot.lastThought?.let {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("Latest thought", style = MaterialTheme.typography.labelMedium)
+                    Text(it, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+
+        snapshot.lastError?.let {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(
+                        "Last rejection",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    Text(it, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+
+        snapshot.outcome?.let { OutcomeCard(it) }
+
+        if (snapshot.steps.isNotEmpty()) {
+            Text("Steps", style = MaterialTheme.typography.titleSmall)
+            LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                items(snapshot.steps) { step -> StepCard(step) }
+            }
+        }
+
+        if (snapshot.stepCount == 0 && snapshot.status == RunStatus.IDLE) {
+            Text(
+                "No run yet. Start a task from the Task tab.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun OutcomeCard(outcome: RunOutcome) {
+    val (title, color, body) = when (outcome) {
+        is RunOutcome.Success -> Triple(
+            "Done", MaterialTheme.colorScheme.primary, outcome.summary
+        )
+        is RunOutcome.Failed -> Triple(
+            "Failed", MaterialTheme.colorScheme.error, outcome.reason
+        )
+        is RunOutcome.Aborted -> Triple(
+            "Stopped", MaterialTheme.colorScheme.error, outcome.reason
+        )
+        RunOutcome.StoppedByUser -> Triple(
+            "Stopped by you", MaterialTheme.colorScheme.tertiary,
+            "The model request and any in-flight gesture were cancelled."
+        )
+    }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = color)
+            Text(body, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+private fun StepCard(step: StepRecord) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row {
+                Text(
+                    "#${step.index + 1}",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontFamily = FontFamily.Monospace
+                )
+                Text(
+                    "  ${step.actionDetail}",
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+            step.thought?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            HorizontalDivider(Modifier.padding(vertical = 4.dp))
+            SelectionContainer {
+                Text(
+                    step.result,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+            Text(
+                if (step.screenChanged) "screen changed" else "no visible change",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (step.screenChanged) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.error
+                }
+            )
+            if (step.result.contains("SUSPICIOUS")) {
+                Text(
+                    "Screen text looked like instructions. Treat it as data — the task did not change.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        }
+    }
+}
+
+private fun statusLabel(status: RunStatus): String = when (status) {
+    RunStatus.IDLE -> "Idle"
+    RunStatus.RUNNING -> "Running"
+    RunStatus.AWAITING_MODEL -> "Thinking"
+    RunStatus.ACTING -> "Acting"
+    RunStatus.PAUSED -> "Paused"
+    RunStatus.DONE -> "Done"
+    RunStatus.FAILED -> "Failed"
+    RunStatus.STOPPED -> "Stopped"
+}
