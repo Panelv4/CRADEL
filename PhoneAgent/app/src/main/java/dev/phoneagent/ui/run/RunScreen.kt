@@ -8,9 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -41,100 +39,119 @@ import dev.phoneagent.agent.StepRecord
 fun RunScreen(onBack: () -> Unit) {
     val snapshot by AgentRuntime.state.collectAsState()
 
-    Column(
+    // One lazy list for the whole screen: a nested LazyColumn inside a verticalScroll
+    // Column is measured with infinite height and crashes as soon as steps exist.
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = onBack) { Text("< Back") }
-            Text(
-                "   ${statusLabel(snapshot.status)}",
-                style = MaterialTheme.typography.titleMedium
-            )
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(onClick = onBack) { Text("< Back") }
+                Text(
+                    "   ${statusLabel(snapshot.status)}",
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
         }
 
         if (snapshot.task.isNotBlank()) {
-            Text("Task: ${snapshot.task}", style = MaterialTheme.typography.bodyMedium)
+            item {
+                Text("Task: ${snapshot.task}", style = MaterialTheme.typography.bodyMedium)
+            }
         }
 
         if (snapshot.dryRun) {
-            AssistChip(onClick = { }, label = { Text("DRY RUN — nothing is executed") })
+            item {
+                AssistChip(onClick = { }, label = { Text("DRY RUN — nothing is executed") })
+            }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (snapshot.isActive) {
-                Button(
-                    onClick = { AgentRuntime.stop() },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (snapshot.isActive) {
+                    Button(
+                        onClick = { AgentRuntime.stop() },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error
+                        )
+                    ) { Text("STOP") }
+                } else {
+                    Button(onClick = onBack) { Text("Done") }
+                }
+                if (snapshot.stepCount > 0) {
+                    Text(
+                        "step ${snapshot.stepCount}",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.align(Alignment.CenterVertically)
                     )
-                ) { Text("STOP") }
-            } else {
-                Button(onClick = onBack) { Text("Done") }
-            }
-            if (snapshot.stepCount > 0) {
-                Text(
-                    "step ${snapshot.stepCount}",
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.align(Alignment.CenterVertically)
-                )
+                }
             }
         }
 
         if (snapshot.status == RunStatus.AWAITING_MODEL || snapshot.status == RunStatus.ACTING) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(strokeWidth = 2.dp)
-                Text(
-                    if (snapshot.status == RunStatus.AWAITING_MODEL) {
-                        "   waiting for the model…"
-                    } else {
-                        "   performing the action…"
-                    },
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-        }
-
-        snapshot.lastThought?.let {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
-                    Text("Latest thought", style = MaterialTheme.typography.labelMedium)
-                    Text(it, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-        }
-
-        snapshot.lastError?.let {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(strokeWidth = 2.dp)
                     Text(
-                        "Last rejection",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.error
+                        if (snapshot.status == RunStatus.AWAITING_MODEL) {
+                            "   waiting for the model…"
+                        } else {
+                            "   performing the action…"
+                        },
+                        style = MaterialTheme.typography.bodySmall
                     )
-                    Text(it, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
 
-        snapshot.outcome?.let { OutcomeCard(it) }
+        snapshot.lastThought?.let { thought ->
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text("Latest thought", style = MaterialTheme.typography.labelMedium)
+                        Text(thought, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+
+        snapshot.lastError?.let { error ->
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(
+                            "Last rejection",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        Text(error, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+
+        snapshot.outcome?.let { outcome ->
+            item { OutcomeCard(outcome) }
+        }
 
         if (snapshot.steps.isNotEmpty()) {
-            Text("Steps", style = MaterialTheme.typography.titleSmall)
-            LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                items(snapshot.steps) { step -> StepCard(step) }
+            item {
+                Text("Steps", style = MaterialTheme.typography.titleSmall)
             }
+            items(snapshot.steps) { step -> StepCard(step) }
         }
 
         if (snapshot.stepCount == 0 && snapshot.status == RunStatus.IDLE) {
-            Text(
-                "No run yet. Start a task from the Task tab.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            item {
+                Text(
+                    "No run yet. Start a task from the Task tab.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

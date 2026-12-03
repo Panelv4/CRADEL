@@ -4,8 +4,8 @@ on:
   push:
   workflow_dispatch:
 
-# contents: write lets the publish step commit the built APK back to the branch
-# so it can be fetched without hitting the artifact CDN.
+# contents: write lets the publish step commit test results and the built APK back to
+# the branch so they can be fetched without hitting the artifact CDN / Actions logs.
 permissions:
   contents: write
 
@@ -48,8 +48,12 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
-      - name: Build debug APK
-        run: ./gradlew assembleDebug --stacktrace
+      # One invocation for build + tests, with the full log captured so the collect
+      # step can publish a tail even when this step fails (compile errors, test failures).
+      - name: Build and test (log captured)
+        run: |
+          set -o pipefail
+          ./gradlew --stacktrace assembleDebug testDebugUnitTest 2>&1 | tee gradle-run.log
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
@@ -57,9 +61,6 @@ jobs:
           name: PhoneAgent-debug-apk
           path: PhoneAgent/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-
-      - name: Run unit tests
-        run: ./gradlew testDebugUnitTest --stacktrace
 
       - name: Upload test report on failure
         if: failure()
@@ -69,20 +70,43 @@ jobs:
           path: PhoneAgent/app/build/reports/tests/
           if-no-files-found: ignore
 
-      # Convenience for this session: commit the APK to the branch so it can be
-      # pulled locally (the sandbox cannot reach the artifact CDN).
-      - name: Publish APK to branch
-        if: success() && github.ref == 'refs/heads/arena/c81ef63b-phone-agent'
+      # Publish machine-readable results into the branch (always runs, even on failure)
+      # so the agent can read test state without reaching the Actions log CDN.
+      - name: Collect results
+        if: always()
         run: |
-          mkdir -p ../dist
-          cp app/build/outputs/apk/debug/*.apk ../dist/PhoneAgent-debug.apk
+          cd ..
+          mkdir -p ci benchmark
+          if [ -f PhoneAgent/gradle-run.log ]; then
+            grep -E "FAILED|^e: |error:|What went wrong|Execution failed|tests completed" \
+              PhoneAgent/gradle-run.log | tail -n 200 > ci/gradle-errors.txt || true
+            tail -n 150 PhoneAgent/gradle-run.log > ci/gradle-log-tail.txt || true
+          fi
+          python3 .github/collect_results.py \
+            PhoneAgent/app/build/test-results/testDebugUnitTest ci/test-results.txt \
+            || echo "collect_results.py failed" > ci/test-results.txt
+          if [ -f PhoneAgent/app/build/reports/prompt-benchmark.md ]; then
+            cp PhoneAgent/app/build/reports/prompt-benchmark.md benchmark/prompt-benchmark.md
+          fi
+
+      # Convenience for this session: commit results/APK to the branch so they can be
+      # pulled locally. Runs on failure too (test summary + error tail matter most then).
+      - name: Publish results to branch
+        if: always() && github.ref == 'refs/heads/arena/c81ef63b-phone-agent'
+        run: |
           cd ..
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add dist/PhoneAgent-debug.apk
+          mkdir -p dist
+          if ls PhoneAgent/app/build/outputs/apk/debug/*.apk >/dev/null 2>&1; then
+            cp PhoneAgent/app/build/outputs/apk/debug/*.apk dist/PhoneAgent-debug.apk
+            git add dist/PhoneAgent-debug.apk
+          fi
+          git add ci benchmark 2>/dev/null || true
           if git diff --cached --quiet; then
-            echo "APK unchanged; nothing to publish"
+            echo "Nothing new to publish"
           else
-            git commit -m "Publish debug APK [skip ci]"
-            git push origin "HEAD:$GITHUB_REF_NAME"
+            git commit -m "CI results [skip ci]"
+            git push origin "HEAD:$GITHUB_REF_NAME" \
+              || echo "::warning::push rejected (concurrent update); results kept in this run"
           fi
