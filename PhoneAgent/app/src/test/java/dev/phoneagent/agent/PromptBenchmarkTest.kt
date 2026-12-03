@@ -143,7 +143,7 @@ class PromptBenchmarkTest {
                 systemChars = prompt.system.length,
                 userChars = prompt.user.length,
                 totalChars = prompt.estimatedChars,
-                estTokens = TokenBudget.estimateTokens(prompt.estimatedChars)
+                estTokens = TokenBudget.estimateTokens(prompt.system + "\n" + prompt.user)
             )
         }
 

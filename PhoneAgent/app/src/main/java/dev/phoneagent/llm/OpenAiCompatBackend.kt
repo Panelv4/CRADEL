@@ -1,13 +1,18 @@
 package dev.phoneagent.llm
 
+import java.io.IOException
 import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import kotlinx.serialization.json.Json
 
 /**
  * The seam that lets a Termux llama.cpp server, a hosted provider, and (later) an
@@ -36,6 +41,14 @@ interface LlmBackend {
 
     /** Human-readable identity for the run view and audit log. */
     val description: String
+
+    /** Time-to-first-byte of the most recent request in ms, when measurable (else null). */
+    val lastTtfbMs: Long?
+        get() = null
+
+    /** Wall-clock duration of the most recent request in ms, when measurable (else null). */
+    val lastDurationMs: Long?
+        get() = null
 }
 
 /**
@@ -47,31 +60,62 @@ interface LlmBackend {
  *
  * Vision support is a separate request shape (content parts) so a text-only server never
  * receives an array where it expects a string.
+ *
+ * Concurrency: requests are launched through OkHttp's async queue and suspended with
+ * [suspendCancellableCoroutine], so cancelling the coroutine (STOP, timeout, run cancel)
+ * cancels the underlying HTTP call immediately instead of waiting out the read timeout.
  */
 class OpenAiCompatBackend(
     private val baseUrl: String,
     private val apiKey: String?,
     private val modelName: String,
     private val localOnly: Boolean,
-    private val ioClient: OkHttpClient = defaultClient()
+    /** Optional GBNF grammar attached to every text request (opt-in; see [ActionGrammar]). */
+    private val grammar: String? = null,
+    readTimeoutMs: Long = 180_000,
+    private val ioClient: OkHttpClient = defaultClient(readTimeoutMs)
 ) : LlmBackend {
 
     override val description: String
         get() = "$modelName @ ${EndpointClassifier.classify(baseUrl)?.host ?: baseUrl}"
+
+    @Volatile
+    override var lastTtfbMs: Long? = null
+        private set
+
+    @Volatile
+    override var lastDurationMs: Long? = null
+        private set
+
+    /** Set when the server rejected the grammar field once; further requests omit it. */
+    @Volatile
+    private var grammarDisabled = false
 
     override suspend fun complete(
         messages: List<ChatMessage>,
         temperature: Double,
         maxTokens: Int
     ): ChatCompletionResponse {
-        val payload = ChatCompletionRequest(
+        fun payload(g: String?) = ChatCompletionRequest(
             model = modelName,
             messages = messages,
             temperature = temperature,
-            maxTokens = maxTokens
+            maxTokens = maxTokens,
+            grammar = g
         )
-        val body = json.encodeToString(ChatCompletionRequest.serializer(), payload)
-        return post(body)
+        val activeGrammar = if (grammarDisabled) null else grammar
+        return try {
+            post(json.encodeToString(ChatCompletionRequest.serializer(), payload(activeGrammar)))
+        } catch (h: LlmFailure.Http) {
+            // Capability detection: some servers (notably llama.cpp with --jinja) reject or
+            // ignore `grammar`. On an explicit rejection, retry once without it and remember.
+            if (activeGrammar != null && h.code == 400 && ActionGrammar.looksUnsupported(h.message)) {
+                grammarDisabled = true
+                post(json.encodeToString(ChatCompletionRequest.serializer(), payload(null)))
+            } else {
+                throw h
+            }
+        }
     }
 
     override suspend fun completeVision(
@@ -120,16 +164,41 @@ class OpenAiCompatBackend(
             requestBuilder.header("Authorization", "Bearer $apiKey")
         }
 
+        val startedAt = System.nanoTime()
+        val call = ioClient.newCall(requestBuilder.build())
         val response = try {
-            withContext(Dispatchers.IO) {
-                ioClient.newCall(requestBuilder.build()).execute()
+            suspendCancellableCoroutine { cont ->
+                cont.invokeOnCancellation { call.cancel() }
+                call.enqueue(object : Callback {
+                    override fun onResponse(call: Call, response: Response) {
+                        if (cont.isActive) cont.resume(response) else response.close()
+                    }
+
+                    override fun onFailure(call: Call, e: IOException) {
+                        if (cont.isActive) cont.resumeWithException(e)
+                    }
+                })
             }
-        } catch (io: java.io.IOException) {
-            throw LlmFailure.Unreachable(unreachableHint(io), io)
+        } catch (io: IOException) {
+            throw LlmFailure.Unreachable(unreachableHint(baseUrl, io), io)
         }
 
+        val ttfbMs = response.receivedResponseAtMillis - response.sentRequestAtMillis
         response.use { resp ->
-            val text = resp.body?.string().orEmpty()
+            // Reading the body can itself fail mid-stream when the server dies; that is an
+            // unreachable endpoint, not a malformed response.
+            val text = try {
+                resp.body?.string().orEmpty()
+            } catch (io: IOException) {
+                throw LlmFailure.Unreachable(
+                    "Connection to ${hostLabel()} dropped while reading the response — " +
+                        "the model may have crashed mid-generation. Details: ${io.message}",
+                    io
+                )
+            }
+            lastDurationMs = (System.nanoTime() - startedAt) / 1_000_000
+            lastTtfbMs = ttfbMs
+
             if (!resp.isSuccessful) {
                 throw LlmFailure.Http(resp.code, parseErrorMessage(text))
             }
@@ -143,22 +212,13 @@ class OpenAiCompatBackend(
         }
     }
 
+    private fun hostLabel(): String = EndpointClassifier.classify(baseUrl)?.host ?: baseUrl
+
     private fun parseErrorMessage(body: String): String = try {
         json.decodeFromString(ChatErrorEnvelope.serializer(), body).error?.message
             ?: body.take(300)
     } catch (_: Exception) {
         body.take(300)
-    }
-
-    /** Turns a connection error into advice that matches the user's actual setup. */
-    private fun unreachableHint(io: java.io.IOException): String {
-        val info = EndpointClassifier.classify(baseUrl)
-        val host = info?.host ?: baseUrl
-        return "Could not reach $host. " +
-            "If this is the llama.cpp server in Termux, check it is still running, the port matches " +
-            "(${info?.port ?: "?"}), and Termux is not battery-restricted. " +
-            "For vision you also need a model with a vision projector loaded (--mmproj). " +
-            "Details: ${io.message}"
     }
 
     companion object {
@@ -171,13 +231,40 @@ class OpenAiCompatBackend(
             explicitNulls = false
         }
 
-        fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
-            // Local models can take a while on the first token after model load.
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(180, TimeUnit.SECONDS)
-            .writeTimeout(60, TimeUnit.SECONDS)
-            .callTimeout(200, TimeUnit.SECONDS)
-            .retryOnConnectionFailure(false)
-            .build()
+        fun defaultClient(readTimeoutMs: Long = 180_000): OkHttpClient =
+            OkHttpClient.Builder()
+                // Local models can take a while on the first token after model load.
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(readTimeoutMs, TimeUnit.MILLISECONDS)
+                .writeTimeout(60, TimeUnit.SECONDS)
+                .callTimeout(readTimeoutMs + 20_000, TimeUnit.MILLISECONDS)
+                .retryOnConnectionFailure(false)
+                .build()
+
+        /**
+         * Turns a connection error into advice that matches the user's actual setup.
+         * Internal (not private) so unit tests can assert the slow-vs-dead distinction.
+         */
+        internal fun unreachableHint(baseUrl: String, io: IOException): String {
+            val info = EndpointClassifier.classify(baseUrl)
+            val host = info?.host ?: baseUrl
+            val port = info?.port ?: "?"
+            return when (io) {
+                is java.net.SocketTimeoutException ->
+                    "Reached $host but it did not respond within the timeout. The model may " +
+                        "still be loading, or generation is too slow for this device — check " +
+                        "the llama.cpp log in Termux, try a smaller model, or raise the model " +
+                        "timeout in Settings. Details: ${io.message}"
+                is java.net.ConnectException, is java.net.UnknownHostException ->
+                    "Could not reach $host. If this is the llama.cpp server in Termux, check " +
+                        "it is still running, the port matches ($port), and Termux is not " +
+                        "battery-restricted. Details: ${io.message}"
+                else ->
+                    "Could not reach $host. If this is the llama.cpp server in Termux, check " +
+                        "it is still running, the port matches ($port), and Termux is not " +
+                        "battery-restricted. For vision you also need a model with a vision " +
+                        "projector loaded (--mmproj). Details: ${io.message}"
+            }
+        }
     }
 }

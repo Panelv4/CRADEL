@@ -274,4 +274,141 @@ class AgentLoopTest {
         ).run()
         assertTrue((outcome as RunOutcome.Failed).reason.contains("accessibility"))
     }
+
+    private fun replyJson(actionJson: String) = actionJson
+
+    @Test
+    fun `retry prompts differ from each other with attempt markers`() = runTest {
+        val backend = ScriptedBackend(
+            listOf(
+                "nope",
+                "still nope",
+                """{"action":"done","params":{"summary":"ok"}}"""
+            )
+        )
+        val outcome = AgentLoop(backend, FakeScreen(listOf("h1")), RecordingRunner(), config()).run()
+        assertTrue(outcome is RunOutcome.Success)
+        assertTrue(backend.prompts[1].contains("REJECTED"))
+        assertTrue(backend.prompts[1].contains("attempt 1 of 3"))
+        assertTrue(backend.prompts[2].contains("attempt 2 of 3"))
+        assertTrue("retry prompts must not be identical", backend.prompts[1] != backend.prompts[2])
+    }
+
+    @Test
+    fun `model timeout fails fast after a single request`() = runTest {
+        val slow = object : LlmBackend {
+            var calls = 0
+            override suspend fun complete(
+                messages: List<ChatMessage>,
+                temperature: Double,
+                maxTokens: Int
+            ): ChatCompletionResponse {
+                calls += 1
+                kotlinx.coroutines.delay(10_000_000)
+                return ChatCompletionResponse()
+            }
+            override val description = "slow"
+        }
+        val loop = AgentLoop(
+            slow, FakeScreen(listOf("h1")), RecordingRunner(), config(),
+            options = AgentLoopOptions(modelTimeoutMs = 100)
+        )
+        val outcome = loop.run()
+        assertTrue(outcome is RunOutcome.Failed)
+        assertTrue((outcome as RunOutcome.Failed).reason.contains("did not answer within"))
+        assertEquals(1, slow.calls)
+        assertEquals(1, loop.state.value.metrics.timeouts)
+    }
+
+    @Test
+    fun `successful run records measured request metrics`() = runTest {
+        val backend = ScriptedBackend(
+            listOf(tapWifi, """{"action":"done","params":{"summary":"ok"}}""")
+        )
+        val loop = AgentLoop(backend, FakeScreen(listOf("h1", "h2")), RecordingRunner(), config())
+        loop.run()
+        val m = loop.state.value.metrics
+        assertEquals(2, m.requests)
+        assertTrue("prompt chars measured", m.promptCharsTotal > 1000)
+        assertTrue("model time measured", m.modelMsTotal >= 0)
+        assertEquals(0, m.invalidResponses)
+    }
+
+    @Test
+    fun `invalid replies are counted without double-counting requests`() = runTest {
+        val backend = ScriptedBackend(
+            listOf("garbage", """{"action":"done","params":{"summary":"ok"}}""")
+        )
+        val loop = AgentLoop(backend, FakeScreen(listOf("h1")), RecordingRunner(), config())
+        loop.run()
+        val m = loop.state.value.metrics
+        assertEquals(2, m.requests)
+        assertEquals(1, m.invalidResponses)
+    }
+
+    @Test
+    fun `stalled screen triggers the strategy note on the third prompt`() = runTest {
+        val backend = ScriptedBackend(
+            listOf(
+                tapWifi,
+                """{"action":"press","params":{"button":"back"}}""",
+                """{"action":"done","params":{"summary":"ok"}}"""
+            )
+        )
+        val runner = RecordingRunner()
+        val loop = AgentLoop(
+            backend, FakeScreen(listOf("same", "same", "same")), runner, config(steps = 6)
+        )
+        loop.run()
+        assertTrue(backend.prompts[2].contains("has not changed for 2 steps"))
+        assertEquals(2, runner.actions.size)
+    }
+
+    @Test
+    fun `tap coordinates inside a tappable node upgrade to tap_node`() = runTest {
+        val tree = "n5 Button \"OK\" #ok [100,200][300,400] tap"
+        val backend = ScriptedBackend(
+            listOf(
+                """{"action":"tap","params":{"x":150,"y":250}}""",
+                """{"action":"done","params":{"summary":"ok"}}"""
+            )
+        )
+        val runner = RecordingRunner()
+        val loop = AgentLoop(backend, FakeScreen(listOf("a", "b"), tree = tree), runner, config())
+        loop.run()
+        assertEquals(1, runner.actions.size)
+        assertTrue(runner.actions[0] is Action.TapNode)
+        assertEquals("n5", (runner.actions[0] as Action.TapNode).nodeId)
+    }
+
+    @Test
+    fun `tap coordinates outside every node stay raw taps`() = runTest {
+        val tree = "n5 Button \"OK\" #ok [100,200][300,400] tap"
+        val backend = ScriptedBackend(
+            listOf(
+                """{"action":"tap","params":{"x":900,"y":900}}""",
+                """{"action":"done","params":{"summary":"ok"}}"""
+            )
+        )
+        val runner = RecordingRunner()
+        val loop = AgentLoop(backend, FakeScreen(listOf("a", "b"), tree = tree), runner, config())
+        loop.run()
+        assertEquals(1, runner.actions.size)
+        assertTrue(runner.actions[0] is Action.Tap)
+    }
+
+    @Test
+    fun `text mode re-observes once before reporting no change`() = runTest {
+        val backend = ScriptedBackend(
+            listOf(tapWifi, """{"action":"done","params":{"summary":"ok"}}""")
+        )
+        // First verify read looks unchanged; the settling re-observe sees the new screen.
+        val loop = AgentLoop(
+            backend, FakeScreen(listOf("a", "a", "b")), RecordingRunner(), config()
+        )
+        val outcome = loop.run()
+        assertTrue(outcome is RunOutcome.Success)
+        assertTrue(loop.state.value.steps[0].screenChanged)
+    }
+
 }

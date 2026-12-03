@@ -1,6 +1,7 @@
 package dev.phoneagent.llm
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -73,4 +74,23 @@ class TermuxGuideTest {
         assertEquals(8080, TermuxGuide.parsePort("0"))
         assertEquals(1234, TermuxGuide.parsePort("1234"))
     }
+
+    @Test
+    fun `grammar mode drops jinja but keeps everything else`() {
+        val withJinja = TermuxGuide.startCommand(8080, "model.gguf")
+        assertTrue(withJinja.contains("--jinja"))
+
+        val without = TermuxGuide.startCommand(8080, "model.gguf", jinja = false)
+        assertFalse(without.contains("--jinja"))
+        assertTrue(without.contains("--host 127.0.0.1"))
+        assertTrue(without.contains("-c 4096"))
+
+        val setup = TermuxGuide.fullSetup(8080, "m.gguf", 4096, 4, jinja = false)
+        assertTrue(setup.none { it.command.contains("--jinja") })
+
+        val vision = TermuxGuide.startCommand(8080, "m.gguf", mmproj = "mm.gguf", jinja = false)
+        assertFalse(vision.contains("--jinja"))
+        assertTrue(vision.contains("--mmproj"))
+    }
+
 }

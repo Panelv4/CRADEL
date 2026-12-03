@@ -68,11 +68,20 @@ object AgentRuntime {
         val metrics = context.resources.displayMetrics
         val capturer = dev.phoneagent.observation.ScreenshotCapturer(service)
 
+        // Profile drives prompt size, output budget, temperature and timeout; an explicit
+        // model-timeout setting overrides the profile's default.
+        val profile = dev.phoneagent.llm.ModelProfiles.resolve(settings)
+        val modelTimeoutMs = if (settings.modelTimeoutSeconds > 0) {
+            settings.modelTimeoutSeconds * 1000L
+        } else {
+            profile.timeoutMs
+        }
+
         val observer = ScreenObserver {
             withContext(Dispatchers.Main) {
                 val builder = service.treeBuilder ?: return@withContext null
                 SettleWatcher.awaitSettled()
-                val snapshot = builder.snapshot()
+                val snapshot = builder.snapshot(maxNodes = treeNodeLimit(settings))
 
                 var imageBase64: String? = null
                 var imageW = 0
@@ -80,10 +89,15 @@ object AgentRuntime {
                 var marksText: String? = null
                 var shotError: String? = null
 
-                // Vision only when the user chose it, and never on a password screen.
-                if (settings.observationMode == dev.phoneagent.data.ObservationMode.VISION &&
-                    !snapshot.passwordFieldsPresent
-                ) {
+                // Capture per ObservationStrategy: NEVER on a password screen (hard rule),
+                // always in VISION, and in ADAPTIVE only when the tree is too thin to act on.
+                val capture = dev.phoneagent.observation.ObservationStrategy.shouldCaptureScreenshot(
+                    mode = settings.observationMode,
+                    nodeCount = snapshot.nodeCount,
+                    treeText = snapshot.flat.text,
+                    passwordFieldsPresent = snapshot.passwordFieldsPresent
+                )
+                if (capture) {
                     when (val shot = capturer.capture(
                         maxDimension = settings.imageMaxDimension,
                         marks = snapshot.flat.nodes,
@@ -157,7 +171,15 @@ object AgentRuntime {
             baseUrl = settings.baseUrl,
             apiKey = apiKey,
             modelName = settings.modelName,
-            localOnly = settings.localOnly
+            localOnly = settings.localOnly,
+            // Optional GBNF constraint (llama.cpp `grammar` field); null when the user has
+            // not opted in, and auto-dropped by the backend if the server rejects it.
+            grammar = if (settings.grammarConstrained) {
+                dev.phoneagent.llm.ActionGrammar.GBNF
+            } else {
+                null
+            },
+            readTimeoutMs = modelTimeoutMs
         )
 
         var pendingDecision: ActionDecision = ActionDecision.Allow
@@ -177,14 +199,20 @@ object AgentRuntime {
                 task = task,
                 maxSteps = settings.maxSteps,
                 maxRuntimeMs = settings.maxRuntimeMinutes * 60_000L,
-                dryRun = settings.dryRun
+                dryRun = settings.dryRun,
+                maxPromptChars = profile.promptBudgetChars,
+                historyKeepVerbatim = profile.historyKeepVerbatim,
+                temperature = profile.temperature,
+                maxOutputTokens = profile.outputTokenBudget
             ),
+            screenBudgetChars = profile.treeBudgetChars,
             options = AgentLoopOptions(
                 delayAfterActionMs = if (settings.observationMode ==
                     dev.phoneagent.data.ObservationMode.VISION
                 ) 500 else 350,
                 screenWidthPx = metrics.widthPixels,
-                screenHeightPx = metrics.heightPixels
+                screenHeightPx = metrics.heightPixels,
+                modelTimeoutMs = modelTimeoutMs
             )
         )
 
@@ -206,14 +234,14 @@ object AgentRuntime {
             try {
                 val outcome = loop.run()
                 // Record measured speed for the settings screen (EMA inside the tracker).
-                loop.state.value.steps.lastOrNull()?.let {
+                // Only when the server actually reported token usage — no invented numbers.
+                loop.state.value.metrics.takeIf { it.completionTokens > 0 }?.let { m ->
                     dev.phoneagent.ui.settings.ThroughputTrackerHolder.tracker.record(
                         dev.phoneagent.llm.Throughput.Sample(
                             modelLabel = settings.modelName,
                             promptTokens = 0,
-                            completionTokens = 1,
-                            elapsedMs = (it.atMillis - loop.state.value.startedAtMillis)
-                                .coerceAtLeast(1)
+                            completionTokens = m.completionTokens,
+                            elapsedMs = m.modelMsTotal.coerceAtLeast(1)
                         )
                     )
                 }
@@ -254,7 +282,7 @@ object AgentRuntime {
                             packageName = _state.value.currentPackage,
                             thought = null,
                             action = "(run finished)",
-                            result = outcome.toString(),
+                            result = "${outcome} | ${loop.state.value.metrics.summary()}",
                             screenChanged = false,
                             decision = "end",
                             risk = null,

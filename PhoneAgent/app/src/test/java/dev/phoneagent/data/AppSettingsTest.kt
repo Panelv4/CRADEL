@@ -1,6 +1,7 @@
 package dev.phoneagent.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -33,4 +34,26 @@ class AppSettingsTest {
         assertEquals(1, AppSettings(maxRuntimeMinutes = 0).sanitized().maxRuntimeMinutes)
         assertEquals(512, AppSettings(imageMaxDimension = 10).sanitized().imageMaxDimension)
     }
+
+    @Test
+    fun `new inference settings default safely and survive sanitize`() {
+        val defaults = AppSettings()
+        assertEquals("auto", defaults.modelProfile)
+        assertEquals(0, defaults.modelTimeoutSeconds)
+        assertFalse(defaults.grammarConstrained)
+        assertEquals(ObservationMode.TEXT_ONLY, defaults.observationMode)
+
+        assertEquals("auto", AppSettings(modelProfile = "bogus").sanitized().modelProfile)
+        assertEquals("hosted", AppSettings(modelProfile = "hosted").sanitized().modelProfile)
+        assertEquals(0, AppSettings(modelTimeoutSeconds = 0).sanitized().modelTimeoutSeconds)
+        assertEquals(0, AppSettings(modelTimeoutSeconds = -5).sanitized().modelTimeoutSeconds)
+        assertEquals(15, AppSettings(modelTimeoutSeconds = 10).sanitized().modelTimeoutSeconds)
+        assertEquals(900, AppSettings(modelTimeoutSeconds = 9_999).sanitized().modelTimeoutSeconds)
+        assertTrue(AppSettings(grammarConstrained = true).sanitized().grammarConstrained)
+        assertEquals(
+            ObservationMode.ADAPTIVE,
+            AppSettings(observationMode = ObservationMode.ADAPTIVE).sanitized().observationMode
+        )
+    }
+
 }

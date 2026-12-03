@@ -104,4 +104,78 @@ class PromptBuilderTest {
         val prompt = PromptBuilder.userPrompt("x", observation(), stepIndex = 2, maxSteps = 30)
         assertTrue(prompt.user.contains("STEP: 3 of 30"))
     }
+
+    private fun obs(image: Boolean = false, pkg: String = "com.android.settings") = Observation(
+        packageName = pkg,
+        activityName = "SettingsActivity",
+        treeText = "n1 Switch \"Wi-Fi\" #wifi [10,10][200,80] tap\n" +
+            "n2 TextView \"Connected\" [10,90][400,140]\n" +
+            "n3 Button \"OK\" [150,300][350,380] tap",
+        hash = "h",
+        nodeCount = 3,
+        truncated = false,
+        screenshotBase64 = if (image) "QUJD" else null,
+        imageWidth = if (image) 460 else 0,
+        imageHeight = if (image) 1024 else 0
+    )
+
+    @Test
+    fun `system prompt names every supported action`() {
+        val system = PromptBuilder.systemPrompt()
+        dev.phoneagent.actions.ActionParser.ACTION_NAMES.forEach { name ->
+            assertTrue("system prompt missing action $name", system.contains(name))
+        }
+    }
+
+    @Test
+    fun `vision prompts drop bounds and non-interactive lines`() {
+        val prompt = PromptBuilder.userPrompt("tap ok", obs(image = true))
+        assertTrue(prompt.user.contains("n1 Switch"))
+        assertTrue(prompt.user.contains("tap"))
+        assertFalse("bounds are redundant next to the image", prompt.user.contains("[10,10]"))
+        assertFalse("non-interactive line dropped", prompt.user.contains("n2 TextView"))
+        assertTrue(prompt.user.contains(PromptBuilder.VISION_NOTE))
+    }
+
+    @Test
+    fun `text prompts keep bounds and every line`() {
+        val prompt = PromptBuilder.userPrompt("tap ok", obs(image = false))
+        assertTrue(prompt.user.contains("[10,10]"))
+        assertTrue(prompt.user.contains("n2 TextView"))
+    }
+
+    @Test
+    fun `unchanged streak note appears from the second consecutive stall`() {
+        val quiet = PromptBuilder.userPrompt("x", obs(), unchangedStreak = 1)
+        assertFalse(quiet.user.contains("has not changed"))
+        val loud = PromptBuilder.userPrompt("x", obs(), unchangedStreak = 2)
+        assertTrue(loud.user.contains("has not changed for 2 steps"))
+        assertTrue(loud.user.contains("try a different action"))
+    }
+
+    @Test
+    fun `unchanged foreground package collapses the line`() {
+        val same = PromptBuilder.userPrompt(
+            "x", obs(pkg = "com.android.settings"),
+            previousPackage = "com.android.settings"
+        )
+        assertTrue(same.user.contains("same as previous step"))
+        assertFalse(same.user.contains("SettingsActivity"))
+
+        val changed = PromptBuilder.userPrompt(
+            "x", obs(pkg = "com.android.settings"),
+            previousPackage = "com.example.other"
+        )
+        assertFalse(changed.user.contains("same as previous step"))
+        assertTrue(changed.user.contains("com.android.settings"))
+    }
+
+    @Test
+    fun `history lines truncate very long results`() {
+        val line = PromptBuilder.historyLine(3, "type_text", "y".repeat(500), changed = true)
+        assertTrue(line.length < 200)
+        assertTrue(line.contains("[changed]"))
+        assertTrue(line.contains("...") || line.length < 120)
+    }
+
 }

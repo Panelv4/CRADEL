@@ -39,6 +39,7 @@ import dev.phoneagent.llm.EndpointVerdict
 import dev.phoneagent.llm.LocalOnlyPolicy
 import kotlinx.coroutines.launch
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen() {
     val app = PhoneAgentApp.instance
@@ -199,6 +200,7 @@ fun SettingsScreen() {
                                     when (mode) {
                                         ObservationMode.TEXT_ONLY -> "Text only"
                                         ObservationMode.VISION -> "Vision"
+                                        ObservationMode.ADAPTIVE -> "Adaptive"
                                     }
                                 )
                             }
@@ -208,11 +210,15 @@ fun SettingsScreen() {
                 Text(
                     "Text only is the default: cheaper, faster, and works with small local models. " +
                         "Vision adds an annotated, downscaled screenshot per step — it needs a " +
-                        "vision-capable model and costs far more tokens.",
+                        "vision-capable model and costs far more tokens. Adaptive starts from the " +
+                        "text tree and captures a screenshot only when the tree is too thin — " +
+                        "never on password screens.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (settings.observationMode == ObservationMode.VISION) {
+                if (settings.observationMode == ObservationMode.VISION ||
+                    settings.observationMode == ObservationMode.ADAPTIVE
+                ) {
                     Text("Image quality: ${settings.imageMaxDimension}px longest edge")
                     Slider(
                         value = settings.imageMaxDimension.toFloat(),
@@ -235,6 +241,77 @@ fun SettingsScreen() {
                         }
                     )
                 }
+            }
+        }
+
+        // ---------------------------------------------------------------- inference
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Inference", style = MaterialTheme.typography.titleMedium)
+
+                Text("Model profile", style = MaterialTheme.typography.labelLarge)
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = settings.modelProfile == "auto",
+                        onClick = {
+                            scope.launch {
+                                app.settings.update { it.copy(modelProfile = "auto") }
+                            }
+                        },
+                        label = { Text("Auto") }
+                    )
+                    dev.phoneagent.llm.ModelProfiles.ALL.forEach { profile ->
+                        FilterChip(
+                            selected = settings.modelProfile == profile.id,
+                            onClick = {
+                                scope.launch {
+                                    app.settings.update { it.copy(modelProfile = profile.id) }
+                                }
+                            },
+                            label = { Text(profile.label) }
+                        )
+                    }
+                }
+                Text(
+                    "Profiles size the prompt, output tokens, temperature and timeout for the " +
+                        "model class. Auto picks hosted for remote endpoints and the small/medium " +
+                        "preset by model name on loopback. Step and runtime limits still apply.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Text(
+                    if (settings.modelTimeoutSeconds == 0) {
+                        "Model timeout: profile default"
+                    } else {
+                        "Model timeout: ${settings.modelTimeoutSeconds}s"
+                    }
+                )
+                Slider(
+                    value = settings.modelTimeoutSeconds.toFloat(),
+                    onValueChange = { v ->
+                        scope.launch {
+                            app.settings.update { it.copy(modelTimeoutSeconds = v.toInt()) }
+                        }
+                    },
+                    valueRange = 0f..900f,
+                    steps = 59
+                )
+
+                ToggleRow(
+                    title = "Constrain JSON output (llama.cpp grammar)",
+                    description = "Sends a GBNF grammar so every reply is one valid action " +
+                        "object. Needs the server WITHOUT --jinja (the Termux command adapts); " +
+                        "if the server rejects it, the constraint is dropped automatically.",
+                    checked = settings.grammarConstrained,
+                    onCheckedChange = { on ->
+                        scope.launch {
+                            app.settings.update { it.copy(grammarConstrained = on) }
+                        }
+                    }
+                )
             }
         }
 

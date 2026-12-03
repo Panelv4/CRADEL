@@ -45,7 +45,11 @@ data class LoopConfig(
     val dryRun: Boolean = false,
     val historyKeepVerbatim: Int = 3,
     val maxPromptChars: Int = 7000,
-    val loopAbortThreshold: Int = 3
+    val loopAbortThreshold: Int = 3,
+    /** Sampling temperature; profiles lower it for small models. */
+    val temperature: Double = 0.2,
+    /** Output token budget for one JSON action (thought + action + params). */
+    val maxOutputTokens: Int = 400
 )
 
 enum class RunStatus { IDLE, RUNNING, AWAITING_MODEL, ACTING, PAUSED, DONE, FAILED, STOPPED }
@@ -72,6 +76,59 @@ data class StepRecord(
     val modelError: String? = null
 )
 
+/**
+ * Measured request metrics for one run (spec: inference performance).
+ *
+ * Everything here is measured, never estimated from thin air: prompt sizes come from the
+ * built prompt, durations from the transport, tokens from the API `usage` block when the
+ * server provides it. Fields the server does not report stay 0 and are omitted from
+ * [summary] rather than being invented.
+ */
+data class RunMetrics(
+    val requests: Int = 0,
+    val promptCharsTotal: Long = 0,
+    val modelMsTotal: Long = 0,
+    /** Time-to-first-byte of the response (≈ prompt processing + generation for non-streaming). */
+    val ttfbMsTotal: Long = 0,
+    val completionTokens: Int = 0,
+    val invalidResponses: Int = 0,
+    val timeouts: Int = 0
+) {
+    val avgPromptChars: Int
+        get() = if (requests == 0) 0 else (promptCharsTotal / requests).toInt()
+    val avgModelMs: Long
+        get() = if (requests == 0) 0 else modelMsTotal / requests
+
+    fun plus(
+        promptChars: Int,
+        modelMs: Long,
+        ttfbMs: Long?,
+        completionTokens: Int,
+        invalid: Boolean = false,
+        timeout: Boolean = false
+    ): RunMetrics = RunMetrics(
+        requests = requests + 1,
+        promptCharsTotal = promptCharsTotal + promptChars,
+        modelMsTotal = modelMsTotal + modelMs,
+        ttfbMsTotal = ttfbMsTotal + (ttfbMs ?: 0).coerceAtLeast(0),
+        completionTokens = this.completionTokens + completionTokens,
+        invalidResponses = invalidResponses + if (invalid) 1 else 0,
+        timeouts = timeouts + if (timeout) 1 else 0
+    )
+
+    fun summary(): String = buildString {
+        append("requests=").append(requests)
+        append(", avg prompt ").append(avgPromptChars).append(" chars")
+        append(", avg model ").append(avgModelMs).append(" ms")
+        if (requests > 0 && ttfbMsTotal > 0) {
+            append(", avg ttfb ").append(ttfbMsTotal / requests).append(" ms")
+        }
+        if (completionTokens > 0) append(", completion tokens=").append(completionTokens)
+        append(", invalid=").append(invalidResponses)
+        if (timeouts > 0) append(", timeouts=").append(timeouts)
+    }
+}
+
 /** Live state the UI renders. One immutable snapshot, replaced on every change. */
 data class RunSnapshot(
     val status: RunStatus = RunStatus.IDLE,
@@ -82,7 +139,8 @@ data class RunSnapshot(
     val currentPackage: String? = null,
     val outcome: RunOutcome? = null,
     val dryRun: Boolean = false,
-    val startedAtMillis: Long = 0
+    val startedAtMillis: Long = 0,
+    val metrics: RunMetrics = RunMetrics()
 ) {
     val stepCount: Int get() = steps.size
     /** Set when the loop has run long enough to shorten its retained history. */

@@ -14,7 +14,13 @@ object TermuxGuide {
     data class Step(val title: String, val command: String, val note: String)
 
     /** Everything needed to get from a fresh Termux to a reachable server. */
-    fun fullSetup(port: Int, modelFile: String, contextSize: Int, threads: Int): List<Step> = listOf(
+    fun fullSetup(
+        port: Int,
+        modelFile: String,
+        contextSize: Int,
+        threads: Int,
+        jinja: Boolean = true
+    ): List<Step> = listOf(
         Step(
             title = "1. Install the server",
             command = "pkg update && pkg install llama-cpp termux-api -y",
@@ -27,7 +33,7 @@ object TermuxGuide {
         ),
         Step(
             title = "3. Start the server",
-            command = startCommand(port, modelFile, contextSize, threads),
+            command = startCommand(port, modelFile, contextSize, threads, jinja = jinja),
             note = "Runs in the foreground. Leave this Termux session open while PhoneAgent works."
         ),
         Step(
@@ -42,11 +48,21 @@ object TermuxGuide {
         modelFile: String,
         contextSize: Int = 4096,
         threads: Int = 4,
-        mmproj: String? = null
+        mmproj: String? = null,
+        /**
+         * --jinja enables the chat template but DISABLES llama.cpp's GBNF `grammar` field
+         * on chat completions, so grammar-constrained runs must start without it.
+         */
+        jinja: Boolean = true
     ): String {
         val safeModel = shellQuote(modelFile)
-        val base = "llama-server -m $safeModel --host 127.0.0.1 --port $port " +
-            "-c ${contextSize.coerceIn(512, 32768)} -t ${threads.coerceIn(1, 16)} --jinja"
+        val base = buildString {
+            append("llama-server -m ").append(safeModel)
+                .append(" --host 127.0.0.1 --port ").append(port)
+                .append(" -c ").append(contextSize.coerceIn(512, 32768))
+                .append(" -t ").append(threads.coerceIn(1, 16))
+            if (jinja) append(" --jinja")
+        }
         return if (mmproj.isNullOrBlank()) {
             base
         } else {

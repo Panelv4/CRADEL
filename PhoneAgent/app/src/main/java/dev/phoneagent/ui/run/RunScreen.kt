@@ -137,6 +137,16 @@ fun RunScreen(onBack: () -> Unit) {
             item { OutcomeCard(outcome) }
         }
 
+        if (snapshot.metrics.requests > 0) {
+            item {
+                Text(
+                    "measured: " + snapshot.metrics.summary(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
         if (snapshot.steps.isNotEmpty()) {
             item {
                 Text("Steps", style = MaterialTheme.typography.titleSmall)

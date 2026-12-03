@@ -32,7 +32,13 @@ data class ChatCompletionRequest(
     val temperature: Double = 0.2,
     @SerialName("max_tokens") val maxTokens: Int = 512,
     val stream: Boolean = false,
-    @SerialName("top_p") val topP: Double = 0.95
+    @SerialName("top_p") val topP: Double = 0.95,
+    /**
+     * Optional llama.cpp GBNF grammar (see [ActionGrammar]). Null is omitted from the
+     * wire format entirely (explicitNulls = false), so default requests are byte-identical
+     * to before this field existed.
+     */
+    val grammar: String? = null
 )
 
 @Serializable
