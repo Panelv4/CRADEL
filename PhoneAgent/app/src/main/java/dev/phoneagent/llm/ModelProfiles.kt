@@ -16,7 +16,7 @@ import dev.phoneagent.data.AppSettings
  * recognisably tiny model name => small_local; everything else on loopback (the default
  * qwen2.5-3b setup) => medium_local.
  */
-data class ModelProfile(
+data class ModelProfiles(
     val id: String,
     val label: String,
     /** Ceiling for system + user prompt characters fed to TokenBudget.treeBudgetChars. */
@@ -32,7 +32,7 @@ data class ModelProfile(
     val historyKeepVerbatim: Int
 ) {
     companion object {
-        val SMALL_LOCAL = ModelProfile(
+        val SMALL_LOCAL = ModelProfiles(
             id = "small_local",
             label = "Small local (0.5–1.5B)",
             promptBudgetChars = 4_500,
@@ -42,7 +42,7 @@ data class ModelProfile(
             temperature = 0.1,
             historyKeepVerbatim = 2
         )
-        val MEDIUM_LOCAL = ModelProfile(
+        val MEDIUM_LOCAL = ModelProfiles(
             id = "medium_local",
             label = "Medium local (2–4B)",
             promptBudgetChars = 7_000,
@@ -52,7 +52,7 @@ data class ModelProfile(
             temperature = 0.2,
             historyKeepVerbatim = 3
         )
-        val HOSTED = ModelProfile(
+        val HOSTED = ModelProfiles(
             id = "hosted",
             label = "Hosted",
             promptBudgetChars = 12_000,
@@ -63,15 +63,15 @@ data class ModelProfile(
             historyKeepVerbatim = 5
         )
 
-        val ALL: List<ModelProfile> = listOf(SMALL_LOCAL, MEDIUM_LOCAL, HOSTED)
+        val ALL: List<ModelProfiles> = listOf(SMALL_LOCAL, MEDIUM_LOCAL, HOSTED)
 
-        fun byId(id: String): ModelProfile? = ALL.firstOrNull { it.id == id }
+        fun byId(id: String): ModelProfiles? = ALL.firstOrNull { it.id == id }
 
         /** Resolves the effective profile from settings; unknown ids fall back to auto. */
-        fun resolve(settings: AppSettings): ModelProfile =
+        fun resolve(settings: AppSettings): ModelProfiles =
             resolve(settings.modelProfile, settings.baseUrl, settings.modelName)
 
-        fun resolve(profileId: String, baseUrl: String, modelName: String): ModelProfile {
+        fun resolve(profileId: String, baseUrl: String, modelName: String): ModelProfiles {
             byId(profileId)?.let { return it }
             // auto
             val endpoint = EndpointClassifier.classify(baseUrl)

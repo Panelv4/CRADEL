@@ -109,7 +109,7 @@ class OpenAiCompatBackend(
         } catch (h: LlmFailure.Http) {
             // Capability detection: some servers (notably llama.cpp with --jinja) reject or
             // ignore `grammar`. On an explicit rejection, retry once without it and remember.
-            if (activeGrammar != null && h.code == 400 && ActionGrammar.looksUnsupported(h.message)) {
+            if (activeGrammar != null && h.code == 400 && ActionGrammar.looksUnsupported(h.message ?: "")) {
                 grammarDisabled = true
                 post(json.encodeToString(ChatCompletionRequest.serializer(), payload(null)))
             } else {
@@ -167,7 +167,7 @@ class OpenAiCompatBackend(
         val startedAt = System.nanoTime()
         val call = ioClient.newCall(requestBuilder.build())
         val response = try {
-            suspendCancellableCoroutine { cont ->
+            suspendCancellableCoroutine<Response> { cont ->
                 cont.invokeOnCancellation { call.cancel() }
                 call.enqueue(object : Callback {
                     override fun onResponse(call: Call, response: Response) {
