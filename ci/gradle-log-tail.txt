@@ -144,7 +144,7 @@ dev.phoneagent.shizuku.ShizukuPolicyTest > only open_app maps to a shell command
 dev.phoneagent.shizuku.ShizukuPolicyTest > unresolved package means no shell command PASSED
 
 dev.phoneagent.shizuku.ShizukuPolicyTest > setting values with shell syntax are rejected PASSED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796325577639.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796325939428.json
 
-BUILD SUCCESSFUL in 52s
+BUILD SUCCESSFUL in 42s
 44 actionable tasks: 26 executed, 18 from cache
