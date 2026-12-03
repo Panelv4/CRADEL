@@ -154,7 +154,7 @@ settings) are **refused outright** rather than run unattended. There is no UI pa
 
 ## Test suite
 
-`./gradlew testDebugUnitTest` — pure JVM, no emulator, **247 tests in 27 suites**:
+`./gradlew testDebugUnitTest` — pure JVM, no emulator, **247 tests in 26 suites**:
 
 | Area | Suites |
 |---|---|
