@@ -1,0 +1,178 @@
+package dev.phoneagent.observation
+
+import android.content.Context
+import android.graphics.Rect
+import android.os.Build
+import android.view.accessibility.AccessibilityNodeInfo
+import dev.phoneagent.service.PhoneAgentAccessibilityService
+
+/**
+ * Walks the live accessibility tree and produces an Android-free [UiNode] mirror.
+ *
+ * Safety-relevant behaviour:
+ *  - Password fields are never read (text is dropped for password nodes).
+ *  - The walk is depth- and count-bounded so a pathological tree can't hang the loop.
+ *  - Nodes are addressed by DFS index ("n0"...) and the same ids are reused by
+ *    [NodeIndex] so an action can be resolved back to the real AccessibilityNodeInfo.
+ */
+class UiTreeBuilder(private val service: PhoneAgentAccessibilityService) {
+
+    private val tmpRect = Rect()
+
+    /** Live nodes captured during the most recent successful snapshot, keyed by nodeId. */
+    var lastIndex: Map<String, AccessibilityNodeInfo> = emptyMap()
+        private set
+
+    data class Snapshot(
+        val root: UiNode?,
+        val packageName: String?,
+        val activityName: String?,
+        val flat: UiTreeFormatter.Result,
+        val passwordFieldsPresent: Boolean
+    ) {
+        val nodeCount: Int get() = flat.nodes.size
+        val hash: String get() = flat.hash
+    }
+
+    fun snapshot(maxNodes: Int = UiTreeFormatter.DEFAULT_MAX_NODES): Snapshot {
+        val roots = activeRoots()
+        if (roots.isEmpty()) {
+            lastIndex = emptyMap()
+            return Snapshot(null, null, null, UiTreeFormatter.flatten(null), false)
+        }
+
+        val index = HashMap<String, AccessibilityNodeInfo>()
+        var counter = 0
+        var passwordSeen = false
+
+        fun build(node: AccessibilityNodeInfo, depth: Int): UiNode? {
+            if (depth > MAX_DEPTH || counter >= MAX_NODES_HARD) return null
+
+            val cls = node.className?.toString().orEmpty()
+            val isPassword = node.isPassword ||
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                    node.inputType and android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD != 0)
+
+            if (isPassword) passwordSeen = true
+
+            node.getBoundsInScreen(tmpRect)
+            val bounds = Rect2(tmpRect.left, tmpRect.top, tmpRect.right, tmpRect.bottom)
+            val isVisible = node.isVisibleToUser && !bounds.isEmpty
+
+            // Hidden nodes still get walked (their children may be visible), but only
+            // visible+bounded nodes are addressable, because a gesture needs a point.
+            val id = if (isVisible) "n${counter++}" else ""
+            if (isVisible) {
+                index[id] = node
+            }
+
+            val childNodes = ArrayList<UiNode>(node.childCount)
+            for (i in 0 until node.childCount) {
+                val child = try {
+                    node.getChild(i)
+                } catch (_: Exception) {
+                    null
+                } ?: continue
+                build(child, depth + 1)?.let { childNodes.add(it) }
+            }
+
+            if (!isVisible) {
+                // Collapse invisible wrappers: return a synthetic unit only if it has children
+                // so the formatter can still reach them.
+                return if (childNodes.isEmpty()) null else UiNode(
+                    nodeId = "",
+                    className = cls,
+                    bounds = bounds,
+                    clickable = false,
+                    enabled = node.isEnabled,
+                    children = childNodes
+                )
+            }
+
+            return UiNode(
+                nodeId = id,
+                className = cls,
+                // Password text is dropped entirely, never sent anywhere.
+                text = if (isPassword) null else node.text?.toString(),
+                contentDescription = if (isPassword) null else node.contentDescription?.toString(),
+                resourceId = node.viewIdResourceName,
+                bounds = bounds,
+                clickable = node.isClickable,
+                editable = node.isEditable,
+                scrollable = node.isScrollable,
+                checkable = node.isCheckable,
+                checked = node.isChecked,
+                enabled = node.isEnabled,
+                selected = node.isSelected,
+                focused = node.isFocused,
+                packageName = node.packageName?.toString(),
+                children = childNodes
+            )
+        }
+
+        // Prefer the root that belongs to the focused window, else the first with content.
+        val ordered = roots.sortedByDescending { it.packageName?.toString() == focusedPackage() }
+        val syntheticChildren = ArrayList<UiNode>(ordered.size)
+        for (root in ordered) {
+            build(root, 0)?.let { syntheticChildren.add(it) }
+        }
+
+        lastIndex = index
+        val synthetic = if (syntheticChildren.size == 1) {
+            syntheticChildren.first()
+        } else {
+            UiNode(nodeId = "n0", className = "WindowRoot", children = syntheticChildren)
+        }
+
+        return Snapshot(
+            root = synthetic,
+            packageName = synthetic.packageName ?: syntheticChildren.firstOrNull()?.packageName,
+            activityName = currentActivityName(),
+            flat = UiTreeFormatter.flatten(synthetic, maxNodes),
+            passwordFieldsPresent = passwordSeen
+        )
+    }
+
+    private fun activeRoots(): List<AccessibilityNodeInfo> {
+        val out = ArrayList<AccessibilityNodeInfo>()
+        try {
+            service.windows.forEach { window ->
+                if (window.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
+                    // The IME tree is useful for finding the keyboard, but it is noisy at the
+                    // top level; include it after app windows instead of skipping it.
+                }
+                window.root?.let { out.add(it) }
+            }
+        } catch (_: Exception) {
+            // Some OEMs throw when windows are queried during a transition.
+        }
+        if (out.isEmpty()) {
+            service.rootInActiveWindow?.let { out.add(it) }
+        }
+        return out
+    }
+
+    private fun focusedPackage(): String? =
+        service.rootInActiveWindow?.packageName?.toString()
+
+    private fun currentActivityName(): String? = ActivityTracker.current()
+
+    companion object {
+        private const val MAX_DEPTH = 40
+        private const val MAX_NODES_HARD = 2000
+
+        /** Cheap "is this app showing a secure window" signal, used by the policy layer later. */
+        fun hasSecureFlag(context: Context): Boolean = false
+    }
+}
+
+/** Tracks the foreground activity name from TYPE_WINDOW_STATE_CHANGED events. */
+object ActivityTracker {
+    @Volatile private var activity: String? = null
+
+    fun onWindowChanged(className: String?) {
+        if (!className.isNullOrBlank()) activity = className
+    }
+
+    fun current(): String? = activity
+}

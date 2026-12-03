@@ -1,0 +1,342 @@
+package dev.phoneagent.agent
+
+import dev.phoneagent.actions.Action
+import dev.phoneagent.actions.ActionParser
+import dev.phoneagent.llm.ChatMessage
+import dev.phoneagent.llm.LlmBackend
+import dev.phoneagent.llm.LlmFailure
+import dev.phoneagent.observation.CoordinateMapper
+import dev.phoneagent.policy.UntrustedContent
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * observe -> reason -> act -> verify -> repeat.
+ *
+ * Deliberate design choices:
+ *  - No Android imports. Everything device-specific arrives through [ScreenObserver] and
+ *    [ActionRunner], so the whole loop (including retries, loop detection, verification and
+ *    cancellation) is unit tested on the JVM.
+ *  - Cancellation is cooperative: a STOP cancels the caller's job, which cancels the in-flight
+ *    model request (OkHttp call inside a coroutine) and the gesture. Checks are re-run between
+ *    every await so a stop lands within one network/gesture boundary, not one full step.
+ *  - Verification is explicit: the screen hash after the action is compared with the hash
+ *    before it, and "no visible change" is reported to the model instead of being hidden.
+ *  - Nothing here decides what is allowed. Policy (Phase 4) wraps [ActionRunner].
+ */
+class AgentLoop(
+    private val backend: LlmBackend,
+    private val observer: ScreenObserver,
+    private val runner: ActionRunner,
+    private val config: LoopConfig,
+    private val screenBudgetChars: Int = 4000,
+    private val options: AgentLoopOptions = AgentLoopOptions()
+) {
+    private val _state = MutableStateFlow(RunSnapshot(task = config.task, dryRun = config.dryRun))
+    val state: StateFlow<RunSnapshot> = _state.asStateFlow()
+
+    private val steps = ArrayList<StepRecord>()
+    private val verbatimHistory = ArrayDeque<String>()
+    private val summarized = ArrayList<StepRecord>()
+    private var startedAt = 0L
+
+    suspend fun run(): RunOutcome {
+        startedAt = System.currentTimeMillis()
+        update { it.copy(status = RunStatus.RUNNING, startedAtMillis = startedAt, task = config.task) }
+
+        val deadline = startedAt + config.maxRuntimeMs
+        val guard = LoopGuard(config.loopAbortThreshold)
+        var stepIndex = 0
+
+        try {
+            while (stepIndex < config.maxSteps) {
+                currentCoroutineContext().ensureActive()
+                if (System.currentTimeMillis() > deadline) {
+                    return finish(RunOutcome.Aborted("Runtime limit of ${config.maxRuntimeMs / 60000} min reached."))
+                }
+
+                // ---- observe
+                update { it.copy(status = RunStatus.RUNNING) }
+                val before = observer.observe()
+                    ?: return finish(RunOutcome.Failed("Could not read the screen (accessibility service not connected?)."))
+
+                before.screenshotError?.let { err ->
+                    update { it.copy(lastError = err) }
+                }
+
+                if (before.isEmpty) {
+                    return finish(
+                        RunOutcome.Failed(
+                            "The screen has no readable content. It may be a secure (FLAG_SECURE) screen, " +
+                                "a blank window, or the app is still loading. Handing control back to you."
+                        )
+                    )
+                }
+
+                // ---- reason (with up to N retries on malformed output)
+                val injectionReport = UntrustedContent.scan(before.treeText)
+                var parsed: ActionParser.Parsed? = null
+                var lastError: String? = null
+                var attempts = 0
+
+                while (parsed == null && attempts <= config.maxRetriesPerStep) {
+                    currentCoroutineContext().ensureActive()
+                    update { it.copy(status = RunStatus.AWAITING_MODEL, lastError = lastError) }
+
+                    val prompt = PromptBuilder.userPrompt(
+                        task = config.task,
+                        observation = before,
+                        history = historyLines(),
+                        lastError = lastError,
+                        screenBudgetChars = TokenBudget.treeBudgetChars(
+                            config.maxPromptChars,
+                            PromptBuilder.systemPrompt().length + 500,
+                            reserveForReplyChars = 500
+                        ).coerceAtMost(screenBudgetChars),
+                        stepIndex = stepIndex,
+                        maxSteps = config.maxSteps
+                    )
+
+                    val reply = try {
+                        withTimeoutOrNull(options.modelTimeoutMs) {
+                            val image = before.screenshotBase64
+                            if (before.hasImage && image != null) {
+                                backend.completeVision(
+                                    systemPrompt = prompt.system,
+                                    userPrompt = prompt.user,
+                                    jpegBase64 = image,
+                                    temperature = 0.2,
+                                    maxTokens = 400
+                                )
+                            } else {
+                                backend.complete(
+                                    messages = listOf(
+                                        ChatMessage.system(prompt.system),
+                                        ChatMessage.user(prompt.user)
+                                    ),
+                                    temperature = 0.2,
+                                    maxTokens = 400
+                                )
+                            }
+                        } ?: throw LlmFailure.Unreachable(
+                            "The model did not answer within ${options.modelTimeoutMs / 1000}s."
+                        )
+                    } catch (c: CancellationException) {
+                        throw c
+                    } catch (e: Exception) {
+                        // A dead endpoint (frozen Termux, wrong port) is not retried as a
+                        // "malformed reply"; it stops the run with the real reason.
+                        return finish(RunOutcome.Failed(describeFailure(e)))
+                    }
+
+                    val content = reply.choices.firstOrNull()?.message?.content
+                    when (val result = ActionParser.parse(content)) {
+                        is ActionParser.Result.Ok -> parsed = result.value
+                        is ActionParser.Result.Error -> {
+                            lastError = result.message
+                            attempts += 1
+                            update { it.copy(lastError = result.message) }
+                        }
+                    }
+                }
+
+                if (parsed == null) {
+                    return finish(
+                        RunOutcome.Failed(
+                            "The model did not produce a valid action after " +
+                                "${config.maxRetriesPerStep + 1} attempts. Last error: $lastError"
+                        )
+                    )
+                }
+
+                val parsedAction: ActionParser.Parsed = parsed
+                val rawAction = parsedAction.action
+
+                // In vision mode the model sees a downscaled image, so any raw tap is in image
+                // space. Rescale to real screen pixels here, once, before policy or execution.
+                val action: Action = if (before.hasImage &&
+                    before.imageWidth > 0 && before.imageHeight > 0
+                ) {
+                    when (rawAction) {
+                        is Action.Tap -> {
+                            val mapper = CoordinateMapper(
+                                before.imageWidth,
+                                before.imageHeight,
+                                options.screenWidthPx,
+                                options.screenHeightPx
+                            )
+                            val (sx, sy) = mapper.toScreen(rawAction.x, rawAction.y)
+                            Action.Tap(sx, sy)
+                        }
+                        else -> rawAction
+                    }
+                } else {
+                    rawAction
+                }
+                parsedAction.thought?.let { thought -> update { it.copy(lastThought = thought) } }
+
+                // ---- terminal actions
+                when (action) {
+                    is Action.Done -> return finish(RunOutcome.Success(action.summary))
+                    is Action.Fail -> return finish(RunOutcome.Failed(action.reason))
+                    is Action.AskUser -> return finish(
+                        RunOutcome.Failed("The agent needs input: ${action.question}")
+                    )
+                    else -> Unit
+                }
+
+                // ---- loop detection (before acting, so we never repeat a useless action)
+                when (val verdict = guard.record(before.hash, action.signature())) {
+                    is LoopGuard.Verdict.Abort -> return finish(RunOutcome.Aborted(verdict.reason))
+                    is LoopGuard.Verdict.Proceed -> verdict.warning?.let { lastError = it }
+                }
+
+                // ---- act
+                update { it.copy(status = RunStatus.ACTING) }
+                val resultLine = if (config.dryRun) {
+                    "DRY RUN: not executed"
+                } else {
+                    try {
+                        runner.run(action)
+                    } catch (c: CancellationException) {
+                        throw c
+                    } catch (e: Exception) {
+                        "action threw ${e::class.simpleName}: ${e.message}"
+                    }
+                }
+
+                // ---- verify
+                var changed = false
+                var afterHash = before.hash
+                if (!config.dryRun) {
+                    delay(options.delayAfterActionMs)
+                    val after = withTimeoutOrNull(VERIFY_TIMEOUT_MS) { observer.observe() }
+                    if (after != null) {
+                        afterHash = after.hash
+                        changed = after.hash != before.hash ||
+                            (after.packageName != null && after.packageName != before.packageName)
+                    }
+                }
+
+                if (changed) guard.onScreenChanged()
+
+                val record = StepRecord(
+                    index = stepIndex,
+                    atMillis = System.currentTimeMillis(),
+                    screenHash = before.hash,
+                    packageName = before.packageName,
+                    thought = parsedAction.thought,
+                    actionName = action.name,
+                    actionDetail = action.describe(),
+                    result = if (injectionReport.isSuspicious) {
+                        "$resultLine [SUSPICIOUS SCREEN TEXT: ${injectionReport.describe()}]"
+                    } else {
+                        resultLine
+                    },
+                    screenChanged = changed,
+                    modelError = lastError
+                )
+                appendStep(record)
+
+                update {
+                    it.copy(
+                        steps = steps.toList(),
+                        currentPackage = before.packageName,
+                        lastError = null,
+                        status = RunStatus.RUNNING
+                    )
+                }
+
+                stepIndex += 1
+                // If nothing changed, the next prompt carries that fact (see historyLines).
+            }
+
+            return finish(
+                RunOutcome.Aborted("Reached the step limit of ${config.maxSteps} without finishing.")
+            )
+        } catch (c: CancellationException) {
+            return finishStopped()
+        } catch (e: Exception) {
+            return finish(RunOutcome.Failed("Unexpected error: ${e.message}"))
+        }
+    }
+
+    private fun appendStep(record: StepRecord) {
+        steps.add(record)
+        verbatimHistory.addLast(
+            PromptBuilder.historyLine(
+                record.index + 1, record.actionDetail, record.result, record.screenChanged
+            )
+        )
+        while (verbatimHistory.size > config.historyKeepVerbatim) {
+            summarized.add(record)
+            verbatimHistory.removeFirst()
+        }
+    }
+
+    private fun historyLines(): List<String> {
+        val lines = ArrayList<String>()
+        if (summarized.isNotEmpty()) {
+            lines.add(PromptBuilder.summaryLine(summarized))
+        }
+        lines.addAll(verbatimHistory)
+        return lines
+    }
+
+    private fun finish(outcome: RunOutcome): RunOutcome {
+        val status = when (outcome) {
+            is RunOutcome.Success -> RunStatus.DONE
+            is RunOutcome.Failed -> RunStatus.FAILED
+            is RunOutcome.Aborted -> RunStatus.FAILED
+            RunOutcome.StoppedByUser -> RunStatus.STOPPED
+        }
+        update { it.copy(status = status, outcome = outcome, steps = steps.toList()) }
+        return outcome
+    }
+
+    private fun finishStopped(): RunOutcome {
+        update {
+            it.copy(
+                status = RunStatus.STOPPED,
+                outcome = RunOutcome.StoppedByUser,
+                steps = steps.toList()
+            )
+        }
+        return RunOutcome.StoppedByUser
+    }
+
+    private fun update(transform: (RunSnapshot) -> RunSnapshot) {
+        _state.value = transform(_state.value)
+    }
+
+    private fun describeFailure(e: Exception): String = when (e) {
+        is LlmFailure.Unreachable -> e.message ?: "Model endpoint unreachable."
+        is LlmFailure.Http -> "The model endpoint returned ${e.message}."
+        is LlmFailure.Malformed -> "The model endpoint sent an unusable response: ${e.message}"
+        is LlmFailure.PolicyBlocked -> e.message ?: "Endpoint blocked by policy."
+        else -> "Model request failed: ${e.message}"
+    }
+
+    companion object {
+        const val MODEL_TIMEOUT_MS = 90_000L
+        const val VERIFY_TIMEOUT_MS = 4_000L
+    }
+}
+
+/**
+ * Tunables that differ between tests and production.
+ * Top-level so callers can reference `AgentLoop.Options`-equivalent without a nested import.
+ */
+data class AgentLoopOptions(
+    val delayAfterActionMs: Long = 250,
+    val modelTimeoutMs: Long = AgentLoop.MODEL_TIMEOUT_MS,
+    /** Real screen size, needed to rescale vision coordinates. 0 means "not known". */
+    val screenWidthPx: Int = 0,
+    val screenHeightPx: Int = 0
+)

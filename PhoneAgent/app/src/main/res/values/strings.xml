@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PhoneAgent</string>
+    <string name="accessibility_service_label">PhoneAgent control</string>
+    <string name="accessibility_service_description">PhoneAgent uses accessibility to read the screen and perform taps, swipes and typing on your behalf when you start a task. It never runs on its own, shows a STOP button while a task runs, and asks for your approval before anything sensitive.</string>
+
+    <string name="tab_onboarding">Setup</string>
+    <string name="tab_task">Task</string>
+    <string name="tab_settings">Settings</string>
+
+    <string name="status_granted">Granted</string>
+    <string name="status_missing">Not granted</string>
+    <string name="status_unknown">Unknown</string>
+
+    <string name="onboarding_title">Setup checklist</string>
+    <string name="onboarding_subtitle">PhoneAgent needs these permissions to observe and control the phone. Nothing runs until you start a task.</string>
+    <string name="onboarding_refresh">Refresh status</string>
+
+    <string name="perm_accessibility">Accessibility service</string>
+    <string name="perm_accessibility_desc">Lets PhoneAgent read the UI tree and perform gestures. Required.</string>
+    <string name="perm_restricted">Allow restricted settings</string>
+    <string name="perm_restricted_desc">Required on Android 13+ for sideloaded APKs before the accessibility toggle can be turned on.</string>
+    <string name="perm_notifications">Notifications</string>
+    <string name="perm_notifications_desc">Shows the running-task notification with a Stop action.</string>
+    <string name="perm_overlay">Display over other apps</string>
+    <string name="perm_overlay_desc">Shows the floating STOP button while a task runs.</string>
+    <string name="perm_battery">Battery optimization exemption</string>
+    <string name="perm_battery_desc">Stops realme UI / MIUI / EMUI from freezing the agent mid-task.</string>
+    <string name="perm_oem">Background autostart (realme UI)</string>
+    <string name="perm_oem_desc">Turn on Autostart and set battery usage to "No restrictions", then lock PhoneAgent in Recents.</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="settings_model_section">Model endpoint</string>
+    <string name="settings_base_url">Base URL</string>
+    <string name="settings_api_key">API key</string>
+    <string name="settings_model">Model name</string>
+    <string name="settings_local_only">Local-only models</string>
+    <string name="settings_local_only_desc">Block any non-loopback endpoint. Recommended with Termux llama.cpp.</string>
+    <string name="settings_mode">Observation mode</string>
+    <string name="settings_steps">Max steps per task</string>
+    <string name="settings_save">Save</string>
+    <string name="settings_clear_key">Clear stored key</string>
+    <string name="settings_test">Test connection</string>
+
+    <string name="task_title">New task</string>
+    <string name="task_placeholder">e.g. Open Settings and turn on Wi-Fi</string>
+    <string name="task_start">Start task</string>
+    <string name="task_phase_note">The agent loop arrives in Phase 3. Wiring is in place; actions are disabled.</string>
+    <string name="tab_logs">Logs</string>
+    <string name="approval_channel">Approval needed</string>
+</resources>

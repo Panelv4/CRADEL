@@ -1,0 +1,126 @@
+package dev.phoneagent.agent
+
+import dev.phoneagent.actions.Action
+
+/**
+ * One observation of the screen, reduced to what the loop and the prompt need.
+ * Android-free on purpose: the loop is unit tested with fakes, no emulator required.
+ */
+data class Observation(
+    val packageName: String?,
+    val activityName: String?,
+    val treeText: String,
+    val hash: String,
+    val nodeCount: Int,
+    val truncated: Boolean,
+    val passwordFieldPresent: Boolean = false,
+    /** JPEG of the downscaled screenshot, base64, vision mode only. */
+    val screenshotBase64: String? = null,
+    val imageWidth: Int = 0,
+    val imageHeight: Int = 0,
+    val marksText: String? = null,
+    /** Why a screenshot could not be taken (secure window etc.), shown to the user. */
+    val screenshotError: String? = null
+) {
+    val isEmpty: Boolean get() = nodeCount == 0
+    val hasImage: Boolean get() = !screenshotBase64.isNullOrBlank()
+}
+
+/** Supplies the current screen. Implemented by the accessibility service in the app. */
+fun interface ScreenObserver {
+    suspend fun observe(): Observation?
+}
+
+/** Performs an action and returns a human-readable result line. */
+fun interface ActionRunner {
+    suspend fun run(action: Action): String
+}
+
+/** Everything the loop needs from settings, snapshotted at run start. */
+data class LoopConfig(
+    val task: String,
+    val maxSteps: Int = 30,
+    val maxRuntimeMs: Long = 10 * 60 * 1000,
+    val maxRetriesPerStep: Int = 2,
+    val dryRun: Boolean = false,
+    val historyKeepVerbatim: Int = 3,
+    val maxPromptChars: Int = 7000,
+    val loopAbortThreshold: Int = 3
+)
+
+enum class RunStatus { IDLE, RUNNING, AWAITING_MODEL, ACTING, PAUSED, DONE, FAILED, STOPPED }
+
+/** Why a run ended, in terms a user can act on. */
+sealed interface RunOutcome {
+    data class Success(val summary: String) : RunOutcome
+    data class Failed(val reason: String) : RunOutcome
+    data object StoppedByUser : RunOutcome
+    data class Aborted(val reason: String) : RunOutcome
+}
+
+/** One completed step, kept for the live view, the audit log and history compaction. */
+data class StepRecord(
+    val index: Int,
+    val atMillis: Long,
+    val screenHash: String,
+    val packageName: String?,
+    val thought: String?,
+    val actionName: String,
+    val actionDetail: String,
+    val result: String,
+    val screenChanged: Boolean,
+    val modelError: String? = null
+)
+
+/** Live state the UI renders. One immutable snapshot, replaced on every change. */
+data class RunSnapshot(
+    val status: RunStatus = RunStatus.IDLE,
+    val task: String = "",
+    val steps: List<StepRecord> = emptyList(),
+    val lastThought: String? = null,
+    val lastError: String? = null,
+    val currentPackage: String? = null,
+    val outcome: RunOutcome? = null,
+    val dryRun: Boolean = false,
+    val startedAtMillis: Long = 0
+) {
+    val stepCount: Int get() = steps.size
+    /** Set when the loop has run long enough to shorten its retained history. */
+    val summarizedSteps: Int = 0
+
+    val isActive: Boolean
+        get() = status == RunStatus.RUNNING || status == RunStatus.AWAITING_MODEL ||
+            status == RunStatus.ACTING || status == RunStatus.PAUSED
+}
+
+/** A stable signature of an action, used for loop detection. */
+fun Action.signature(): String = when (this) {
+    is Action.Tap -> "tap:$x,$y"
+    is Action.TapNode -> "tap_node:$nodeId"
+    is Action.Swipe -> "swipe:$x1,$y1,$x2,$y2"
+    is Action.Scroll -> "scroll:${nodeId ?: "screen"}:$direction:$amount"
+    is Action.TypeText -> "type_text:${nodeId ?: "focused"}:${text.take(40)}"
+    is Action.Press -> "press:$button"
+    is Action.OpenApp -> "open_app:$packageOrName"
+    is Action.OpenUrl -> "open_url:$url"
+    is Action.Wait -> "wait:$ms"
+    is Action.AskUser -> "ask_user"
+    is Action.Done -> "done"
+    is Action.Fail -> "fail"
+}
+
+/** Short human description of an action, for logs and the run view. */
+fun Action.describe(): String = when (this) {
+    is Action.Tap -> "tap ($x,$y)"
+    is Action.TapNode -> "tap_node $nodeId"
+    is Action.Swipe -> "swipe ($x1,$y1)->($x2,$y2)"
+    is Action.Scroll -> "scroll $direction ${nodeId ?: "screen"}"
+    is Action.TypeText -> "type_text \"${text.take(40)}\""
+    is Action.Press -> "press $button"
+    is Action.OpenApp -> "open_app $packageOrName"
+    is Action.OpenUrl -> "open_url $url"
+    is Action.Wait -> "wait ${ms}ms"
+    is Action.AskUser -> "ask_user"
+    is Action.Done -> "done"
+    is Action.Fail -> "fail"
+}

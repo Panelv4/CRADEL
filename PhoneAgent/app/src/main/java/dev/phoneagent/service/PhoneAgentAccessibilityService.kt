@@ -1,0 +1,97 @@
+package dev.phoneagent.service
+
+import android.accessibilityservice.AccessibilityService
+import android.content.Intent
+import android.view.accessibility.AccessibilityEvent
+import dev.phoneagent.actions.ActionExecutor
+import dev.phoneagent.actions.AppLauncher
+import dev.phoneagent.observation.ActivityTracker
+import dev.phoneagent.observation.UiTreeBuilder
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * The control surface of the app.
+ *
+ * Phase 2 provides: UI tree snapshots, gestures, text input, global actions and app launching.
+ * The service performs none of these on its own. Every call comes from an explicit user action
+ * (the Test actions screen) or, from Phase 3, from the agent loop after policy approval.
+ */
+class PhoneAgentAccessibilityService : AccessibilityService() {
+
+    /** Built lazily once the service is connected; null otherwise. */
+    var treeBuilder: UiTreeBuilder? = null
+        private set
+
+    var executor: ActionExecutor? = null
+        private set
+
+    var launcher: AppLauncher? = null
+        private set
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        treeBuilder = UiTreeBuilder(this)
+        launcher = AppLauncher(this)
+        executor = ActionExecutor(this, treeBuilder!!, launcher!!)
+        Exposure.boundInstance = this
+        Exposure.connectedFlow.value = true
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val e = event ?: return
+        if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            e.packageName?.let { Exposure.currentPackageFlow.value = it.toString() }
+            ActivityTracker.onWindowChanged(e.className?.toString())
+        }
+        Exposure.eventCountFlow.value += 1
+        Exposure.lastEventAtFlow.value = System.currentTimeMillis()
+    }
+
+    override fun onInterrupt() {
+        // STOP path: cancel any gesture that is mid-drag. Phase 4 calls this from the overlay.
+        executor?.gestures?.cancelInFlight()
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        Exposure.connectedFlow.value = false
+        Exposure.currentPackageFlow.value = null
+        Exposure.boundInstance = null
+        treeBuilder = null
+        executor = null
+        launcher = null
+        return super.onUnbind(intent)
+    }
+
+    /** Cancels in-flight gestures. Safe to call from the UI/overlay. */
+    fun emergencyStop() {
+        executor?.gestures?.cancelInFlight()
+    }
+
+    /**
+     * Shared read state. Nested object so the statics have a single owner that instance
+     * methods above can also write to.
+     */
+    internal object Exposure {
+        @Volatile
+        var boundInstance: PhoneAgentAccessibilityService? = null
+
+        val connectedFlow = MutableStateFlow(false)
+        val currentPackageFlow = MutableStateFlow<String?>(null)
+        val eventCountFlow = MutableStateFlow(0)
+        val lastEventAtFlow = MutableStateFlow(0L)
+    }
+
+    companion object {
+        /** Null unless the system currently has this service bound. */
+        val instance: PhoneAgentAccessibilityService? get() = Exposure.boundInstance
+
+        val connected: StateFlow<Boolean> = Exposure.connectedFlow.asStateFlow()
+        val currentPackage: StateFlow<String?> = Exposure.currentPackageFlow.asStateFlow()
+        val eventCount: StateFlow<Int> = Exposure.eventCountFlow.asStateFlow()
+
+        /** Wall-clock time of the most recent accessibility event, for the settle watcher. */
+        val lastEventAt: StateFlow<Long> = Exposure.lastEventAtFlow.asStateFlow()
+    }
+}

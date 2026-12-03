@@ -1,0 +1,88 @@
+name: Build debug APK
+
+on:
+  push:
+  workflow_dispatch:
+
+# contents: write lets the publish step commit the built APK back to the branch
+# so it can be fetched without hitting the artifact CDN.
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: PhoneAgent
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # GitHub-hosted runners ship an Android SDK; just make sure platform 34 is
+      # present. If sdkmanager is missing or fails, AGP auto-downloads instead.
+      - name: Ensure Android platform 34
+        run: |
+          SM="$(command -v sdkmanager || true)"
+          [ -z "$SM" ] && SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          [ -z "$SM" ] && SM="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SM" ]; then
+            yes | "$SM" --install "platforms;android-34" \
+              || echo "::warning::sdkmanager failed; AGP will auto-download the platform"
+          else
+            echo "::warning::sdkmanager not found; AGP will auto-download the platform"
+          fi
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Build debug APK
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhoneAgent-debug-apk
+          path: PhoneAgent/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Run unit tests
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Upload test report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: PhoneAgent/app/build/reports/tests/
+          if-no-files-found: ignore
+
+      # Convenience for this session: commit the APK to the branch so it can be
+      # pulled locally (the sandbox cannot reach the artifact CDN).
+      - name: Publish APK to branch
+        if: success() && github.ref == 'refs/heads/arena/c81ef63b-phone-agent'
+        run: |
+          mkdir -p ../dist
+          cp app/build/outputs/apk/debug/*.apk ../dist/PhoneAgent-debug.apk
+          cd ..
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dist/PhoneAgent-debug.apk
+          if git diff --cached --quiet; then
+            echo "APK unchanged; nothing to publish"
+          else
+            git commit -m "Publish debug APK [skip ci]"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi
