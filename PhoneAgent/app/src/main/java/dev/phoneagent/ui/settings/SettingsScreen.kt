@@ -231,6 +231,18 @@ fun SettingsScreen() {
                             AppSettings.IMAGE_DIMENSION_RANGE.last.toFloat(),
                         steps = 14
                     )
+                    Text("JPEG quality: ${settings.jpegQuality} (lower = smaller, faster)")
+                    Slider(
+                        value = settings.jpegQuality.toFloat(),
+                        onValueChange = { v ->
+                            scope.launch {
+                                app.settings.update { it.copy(jpegQuality = v.toInt()) }
+                            }
+                        },
+                        valueRange = AppSettings.JPEG_QUALITY_RANGE.first.toFloat()..
+                            AppSettings.JPEG_QUALITY_RANGE.last.toFloat(),
+                        steps = 12
+                    )
                     ToggleRow(
                         title = "Set-of-marks numbering",
                         description = "Draw numbered circles on interactive elements so the model " +

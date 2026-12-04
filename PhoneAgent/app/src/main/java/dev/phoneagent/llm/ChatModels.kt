@@ -66,8 +66,22 @@ data class ChatCompletionResponse(
     val id: String? = null,
     val model: String? = null,
     val choices: List<Choice> = emptyList(),
-    val usage: Usage? = null
+    val usage: Usage? = null,
+    /**
+     * llama.cpp server performance block (absent on other providers). `prompt_ms` is
+     * prompt prefill, `predicted_ms` is token generation — the honest split the app's
+     * own metrics could never make on a non-streaming connection.
+     */
+    val timings: Timings? = null
 ) {
+    @Serializable
+    data class Timings(
+        @SerialName("prompt_n") val promptN: Long? = null,
+        @SerialName("prompt_ms") val promptMs: Double? = null,
+        @SerialName("predicted_n") val predictedN: Long? = null,
+        @SerialName("predicted_ms") val predictedMs: Double? = null
+    )
+
     @Serializable
     data class Choice(
         val index: Int = 0,

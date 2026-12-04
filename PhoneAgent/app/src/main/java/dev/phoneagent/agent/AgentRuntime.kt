@@ -88,6 +88,8 @@ object AgentRuntime {
                 var imageH = 0
                 var marksText: String? = null
                 var shotError: String? = null
+                var shotGrabMs = 0L
+                var shotEncodeMs = 0L
 
                 // Capture per ObservationStrategy: NEVER on a password screen (hard rule),
                 // always in VISION, and in ADAPTIVE only when the tree is too thin to act on.
@@ -101,12 +103,15 @@ object AgentRuntime {
                     when (val shot = capturer.capture(
                         maxDimension = settings.imageMaxDimension,
                         marks = snapshot.flat.nodes,
-                        drawMarks = settings.setOfMarks
+                        drawMarks = settings.setOfMarks,
+                        jpegQuality = settings.jpegQuality
                     )) {
                         is dev.phoneagent.observation.ScreenshotCapturer.Result.Ok -> {
                             imageBase64 = shot.shot.base64
                             imageW = shot.shot.imageWidth
                             imageH = shot.shot.imageHeight
+                            shotGrabMs = shot.shot.grabMs
+                            shotEncodeMs = shot.shot.encodeMs
                             if (settings.setOfMarks) {
                                 marksText = dev.phoneagent.observation.SetOfMarks.describe(
                                     shot.shot.marks
@@ -131,7 +136,9 @@ object AgentRuntime {
                     imageWidth = imageW,
                     imageHeight = imageH,
                     marksText = marksText,
-                    screenshotError = shotError
+                    screenshotError = shotError,
+                    captureGrabMs = shotGrabMs,
+                    captureEncodeMs = shotEncodeMs
                 )
             }
         }

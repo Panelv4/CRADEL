@@ -94,9 +94,21 @@ class AgentLoop(
                     currentCoroutineContext().ensureActive()
                     update { it.copy(status = RunStatus.AWAITING_MODEL, lastError = lastError) }
 
+                    // Requirement: never resend the identical expensive image prompt. The
+                    // first attempt of a step carries the screenshot; retries (same screen,
+                    // same bytes) go text-only with the correction hint — the accessibility
+                    // tree is the primary source of UI state either way.
+                    val sendImage = attempts == 0 && before.hasImage &&
+                        !before.screenshotBase64.isNullOrBlank()
+                    val promptObservation = if (sendImage) {
+                        before
+                    } else {
+                        before.copy(screenshotBase64 = null, marksText = null)
+                    }
+
                     val prompt = PromptBuilder.userPrompt(
                         task = config.task,
-                        observation = before,
+                        observation = promptObservation,
                         history = historyLines(),
                         lastError = lastError,
                         screenBudgetChars = TokenBudget.treeBudgetChars(
@@ -110,7 +122,7 @@ class AgentLoop(
                         unchangedStreak = unchangedStreak
                     )
 
-                    val imageBytes = if (before.hasImage) {
+                    val imageBytes = if (sendImage) {
                         (before.screenshotBase64?.length ?: 0) * 3L / 4
                     } else {
                         0L
@@ -119,7 +131,7 @@ class AgentLoop(
                     val reply = try {
                         withTimeoutOrNull(options.modelTimeoutMs) {
                             val image = before.screenshotBase64
-                            if (before.hasImage && image != null) {
+                            if (sendImage && image != null) {
                                 backend.completeVision(
                                     systemPrompt = prompt.system,
                                     userPrompt = prompt.user,
@@ -148,7 +160,10 @@ class AgentLoop(
                                         ttfbMs = null,
                                         completionTokens = 0,
                                         timeout = true,
-                                        imageBytes = imageBytes
+                                        imageBytes = imageBytes,
+                                        captureMs = if (attempts == 0) before.captureGrabMs else 0L,
+                                        encodeMs = if (attempts == 0) before.captureEncodeMs else 0L,
+                                        serializeMs = backend.lastSerializeMs ?: 0L
                                     )
                                 )
                             }
@@ -174,7 +189,12 @@ class AgentLoop(
                                 ttfbMs = backend.lastTtfbMs,
                                 completionTokens = reply.usage?.completionTokens ?: 0,
                                 promptTokens = reply.usage?.promptTokens ?: 0,
-                                imageBytes = imageBytes
+                                imageBytes = imageBytes,
+                                captureMs = if (attempts == 0) before.captureGrabMs else 0L,
+                                encodeMs = if (attempts == 0) before.captureEncodeMs else 0L,
+                                serializeMs = backend.lastSerializeMs ?: 0L,
+                                prefillMs = reply.timings?.promptMs?.toLong() ?: 0L,
+                                generationMs = reply.timings?.predictedMs?.toLong() ?: 0L
                             )
                         )
                     }

@@ -61,6 +61,10 @@ interface LlmBackend {
      */
     val lastConstraintsSent: Boolean
         get() = false
+
+    /** Client-side JSON serialization time of the most recent request (ms). */
+    val lastSerializeMs: Long?
+        get() = null
 }
 
 /**
@@ -120,6 +124,10 @@ class OpenAiCompatBackend(
     override var lastConstraintsSent: Boolean = false
         private set
 
+    @Volatile
+    override var lastSerializeMs: Long? = null
+        private set
+
     /** Disables exactly the constraint the server complained about (or both if unclear). */
     private fun noteConstraintRejection(message: String) {
         val m = message.lowercase()
@@ -159,12 +167,7 @@ class OpenAiCompatBackend(
         var activeSchema = currentSchema()
         lastConstraintsSent = activeGrammar != null || activeSchema != null
         return try {
-            post(
-                json.encodeToString(
-                    ChatCompletionRequest.serializer(),
-                    payload(activeGrammar, activeSchema)
-                )
-            )
+            post(serialize(payload(activeGrammar, activeSchema)))
         } catch (h: LlmFailure.Http) {
             // Capability detection: llama.cpp builds differ (grammar vs --jinja,
             // response_format + thinking → 500 on builds before #31374). On an explicit
@@ -178,16 +181,26 @@ class OpenAiCompatBackend(
                 activeGrammar = currentGrammar()
                 activeSchema = currentSchema()
                 lastConstraintsSent = activeGrammar != null || activeSchema != null
-                post(
-                    json.encodeToString(
-                        ChatCompletionRequest.serializer(),
-                        payload(activeGrammar, activeSchema)
-                    )
-                )
+                post(serialize(payload(activeGrammar, activeSchema)))
             } else {
                 throw h
             }
         }
+    }
+
+    /** Encodes the request and records how long serialization took (requirement: timings). */
+    private fun serialize(request: ChatCompletionRequest): String {
+        val startedAt = System.nanoTime()
+        val body = json.encodeToString(ChatCompletionRequest.serializer(), request)
+        lastSerializeMs = (System.nanoTime() - startedAt) / 1_000_000
+        return body
+    }
+
+    private fun serialize(request: VisionChatRequest): String {
+        val startedAt = System.nanoTime()
+        val body = VisionJson.json.encodeToString(VisionChatRequest.serializer(), request)
+        lastSerializeMs = (System.nanoTime() - startedAt) / 1_000_000
+        return body
     }
 
     override suspend fun completeVision(
@@ -221,12 +234,7 @@ class OpenAiCompatBackend(
         var activeSchema = currentSchema()
         lastConstraintsSent = activeGrammar != null || activeSchema != null
         return try {
-            post(
-                VisionJson.json.encodeToString(
-                    VisionChatRequest.serializer(),
-                    payload(activeGrammar, activeSchema)
-                )
-            )
+            post(serialize(payload(activeGrammar, activeSchema)))
         } catch (h: LlmFailure.Http) {
             val msg = h.message ?: ""
             if ((h.code == 400 || h.code == 500) &&
@@ -237,12 +245,7 @@ class OpenAiCompatBackend(
                 activeGrammar = currentGrammar()
                 activeSchema = currentSchema()
                 lastConstraintsSent = activeGrammar != null || activeSchema != null
-                post(
-                    VisionJson.json.encodeToString(
-                        VisionChatRequest.serializer(),
-                        payload(activeGrammar, activeSchema)
-                    )
-                )
+                post(serialize(payload(activeGrammar, activeSchema)))
             } else {
                 throw h
             }

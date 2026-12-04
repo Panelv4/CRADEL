@@ -16,17 +16,16 @@ object PromptBuilder {
     const val SCREEN_CLOSE = "<<<END_SCREEN_DATA>>>"
     const val HISTORY_OPEN = "<<<HISTORY>>>"
     const val HISTORY_CLOSE = "<<<END_HISTORY>>>"
-    val VISION_NOTE = """An annotated screenshot is attached. If red numbered circles are
-        present, each maps to a node id in the mapping table below it; prefer tap_node with that
-        node id. Otherwise use the CURRENT SCREEN list. Raw tap coordinates are image pixels and
-        are rescaled to the real screen automatically.""".trimIndent()
+    val VISION_NOTE = """An annotated screenshot is attached. Red numbered circles map to
+        node ids in the table below — prefer tap_node. Otherwise use the CURRENT SCREEN list.
+        Raw tap coordinates are image pixels, rescaled automatically.""".trimIndent()
 
     fun systemPrompt(): String = """
         You are PhoneAgent, an Android automation agent. You control one phone by emitting exactly
         ONE JSON action per step.
 
-        OUTPUT (one JSON object only — no markdown, no prose outside it):
-        {"thought":"<one short sentence>","action":"<name>","params":{...}}
+        OUTPUT — exactly ONE JSON object, no markdown, no prose:
+        {"thought":"<short>","action":"<name>","params":{...}}
 
         ACTIONS
           tap_node  {"node_id":"n3"}                      prefer this always

@@ -36,6 +36,18 @@ class AppSettingsTest {
     }
 
     @Test
+    fun `vision image defaults favour latency and jpeg quality is clamped`() {
+        // Latency spec: default longest edge 768 px (was 1024) and quality 70 (was 80).
+        val defaults = AppSettings()
+        assertEquals(768, defaults.imageMaxDimension)
+        assertEquals(70, defaults.jpegQuality)
+        assertEquals(768, defaults.sanitized().imageMaxDimension)
+        assertEquals(30, AppSettings(jpegQuality = 1).sanitized().jpegQuality)
+        assertEquals(95, AppSettings(jpegQuality = 999).sanitized().jpegQuality)
+        assertEquals(70, AppSettings(jpegQuality = 70).sanitized().jpegQuality)
+    }
+
+    @Test
     fun `new inference settings default safely and survive sanitize`() {
         val defaults = AppSettings()
         assertEquals("auto", defaults.modelProfile)
