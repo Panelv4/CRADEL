@@ -1,2 +1,4 @@
-tests=247 failures=0 errors=0 skipped=0 suites=26
-all tests passed
+tests=265 failures=2 errors=0 skipped=0 suites=26
+failed tests:
+  - dev.phoneagent.actions.ActionParserTest.pythonic open_app call with positional arg parses
+  - dev.phoneagent.agent.AgentLoopTest.give-up path keeps the raw model reply and parse diagnostics on the snapshot

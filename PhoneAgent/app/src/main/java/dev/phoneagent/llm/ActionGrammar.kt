@@ -24,7 +24,7 @@ object ActionGrammar {
     /** Compact GBNF. ~900 chars, sent only when the user opts in. */
     val GBNF: String = """
         # One PhoneAgent action object. Whitespace-tolerant, order-fixed, JSON-safe strings.
-        root   ::= ws "{" ws thought ws "," ws action ws "," ws params ws "}" ws
+        root   ::= ws "{" ws (thought ws "," ws)? action ws "," ws params ws "}" ws
         ws     ::= [ \t\n\r]*
         thought ::= "\"thought\"" ws ":" ws str
         action ::= "\"action\"" ws ":" ws aname
@@ -50,9 +50,35 @@ object ActionGrammar {
     fun looksUnsupported(message: String): Boolean {
         val m = message.lowercase()
         return "grammar" in m ||
+            "response_format" in m ||
+            "json_schema" in m ||
             "unknown field" in m ||
             "unrecognized" in m ||
             "unexpected keyword" in m ||
             "not allowed" in m
     }
+}
+
+/**
+ * OpenAI `json_schema` companion to [ActionGrammar.GBNF]: the schema requires `action`
+ * (constrained to the supported vocabulary) and `params`, so a model CANNOT omit the
+ * action key when the server honours it. `thought` is optional on both layers — the
+ * parser accepts its absence. `params.additionalProperties` is explicit because
+ * llama.cpp's converter defaults additionalProperties to false (closed objects).
+ */
+object ActionJsonSchema {
+    const val NAME: String = "phoneagent_action"
+
+    val SCHEMA_JSON: String = """
+        {"type":"object","properties":{"thought":{"type":"string"},"action":{"type":"string","enum":["tap","tap_node","swipe","scroll","type_text","press","open_app","open_url","wait","ask_user","done","fail"]},"params":{"type":"object","additionalProperties":true}},"required":["action","params"],"additionalProperties":false}
+    """.trimIndent()
+
+    fun responseFormat(): ResponseFormat = ResponseFormat(
+        type = "json_schema",
+        jsonSchema = ResponseFormat.JsonSchemaSpec(
+            name = NAME,
+            schema = kotlinx.serialization.json.Json.parseToJsonElement(SCHEMA_JSON)
+                as kotlinx.serialization.json.JsonObject
+        )
+    )
 }

@@ -270,7 +270,9 @@ object AgentRuntime {
                                     ?.risk?.label,
                                 approval = if (step.result.startsWith("DENIED")) "denied"
                                 else if (step.result.startsWith("BLOCKED")) "blocked"
-                                else null
+                                else null,
+                                rawModelOutput = step.rawModelOutput,
+                                parsedJson = step.parsedJson
                             )
                         )
                     }
@@ -286,7 +288,9 @@ object AgentRuntime {
                             screenChanged = false,
                             decision = "end",
                             risk = null,
-                            approval = null
+                            approval = null,
+                            rawModelOutput = loop.state.value.lastRawModelOutput,
+                            parsedJson = loop.state.value.lastParsedJson
                         )
                     )
                 }

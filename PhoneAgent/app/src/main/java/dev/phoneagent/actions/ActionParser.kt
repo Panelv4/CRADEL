@@ -58,45 +58,37 @@ object ActionParser {
             return Result.Error("Empty response. Reply with one JSON object.", ErrorKind.EMPTY)
         }
 
-        val candidate = extractJsonObject(raw)
-            ?: return if (raw.contains('{')) {
-                // A '{' with no matching '}' almost always means the response was cut off
-                // (token limit hit mid-object), so say that instead of "no JSON found".
-                Result.Error(
-                    "Invalid JSON: unbalanced braces — the response was cut off before the " +
-                        "object closed. Reply with one short, complete object.",
-                    ErrorKind.TRUNCATED
-                )
-            } else {
-                Result.Error(
-                    "No JSON object found. Reply with exactly one object like " +
-                        "{\"thought\":\"...\",\"action\":\"tap_node\",\"params\":{\"node_id\":\"n3\"}}",
-                    ErrorKind.MALFORMED
-                )
+        // LFM-family models wrap replies in <|tool_call_start|>/<|tool_call_end|> tags;
+        // strip them before looking for JSON (the raw reply is captured by the loop).
+        val stripped = stripToolTokens(raw)
+        val candidate = extractJsonObject(stripped)
+
+        val thought: String?
+        val actionName: String
+        val params: Map<String, Any?>
+
+        if (candidate != null) {
+            val map = try {
+                MiniJson.parseObject(candidate)
+            } catch (e: Exception) {
+                return Result.Error("Invalid JSON: ${e.message}", ErrorKind.MALFORMED)
             }
-
-        val map = try {
-            MiniJson.parseObject(candidate)
-        } catch (e: Exception) {
-            return Result.Error("Invalid JSON: ${e.message}", ErrorKind.MALFORMED)
-        }
-
-        val thought = (map["thought"] as? String)?.trim()
-
-        val actionName = ((map["action"] ?: map["name"] ?: map["type"]) as? String)
-            ?.trim()?.lowercase()
-            ?: return Result.Error(
-                "Missing \"action\". Use one of: ${ACTION_NAMES.joinToString(", ")}",
-                ErrorKind.MISSING_ACTION
-            )
-
-        val params: Map<String, Any?> = when (val p = map["params"] ?: map["args"] ?: map["arguments"]) {
-            null -> map.filterKeys { it !in setOf("thought", "action", "name", "type", "params", "args") }
-            is Map<*, *> -> @Suppress("UNCHECKED_CAST") (p as Map<String, Any?>)
-            else -> return Result.Error(
-                "\"params\" must be a JSON object, got: ${typeName(p)}",
-                ErrorKind.INVALID_VALUE
-            )
+            thought = (map["thought"] as? String)?.trim()
+            when (val resolution = resolveFromJson(map)) {
+                is Resolution.Found -> {
+                    actionName = resolution.actionName
+                    params = resolution.params
+                }
+                is Resolution.Failed -> return resolution.error
+            }
+        } else {
+            // No JSON: accept only a COMPLETE, unambiguous Python-style call (LFM's native
+            // format). Anything that cannot be read safely is rejected — never guessed.
+            val py = pythonicParse(stripped, allowTrailingText = raw.contains("<|tool_call_end|>"))
+                ?: return noJsonObjectError(raw, stripped)
+            thought = null
+            actionName = py.first
+            params = py.second
         }
 
         val action: Action? = when (actionName) {
@@ -191,6 +183,368 @@ object ActionParser {
             )
         }
         return Result.Ok(Parsed(thought, action))
+    }
+
+    // ---------------------------------------------------------------- JSON schema resolution
+
+    private sealed interface Resolution {
+        data class Found(val actionName: String, val params: Map<String, Any?>) : Resolution
+        data class Failed(val error: Result.Error) : Resolution
+    }
+
+    private sealed interface ParamsResult {
+        data class Ok(val params: Map<String, Any?>) : ParamsResult
+        data class Invalid(val got: String) : ParamsResult
+    }
+
+    /** Keys that may carry the action name (canonical first — precedence is significant). */
+    private val ACTION_KEY_ALIASES = listOf(
+        "action", "name", "type", "action_name", "actionname",
+        "tool", "tool_name", "toolname", "cmd", "command"
+    )
+
+    /** One-level wrappers seen in drifted replies: {"response": {"action": ...}}. */
+    private val WRAPPER_KEYS = listOf("response", "result", "output", "data", "message")
+
+    /** Every identifier the action branches accept (vocabulary + documented aliases). */
+    private val ALL_IDENTIFIERS: Set<String> =
+        (ACTION_NAMES + listOf("set_text", "input", "type", "finish", "complete", "abort"))
+            .mapTo(HashSet()) { it.lowercase() }
+
+    /** Bare-string values accepted in single-key form: {"type_text": "hello"}. */
+    private val PRIMARY_STRING_PARAM = mapOf(
+        "type_text" to "text", "set_text" to "text", "input" to "text",
+        "done" to "summary", "finish" to "summary", "complete" to "summary",
+        "fail" to "reason", "abort" to "reason",
+        "ask_user" to "question",
+        "open_app" to "app", "open_url" to "url"
+    )
+
+    private val META_KEYS: Set<String> =
+        (ACTION_KEY_ALIASES + listOf("thought", "params", "args", "arguments"))
+            .mapTo(HashSet()) { it.lowercase() }
+
+    /**
+     * Finds the action in a parsed JSON object, tolerating documented drift shapes:
+     * extra aliases (tool/cmd), object-valued action, one-level wrappers, and the
+     * action-as-key form ({"open_app": {"app": "Settings"}}). Returns null-calling
+     * [Resolution.Failed] with diagnostics — an action is never invented.
+     */
+    private fun resolveFromJson(map: Map<String, Any?>): Resolution {
+        directScan(map)?.let { return it }
+
+        // Multiple actions are never executed — ask for exactly one.
+        if (map["actions"] is List<*>) {
+            return Resolution.Failed(
+                Result.Error(
+                    "Found an \"actions\" array. Send exactly ONE action object like " +
+                        "{\"action\":\"open_app\",\"params\":{\"app\":\"Settings\"}}.",
+                    ErrorKind.MALFORMED
+                )
+            )
+        }
+
+        for (key in WRAPPER_KEYS) {
+            val inner = map[key] as? Map<*, *> ?: continue
+            @Suppress("UNCHECKED_CAST")
+            directScan(inner as Map<String, Any?>)?.let { return it }
+        }
+
+        val idKeys = map.keys.filter { it.lowercase() in ALL_IDENTIFIERS }
+        when {
+            idKeys.size > 1 -> return Resolution.Failed(
+                Result.Error(
+                    "Multiple action-like keys (${idKeys.joinToString(", ")}) — send exactly " +
+                        "ONE action.",
+                    ErrorKind.MALFORMED
+                )
+            )
+            idKeys.size == 1 -> {
+                val key = idKeys.first()
+                val name = key.lowercase()
+                return when (val v = map[key]) {
+                    is Map<*, *> -> {
+                        @Suppress("UNCHECKED_CAST")
+                        Resolution.Found(name, v as Map<String, Any?>)
+                    }
+                    is String -> {
+                        val primary = PRIMARY_STRING_PARAM[name]
+                        if (primary != null) {
+                            Resolution.Found(name, mapOf(primary to v))
+                        } else {
+                            Resolution.Failed(
+                                Result.Error(
+                                    "\"$name\" needs a params object, not a bare value.",
+                                    ErrorKind.INVALID_VALUE
+                                )
+                            )
+                        }
+                    }
+                    is Number ->
+                        if (name == "wait") {
+                            Resolution.Found(name, mapOf("ms" to v))
+                        } else {
+                            Resolution.Failed(
+                                Result.Error(
+                                    "\"$name\" needs a params object, not a bare value.",
+                                    ErrorKind.INVALID_VALUE
+                                )
+                            )
+                        }
+                    else -> Resolution.Failed(
+                        Result.Error(
+                            "\"$name\" needs a params object, not a bare value.",
+                            ErrorKind.INVALID_VALUE
+                        )
+                    )
+                }
+            }
+        }
+
+        // Give up with the exact keys we saw — this is what the retry prompt quotes back.
+        return Resolution.Failed(
+            Result.Error(
+                "Missing \"action\". Keys received: [${map.keys.joinToString(", ")}]. " +
+                    "Use one of: ${ACTION_NAMES.joinToString(", ")}",
+                ErrorKind.MISSING_ACTION
+            )
+        )
+    }
+
+    /** Direct alias scan in canonical order (action beats name beats type beats tool...). */
+    private fun directScan(source: Map<String, Any?>): Resolution? {
+        for (alias in ACTION_KEY_ALIASES) {
+            val entry = source.entries.firstOrNull { it.key.lowercase() == alias } ?: continue
+            when (val v = entry.value) {
+                is String -> {
+                    val name = v.trim().lowercase()
+                    if (name.isEmpty()) continue
+                    return when (val pr = extractParams(source)) {
+                        is ParamsResult.Ok -> Resolution.Found(name, pr.params)
+                        is ParamsResult.Invalid -> Resolution.Failed(paramsTypeError(pr.got))
+                    }
+                }
+                is Map<*, *> -> {
+                    @Suppress("UNCHECKED_CAST")
+                    val inner = v as Map<String, Any?>
+                    val nestedName = listOf("action", "name", "type", "tool").firstNotNullOfOrNull { k ->
+                        inner.entries.firstOrNull { it.key.lowercase() == k }?.value as? String
+                    }
+                    if (!nestedName.isNullOrBlank()) {
+                        val explicit = listOf("params", "args", "arguments")
+                            .firstNotNullOfOrNull { k -> inner[k] as? Map<String, Any?> }
+                        val paramsMap = explicit ?: when (val pr = extractParams(inner)) {
+                            is ParamsResult.Ok -> pr.params
+                            is ParamsResult.Invalid -> return Resolution.Failed(paramsTypeError(pr.got))
+                        }
+                        return Resolution.Found(nestedName.trim().lowercase(), paramsMap)
+                    }
+                }
+                else -> Unit
+            }
+        }
+        return null
+    }
+
+    private fun paramsTypeError(got: String): Result.Error = Result.Error(
+        "\"params\" must be a JSON object, got: $got",
+        ErrorKind.INVALID_VALUE
+    )
+
+    private fun extractParams(source: Map<String, Any?>): ParamsResult = when (val p =
+        source["params"] ?: source["args"] ?: source["arguments"]) {
+        is Map<*, *> -> {
+            @Suppress("UNCHECKED_CAST")
+            ParamsResult.Ok(p as Map<String, Any?>)
+        }
+        null -> ParamsResult.Ok(source.filterKeys { it.lowercase() !in META_KEYS })
+        else -> ParamsResult.Invalid(typeName(p))
+    }
+
+    // ---------------------------------------------------------------- LFM Pythonic calls
+
+    private val TOOL_CALL_TOKENS = listOf(
+        "<|tool_call_start|>", "<|tool_call_end|>", "<|tool_sep|>", "<|call|>"
+    )
+
+    internal fun stripToolTokens(raw: String): String {
+        var s = raw
+        for (t in TOOL_CALL_TOKENS) s = s.replace(t, " ")
+        return s.trim()
+    }
+
+    private val PY_CALL = Regex("""([A-Za-z_][A-Za-z0-9_]*)\s*\(""")
+
+    /**
+     * Reads a COMPLETE Python-style call: `open_app(app="Settings")`, optionally wrapped
+     * in brackets/tags. Requires the call to end the reply (trailing prose allowed only
+     * when the model used its native tool_call_end tag) so prose examples are never
+     * executed. Returns null unless every argument is a plain literal — no expressions,
+     * no lists, no guessing.
+     */
+    private fun pythonicParse(
+        text: String,
+        allowTrailingText: Boolean
+    ): Pair<String, Map<String, Any?>>? {
+        for (m in PY_CALL.findAll(text)) {
+            val name = m.groupValues[1].lowercase()
+            if (name !in ALL_IDENTIFIERS) continue
+            val open = m.range.last // index of '('
+            var depth = 0
+            var inStr = false
+            var quote = '\u0000'
+            var esc = false
+            var close = -1
+            for (i in open until text.length) {
+                val c = text[i]
+                if (inStr) {
+                    when {
+                        esc -> esc = false
+                        c == '\\' -> esc = true
+                        c == quote -> inStr = false
+                    }
+                    continue
+                }
+                when (c) {
+                    '"', '\'' -> {
+                        inStr = true
+                        quote = c
+                    }
+                    '(' -> depth++
+                    ')' -> {
+                        depth--
+                        if (depth == 0) {
+                            close = i
+                            break
+                        }
+                    }
+                }
+            }
+            if (close < 0) continue
+            val tail = text.substring(close + 1).trim().trim(']').trim()
+            if (tail.isNotEmpty() && !allowTrailingText) continue
+            val argsText = text.substring(open + 1, close).trim()
+            val params = if (argsText.isEmpty()) {
+                emptyMap()
+            } else {
+                parsePythonKwargs(argsText) ?: continue
+            }
+            return name to params
+        }
+        return null
+    }
+
+    private fun parsePythonKwargs(s: String): Map<String, Any?>? {
+        val parts = ArrayList<String>()
+        val sb = StringBuilder()
+        var depth = 0
+        var inStr = false
+        var quote = '\u0000'
+        var esc = false
+        for (c in s) {
+            if (inStr) {
+                sb.append(c)
+                when {
+                    esc -> esc = false
+                    c == '\\' -> esc = true
+                    c == quote -> inStr = false
+                }
+                continue
+            }
+            when {
+                c == '"' || c == '\'' -> {
+                    inStr = true
+                    quote = c
+                    sb.append(c)
+                }
+                c == '(' || c == '[' || c == '{' -> {
+                    depth++
+                    sb.append(c)
+                }
+                c == ')' || c == ']' || c == '}' -> {
+                    depth--
+                    sb.append(c)
+                }
+                c == ',' && depth == 0 -> {
+                    parts.add(sb.toString())
+                    sb.clear()
+                }
+                else -> sb.append(c)
+            }
+        }
+        if (inStr) return null
+        if (sb.isNotBlank()) parts.add(sb.toString())
+        if (parts.isEmpty()) return null
+        val out = LinkedHashMap<String, Any?>()
+        for (part in parts) {
+            val eq = part.indexOf('=')
+            if (eq <= 0) return null
+            val key = part.substring(0, eq).trim()
+            if (!key.matches(Regex("[A-Za-z_][A-Za-z0-9_]*"))) return null
+            when (val parsed = parsePythonLiteral(part.substring(eq + 1).trim())) {
+                is Literal.Unreadable -> return null
+                is Literal.Value -> out[key] = parsed.value
+            }
+        }
+        return out
+    }
+
+    private sealed interface Literal {
+        data class Value(val value: Any?) : Literal
+        object Unreadable : Literal
+    }
+
+    private fun parsePythonLiteral(v: String): Literal {
+        if (v.isEmpty()) return Literal.Unreadable
+        if (v.length >= 2 && ((v.startsWith("\"") && v.endsWith("\"")) ||
+                (v.startsWith("'") && v.endsWith("'")))
+        ) {
+            val body = v.substring(1, v.length - 1)
+            return Literal.Value(
+                body.replace("\\\"", "\"").replace("\\\\", "\\")
+                    .replace("\\n", "\n").replace("\\t", "\t").replace("\\r", "\r")
+            )
+        }
+        when (v) {
+            "true" -> return Literal.Value(true)
+            "false" -> return Literal.Value(false)
+            "null" -> return Literal.Value(null)
+        }
+        v.toIntOrNull()?.let { return Literal.Value(it) }
+        v.toLongOrNull()?.let { return Literal.Value(it) }
+        if (v.matches(Regex("-?\\d+(\\.\\d+)?([eE][+-]?\\d+)?"))) {
+            v.toDoubleOrNull()?.let { return Literal.Value(it) }
+        }
+        return Literal.Unreadable
+    }
+
+    private fun noJsonObjectError(raw: String, stripped: String): Result.Error = when {
+        stripped.contains('{') ->
+            Result.Error(
+                "Invalid JSON: unbalanced braces — the response was cut off before the " +
+                    "object closed. Reply with one short, complete object.",
+                ErrorKind.TRUNCATED
+            )
+        PY_CALL.containsMatchIn(stripped) ->
+            Result.Error(
+                "Reply looked like a Python-style call but could not be read safely. " +
+                    "Reply with exactly one JSON object like " +
+                    "{\"thought\":\"...\",\"action\":\"open_app\",\"params\":{\"app\":\"Settings\"}}.",
+                ErrorKind.MALFORMED
+            )
+        raw != stripped ->
+            Result.Error(
+                "Reply contained tool-call tags but no JSON object. Reply with exactly one " +
+                    "JSON object like " +
+                    "{\"thought\":\"...\",\"action\":\"open_app\",\"params\":{\"app\":\"Settings\"}}.",
+                ErrorKind.MALFORMED
+            )
+        else ->
+            Result.Error(
+                "No JSON object found. Reply with exactly one object like " +
+                    "{\"thought\":\"...\",\"action\":\"tap_node\",\"params\":{\"node_id\":\"n3\"}}",
+                ErrorKind.MALFORMED
+            )
     }
 
     /** "node 3", "N3", "#n3", "n3:" -> "n3" */

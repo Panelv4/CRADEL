@@ -1,5 +1,10 @@
 package dev.phoneagent.llm
 
+import dev.phoneagent.actions.ActionParser
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -245,6 +250,61 @@ class OpenAiCompatBackendTest {
     fun `unsupported-grammar messages are recognised`() {
         assertTrue(ActionGrammar.looksUnsupported("Unknown parameter: 'grammar'"))
         assertTrue(ActionGrammar.looksUnsupported("unknown field: grammar"))
+        assertFalse(ActionGrammar.looksUnsupported("context length exceeded"))
+    }
+
+    @Test
+    fun `response_format json schema is serialized alongside grammar`() {
+        val json = kotlinx.serialization.json.Json {
+            ignoreUnknownKeys = true
+            isLenient = true
+            encodeDefaults = true
+            explicitNulls = false
+        }
+        val messages = listOf(ChatMessage.user("hi"))
+        val withBoth = json.encodeToString(
+            ChatCompletionRequest.serializer(),
+            ChatCompletionRequest(
+                model = "m",
+                messages = messages,
+                grammar = ActionGrammar.GBNF,
+                responseFormat = ActionJsonSchema.responseFormat()
+            )
+        )
+        assertTrue(withBoth.contains("\"response_format\""))
+        assertTrue(withBoth.contains("phoneagent_action"))
+        assertTrue(withBoth.contains("\"enum\""))
+        assertTrue(withBoth.contains("open_app"))
+        assertTrue(withBoth.contains("\"grammar\""))
+        assertTrue(withBoth.contains("required"))
+
+        val plain = json.encodeToString(
+            ChatCompletionRequest.serializer(),
+            ChatCompletionRequest(model = "m", messages = messages)
+        )
+        assertFalse(plain.contains("\"response_format\""))
+        assertFalse(plain.contains("\"grammar\""))
+    }
+
+    @Test
+    fun `json schema is valid json with the full action enum`() {
+        val parsed = kotlinx.serialization.json.Json.parseToJsonElement(
+            ActionJsonSchema.SCHEMA_JSON
+        ).jsonObject
+        val props = parsed["properties"]!!.jsonObject
+        assertTrue(props.containsKey("action"))
+        assertTrue(props.containsKey("params"))
+        val enumValues = props["action"]!!.jsonObject["enum"]!!.jsonArray.map { it.jsonPrimitive.content }
+        assertEquals(ActionParser.ACTION_NAMES, enumValues)
+        val required = parsed["required"]!!.jsonArray.map { it.jsonPrimitive.content }
+        assertEquals(listOf("action", "params"), required)
+    }
+
+    @Test
+    fun `response_format rejections are recognised for fallback`() {
+        assertTrue(ActionGrammar.looksUnsupported("Unknown parameter: 'response_format'"))
+        assertTrue(ActionGrammar.looksUnsupported("unknown field: response_format"))
+        assertTrue(ActionGrammar.looksUnsupported("response_format is not supported"))
         assertFalse(ActionGrammar.looksUnsupported("context length exceeded"))
     }
 }

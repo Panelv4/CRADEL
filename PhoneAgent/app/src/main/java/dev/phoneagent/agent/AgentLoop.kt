@@ -87,6 +87,8 @@ class AgentLoop(
                 var parsed: ActionParser.Parsed? = null
                 var lastError: String? = null
                 var attempts = 0
+                var lastRaw: String? = null
+                var lastCandidate: String? = null
 
                 while (parsed == null && attempts <= config.maxRetriesPerStep) {
                     currentCoroutineContext().ensureActive()
@@ -108,6 +110,11 @@ class AgentLoop(
                         unchangedStreak = unchangedStreak
                     )
 
+                    val imageBytes = if (before.hasImage) {
+                        (before.screenshotBase64?.length ?: 0) * 3L / 4
+                    } else {
+                        0L
+                    }
                     val requestStartMs = System.currentTimeMillis()
                     val reply = try {
                         withTimeoutOrNull(options.modelTimeoutMs) {
@@ -140,7 +147,8 @@ class AgentLoop(
                                         modelMs = System.currentTimeMillis() - requestStartMs,
                                         ttfbMs = null,
                                         completionTokens = 0,
-                                        timeout = true
+                                        timeout = true,
+                                        imageBytes = imageBytes
                                     )
                                 )
                             }
@@ -156,19 +164,33 @@ class AgentLoop(
                         return finish(RunOutcome.Failed(describeFailure(e)))
                     }
 
-                    // Measured per-request metrics (prompt size, wall clock, TTFB, usage).
+                    // Measured per-request metrics (prompt size, wall clock, TTFB, usage,
+                    // image payload — the levers for diagnosing slow requests).
                     update { s ->
                         s.copy(
                             metrics = s.metrics.plus(
                                 promptChars = prompt.estimatedChars,
                                 modelMs = System.currentTimeMillis() - requestStartMs,
                                 ttfbMs = backend.lastTtfbMs,
-                                completionTokens = reply.usage?.completionTokens ?: 0
+                                completionTokens = reply.usage?.completionTokens ?: 0,
+                                promptTokens = reply.usage?.promptTokens ?: 0,
+                                imageBytes = imageBytes
                             )
                         )
                     }
 
+                    // Capture the EXACT reply before parsing — raw first, extracted JSON
+                    // second. Both are exposed in the run view and the audit log whether the
+                    // reply parses or not (this is how format drift gets diagnosed).
                     val content = reply.choices.firstOrNull()?.message?.content
+                    lastRaw = content?.take(4000)
+                    lastCandidate = content?.let { ActionParser.extractJsonObject(it) }
+                    update {
+                        it.copy(
+                            lastRawModelOutput = lastRaw,
+                            lastParsedJson = lastCandidate
+                        )
+                    }
                     when (val result = ActionParser.parse(content)) {
                         is ActionParser.Result.Ok -> parsed = result.value
                         is ActionParser.Result.Error -> {
@@ -303,7 +325,9 @@ class AgentLoop(
                         resultLine
                     },
                     screenChanged = changed,
-                    modelError = lastError
+                    modelError = lastError,
+                    rawModelOutput = lastRaw,
+                    parsedJson = lastCandidate
                 )
                 appendStep(record)
 

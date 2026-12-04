@@ -38,8 +38,28 @@ data class ChatCompletionRequest(
      * wire format entirely (explicitNulls = false), so default requests are byte-identical
      * to before this field existed.
      */
-    val grammar: String? = null
+    val grammar: String? = null,
+    /**
+     * OpenAI-style structured output. llama-server converts `json_schema` to a grammar
+     * server-side (documented in grammars/README); sent together with [grammar] when the
+     * user opts into constrained output, dropped together if the server rejects either.
+     */
+    @SerialName("response_format") val responseFormat: ResponseFormat? = null
 )
+
+/** OpenAI `response_format` object as llama-server documents it for /chat/completions. */
+@Serializable
+data class ResponseFormat(
+    val type: String,
+    @SerialName("json_schema") val jsonSchema: JsonSchemaSpec? = null
+) {
+    @Serializable
+    data class JsonSchemaSpec(
+        val name: String,
+        val schema: kotlinx.serialization.json.JsonObject,
+        val strict: Boolean = true
+    )
+}
 
 @Serializable
 data class ChatCompletionResponse(
