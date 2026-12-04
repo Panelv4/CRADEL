@@ -1,0 +1,33 @@
+> Task :app:compileDebugUnitTestKotlin FAILED
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/ImagePayloadBenchmarkTest.kt:4:17 Unresolved reference 'image'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/ImagePayloadBenchmarkTest.kt:8:14 Unresolved reference 'imageio'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/ImagePayloadBenchmarkTest.kt:9:14 Unresolved reference 'imageio'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/ImagePayloadBenchmarkTest.kt:10:14 Unresolved reference 'imageio'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/ImagePayloadBenchmarkTest.kt:37:36 Unresolved reference 'BufferedImage'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/ImagePayloadBenchmarkTest.kt:38:19 Unresolved reference 'BufferedImage'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/ImagePayloadBenchmarkTest.kt:38:45 Unresolved reference 'BufferedImage'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/ImagePayloadBenchmarkTest.kt:45:36 Unresolved reference 'Color'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/ImagePayloadBenchmarkTest.kt:48:32 Unresolved reference 'Color'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/ImagePayloadBenchmarkTest.kt:50:32 Unresolved reference 'Color'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/ImagePayloadBenchmarkTest.kt:52:32 Unresolved reference 'Color'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/ImagePayloadBenchmarkTest.kt:55:32 Unresolved reference 'Color'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/ImagePayloadBenchmarkTest.kt:63:31 Unresolved reference 'BufferedImage'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/ImagePayloadBenchmarkTest.kt:63:63 Unresolved reference 'BufferedImage'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/ImagePayloadBenchmarkTest.kt:64:20 Unresolved reference 'width'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/ImagePayloadBenchmarkTest.kt:64:41 Unresolved reference 'height'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/ImagePayloadBenchmarkTest.kt:65:19 Unresolved reference 'BufferedImage'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/ImagePayloadBenchmarkTest.kt:65:39 Unresolved reference 'BufferedImage'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/ImagePayloadBenchmarkTest.kt:75:34 Unresolved reference 'BufferedImage'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/ImagePayloadBenchmarkTest.kt:78:22 Unresolved reference 'ImageIO'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/ImagePayloadBenchmarkTest.kt:80:25 Unresolved reference 'ImageWriteParam'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/ImagePayloadBenchmarkTest.kt:81:20 Unresolved reference 'compressionMode'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/ImagePayloadBenchmarkTest.kt:81:38 Unresolved reference 'ImageWriteParam'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/ImagePayloadBenchmarkTest.kt:82:20 Unresolved reference 'compressionQuality'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/ImagePayloadBenchmarkTest.kt:83:29 Unresolved reference 'ImageIO'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/ImagePayloadBenchmarkTest.kt:84:32 Unresolved reference 'IIOImage'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/ImagePayloadBenchmarkTest.kt:96:61 Unresolved reference 'width'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/ImagePayloadBenchmarkTest.kt:96:75 Unresolved reference 'height'.
+* What went wrong:
+Execution failed for task ':app:compileDebugUnitTestKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugUnitTestKotlin'.
+BUILD FAILED in 53s
