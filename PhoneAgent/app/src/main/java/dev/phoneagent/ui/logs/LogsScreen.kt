@@ -174,6 +174,15 @@ private fun EntryCard(entry: AuditLog.Entry) {
                     fontFamily = FontFamily.Monospace
                 )
             }
+            entry.rawModelOutput?.let { raw ->
+                Text(
+                    "raw: $raw",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 8,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+            }
             Text(
                 buildString {
                     append("decision: ").append(entry.decision.ifBlank { "allow" })

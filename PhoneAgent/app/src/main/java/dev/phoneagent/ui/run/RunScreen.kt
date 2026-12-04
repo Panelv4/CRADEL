@@ -121,13 +121,35 @@ fun RunScreen(onBack: () -> Unit) {
         snapshot.lastError?.let { error ->
             item {
                 Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp)) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             "Last rejection",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.error
                         )
                         Text(error, style = MaterialTheme.typography.bodySmall)
+                        snapshot.lastRawModelOutput?.let { raw ->
+                            Text(
+                                "Raw model output (before parsing)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            SelectionContainer {
+                                Text(
+                                    raw,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                            }
+                        }
+                        snapshot.lastParsedJson?.let { parsed ->
+                            Text(
+                                "Parsed JSON: $parsed",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }

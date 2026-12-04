@@ -96,22 +96,37 @@ class OpenAiCompatBackend(
         temperature: Double,
         maxTokens: Int
     ): ChatCompletionResponse {
-        fun payload(g: String?) = ChatCompletionRequest(
+        fun payload(g: String?, rf: ResponseFormat?) = ChatCompletionRequest(
             model = modelName,
             messages = messages,
             temperature = temperature,
             maxTokens = maxTokens,
-            grammar = g
+            grammar = g,
+            responseFormat = rf
         )
         val activeGrammar = if (grammarDisabled) null else grammar
+        val activeSchema = if (activeGrammar != null) ActionJsonSchema.responseFormat() else null
         return try {
-            post(json.encodeToString(ChatCompletionRequest.serializer(), payload(activeGrammar)))
+            post(
+                json.encodeToString(
+                    ChatCompletionRequest.serializer(),
+                    payload(activeGrammar, activeSchema)
+                )
+            )
         } catch (h: LlmFailure.Http) {
             // Capability detection: some servers (notably llama.cpp with --jinja) reject or
-            // ignore `grammar`. On an explicit rejection, retry once without it and remember.
-            if (activeGrammar != null && h.code == 400 && ActionGrammar.looksUnsupported(h.message ?: "")) {
+            // ignore `grammar`/`response_format`. On an explicit rejection, retry once
+            // without both constraints and remember for the rest of the run.
+            if (activeGrammar != null && h.code == 400 &&
+                ActionGrammar.looksUnsupported(h.message ?: "")
+            ) {
                 grammarDisabled = true
-                post(json.encodeToString(ChatCompletionRequest.serializer(), payload(null)))
+                post(
+                    json.encodeToString(
+                        ChatCompletionRequest.serializer(),
+                        payload(null, null)
+                    )
+                )
             } else {
                 throw h
             }
@@ -125,7 +140,7 @@ class OpenAiCompatBackend(
         temperature: Double,
         maxTokens: Int
     ): ChatCompletionResponse {
-        val payload = VisionChatRequest(
+        fun payload(g: String?, rf: ResponseFormat?) = VisionChatRequest(
             model = modelName,
             messages = listOf(
                 VisionChatMessage(
@@ -141,10 +156,34 @@ class OpenAiCompatBackend(
                 )
             ),
             temperature = temperature,
-            maxTokens = maxTokens
+            maxTokens = maxTokens,
+            grammar = g,
+            responseFormat = rf
         )
-        val body = VisionJson.json.encodeToString(VisionChatRequest.serializer(), payload)
-        return post(body)
+        val activeGrammar = if (grammarDisabled) null else grammar
+        val activeSchema = if (activeGrammar != null) ActionJsonSchema.responseFormat() else null
+        return try {
+            post(
+                VisionJson.json.encodeToString(
+                    VisionChatRequest.serializer(),
+                    payload(activeGrammar, activeSchema)
+                )
+            )
+        } catch (h: LlmFailure.Http) {
+            if (activeGrammar != null && h.code == 400 &&
+                ActionGrammar.looksUnsupported(h.message ?: "")
+            ) {
+                grammarDisabled = true
+                post(
+                    VisionJson.json.encodeToString(
+                        VisionChatRequest.serializer(),
+                        payload(null, null)
+                    )
+                )
+            } else {
+                throw h
+            }
+        }
     }
 
     private suspend fun post(jsonBody: String): ChatCompletionResponse {

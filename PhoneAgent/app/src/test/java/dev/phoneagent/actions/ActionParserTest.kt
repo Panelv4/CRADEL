@@ -1,6 +1,7 @@
 package dev.phoneagent.actions
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -174,4 +175,102 @@ class ActionParserTest {
         assertEquals(500L, (action as dev.phoneagent.actions.Action.Wait).ms)
     }
 
+
+    // ---- LFM-family format drift: the model sometimes returns well-known
+    // ---- OpenAI/llama tool-call shapes instead of {"action": ...}. These must
+    // ---- resolve to the SAME action, not be reported as missing.
+
+    @Test
+    fun `openai tool-call drift shape resolves the action and arguments`() {
+        val p = ok("""{"name":"open_app","arguments":{"app":"Settings"}}""")
+        assertEquals(Action.OpenApp("Settings"), p.action)
+    }
+
+    @Test
+    fun `llama tool-call drift shape resolves the action and arguments`() {
+        val p = ok("""{"tool":"open_app","args":{"app":"com.android.settings"}}""")
+        assertEquals(Action.OpenApp("com.android.settings"), p.action)
+    }
+
+    @Test
+    fun `action-as-key drift shape resolves the action`() {
+        val p = ok("""{"tap":{"x":100,"y":200}}""")
+        assertEquals(Action.Tap(100, 200), p.action)
+    }
+
+    @Test
+    fun `single-element wrapper object resolves the nested action`() {
+        val p = ok("""{"response":{"action":"wait","params":{"ms":500}}}""")
+        assertEquals(Action.Wait(500), p.action)
+    }
+
+    @Test
+    fun `pythonic kwargs call parses without guessing`() {
+        val p = ok("""tap(x=100, y=200)""")
+        assertEquals(Action.Tap(100, 200), p.action)
+    }
+
+    @Test
+    fun `pythonic open_app call with positional arg parses`() {
+        val p = ok("""open_app('Settings')""")
+        assertEquals(Action.OpenApp("Settings"), p.action)
+    }
+
+    @Test
+    fun `pythonic open_app call with package kwarg parses`() {
+        val p = ok("""open_app(package='com.android.settings')""")
+        assertEquals(Action.OpenApp("com.android.settings"), p.action)
+    }
+
+    @Test
+    fun `pythonic call wrapped in tool-call tags parses end to end`() {
+        val p = ok("""<|tool_call_start|>[tap(x=100, y=200)]<|tool_call_end|>""")
+        assertEquals(Action.Tap(100, 200), p.action)
+    }
+
+    @Test
+    fun `pythonic call with unreadable arguments is rejected not guessed`() {
+        val r = ActionParser.parse("""tap(x=definitely_not_a_number, y=2)""")
+        assertTrue("expected Error but was $r", r is ActionParser.Result.Error)
+        assertTrue((r as ActionParser.Result.Error).message.contains("Python-style"))
+    }
+
+    @Test
+    fun `prose before a json object still resolves the action`() {
+        val p = ok(
+            """I should open the Settings app now. {"action":"open_app","params":{"app":"Settings"}}"""
+        )
+        assertEquals(Action.OpenApp("Settings"), p.action)
+    }
+
+    @Test
+    fun `multi-action array wrapper is rejected as malformed not guessed`() {
+        val r = ActionParser.parse(
+            """{"actions":[{"action":"tap","params":{}},{"action":"wait","params":{}}]}"""
+        )
+        assertTrue("expected Error but was $r", r is ActionParser.Result.Error)
+        r as ActionParser.Result.Error
+        assertEquals(ActionParser.ErrorKind.MALFORMED, r.kind)
+        assertTrue(r.message.contains("exactly ONE"))
+    }
+
+    @Test
+    fun `missing action reports received keys with missing-action kind`() {
+        val r = ActionParser.parse("""{"thought":"open settings","confidence":0.9}""")
+        assertTrue("expected Error but was $r", r is ActionParser.Result.Error)
+        r as ActionParser.Result.Error
+        assertEquals(ActionParser.ErrorKind.MISSING_ACTION, r.kind)
+        assertTrue(r.message.contains("confidence"))
+        assertTrue(r.message.contains("Missing"))
+    }
+
+    @Test
+    fun `unexpected action name keeps unsupported-action kind`() {
+        val r = ActionParser.parse("""{"action":"teleport","params":{}}""")
+        assertTrue("expected Error but was $r", r is ActionParser.Result.Error)
+        assertEquals(
+            ActionParser.ErrorKind.UNSUPPORTED_ACTION,
+            (r as ActionParser.Result.Error).kind
+        )
+    }
 }

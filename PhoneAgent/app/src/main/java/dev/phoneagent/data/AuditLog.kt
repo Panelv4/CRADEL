@@ -30,7 +30,11 @@ class AuditLog(private val context: Context) {
         val screenChanged: Boolean,
         val decision: String,
         val risk: String?,
-        val approval: String?
+        val approval: String?,
+        /** Exact model reply for this step before parsing (null for non-model entries). */
+        val rawModelOutput: String? = null,
+        /** JSON object extracted from [rawModelOutput], when one existed. */
+        val parsedJson: String? = null
     )
 
     private val dir: File
@@ -91,7 +95,9 @@ class AuditLog(private val context: Context) {
         append("\"changed\":").append(e.screenChanged).append(',')
         append("\"decision\":").append(q(e.decision)).append(',')
         append("\"risk\":").append(q(e.risk)).append(',')
-        append("\"approval\":").append(q(e.approval))
+        append("\"approval\":").append(q(e.approval)).append(',')
+        append("\"raw\":").append(q(e.rawModelOutput)).append(',')
+        append("\"parsed\":").append(q(e.parsedJson))
         append('}')
     }
 
@@ -162,7 +168,9 @@ class AuditLog(private val context: Context) {
             screenChanged = field("changed") == "true",
             decision = field("decision") ?: "",
             risk = field("risk"),
-            approval = field("approval")
+            approval = field("approval"),
+            rawModelOutput = field("raw"),
+            parsedJson = field("parsed")
         )
     }.getOrNull()
 }

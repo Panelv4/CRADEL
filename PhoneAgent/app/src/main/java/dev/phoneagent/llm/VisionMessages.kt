@@ -46,7 +46,10 @@ data class VisionChatRequest(
     val messages: List<VisionChatMessage>,
     val temperature: Double = 0.2,
     @SerialName("max_tokens") val maxTokens: Int = 400,
-    val stream: Boolean = false
+    val stream: Boolean = false,
+    /** Same opt-in enforcement as the text path — vision replies are actions too. */
+    val grammar: String? = null,
+    @SerialName("response_format") val responseFormat: ResponseFormat? = null
 )
 
 object VisionJson {

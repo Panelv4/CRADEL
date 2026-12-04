@@ -449,4 +449,37 @@ class AgentLoopTest {
         assertEquals("requests must be strictly sequential", 1, maxInFlight)
     }
 
+
+    @Test
+    fun `give-up path keeps the raw model reply and parse diagnostics on the snapshot`() = runTest {
+        val bad = """{"thought":"open the settings app"}""" // parseable JSON, no action
+        val backend = ScriptedBackend(listOf(bad))
+        val loop = AgentLoop(backend, FakeScreen(listOf("h1")), RecordingRunner(), config())
+        val outcome = loop.run()
+        assertTrue(outcome is RunOutcome.Failed)
+        assertEquals(3, backend.calls)
+        val snap = loop.state.value
+        assertEquals("raw reply preserved", bad, snap.lastRawModelOutput)
+        assertTrue("parsed diagnostics captured", snap.lastParsedJson != null)
+        assertTrue(snap.lastParsedJson!!.contains("Missing"))
+        assertEquals(3, snap.metrics.invalidResponses)
+        assertEquals(3, snap.metrics.requests)
+    }
+
+    @Test
+    fun `successful steps carry their raw reply and parsed json`() = runTest {
+        val backend = ScriptedBackend(
+            listOf(tapWifi, """{"action":"done","params":{"summary":"ok"}}""")
+        )
+        val loop = AgentLoop(backend, FakeScreen(listOf("h1", "h2")), RecordingRunner(), config())
+        loop.run()
+        val snap = loop.state.value
+        assertEquals(1, snap.steps.size)
+        assertEquals(tapWifi, snap.steps[0].rawModelOutput)
+        assertTrue(snap.steps[0].parsedJson!!.contains("tap_node"))
+        assertEquals(
+            """{"action":"done","params":{"summary":"ok"}}""",
+            snap.lastRawModelOutput
+        )
+    }
 }

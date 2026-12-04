@@ -73,7 +73,11 @@ data class StepRecord(
     val actionDetail: String,
     val result: String,
     val screenChanged: Boolean,
-    val modelError: String? = null
+    val modelError: String? = null,
+    /** Exact model reply for this step, before any parsing (capped at 4000 chars). */
+    val rawModelOutput: String? = null,
+    /** The JSON object the parser extracted from [rawModelOutput], when one existed. */
+    val parsedJson: String? = null
 )
 
 /**
@@ -91,6 +95,11 @@ data class RunMetrics(
     /** Time-to-first-byte of the response (≈ prompt processing + generation for non-streaming). */
     val ttfbMsTotal: Long = 0,
     val completionTokens: Int = 0,
+    /** Prompt tokens as reported by the server's usage block (0 when not reported). */
+    val promptTokens: Int = 0,
+    /** Requests that carried an image, and the approximate base64-decoded payload bytes. */
+    val imageRequests: Int = 0,
+    val imageBytesTotal: Long = 0,
     val invalidResponses: Int = 0,
     val timeouts: Int = 0
 ) {
@@ -105,13 +114,18 @@ data class RunMetrics(
         ttfbMs: Long?,
         completionTokens: Int,
         invalid: Boolean = false,
-        timeout: Boolean = false
+        timeout: Boolean = false,
+        promptTokens: Int = 0,
+        imageBytes: Long = 0
     ): RunMetrics = RunMetrics(
         requests = requests + 1,
         promptCharsTotal = promptCharsTotal + promptChars,
         modelMsTotal = modelMsTotal + modelMs,
         ttfbMsTotal = ttfbMsTotal + (ttfbMs ?: 0).coerceAtLeast(0),
         completionTokens = this.completionTokens + completionTokens,
+        promptTokens = this.promptTokens + promptTokens,
+        imageRequests = imageRequests + if (imageBytes > 0) 1 else 0,
+        imageBytesTotal = imageBytesTotal + imageBytes,
         invalidResponses = invalidResponses + if (invalid) 1 else 0,
         timeouts = timeouts + if (timeout) 1 else 0
     )
@@ -123,7 +137,12 @@ data class RunMetrics(
         if (requests > 0 && ttfbMsTotal > 0) {
             append(", avg ttfb ").append(ttfbMsTotal / requests).append(" ms")
         }
+        if (promptTokens > 0) append(", prompt tokens=").append(promptTokens)
         if (completionTokens > 0) append(", completion tokens=").append(completionTokens)
+        if (imageRequests > 0) {
+            append(", images=").append(imageRequests)
+                .append(" (").append(imageBytesTotal / 1024).append(" KB)")
+        }
         append(", invalid=").append(invalidResponses)
         if (timeouts > 0) append(", timeouts=").append(timeouts)
     }
@@ -140,7 +159,11 @@ data class RunSnapshot(
     val outcome: RunOutcome? = null,
     val dryRun: Boolean = false,
     val startedAtMillis: Long = 0,
-    val metrics: RunMetrics = RunMetrics()
+    val metrics: RunMetrics = RunMetrics(),
+    /** Most recent raw model reply (pre-parse), exposed for diagnosis in the run view. */
+    val lastRawModelOutput: String? = null,
+    /** Most recent JSON object extracted from the reply, when one existed. */
+    val lastParsedJson: String? = null
 ) {
     val stepCount: Int get() = steps.size
     /** Set when the loop has run long enough to shorten its retained history. */

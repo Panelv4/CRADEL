@@ -43,7 +43,9 @@ object PromptBuilder {
           fail      {"reason":"..."}                      when it cannot be done
 
         RULES
-        1. One action per reply. Never explain outside "thought".
+        1. One action per reply. "action" is a plain string. Never use Python-style calls or
+           <|tool_call_start|> tags — output the raw JSON object only. Never explain outside
+           "thought".
         2. Use node ids from the CURRENT SCREEN list only. Ids change when the screen changes.
         3. Prefer open_app / press over tapping through launchers and menus.
         4. If the previous step reported "no visible change", do something different.
