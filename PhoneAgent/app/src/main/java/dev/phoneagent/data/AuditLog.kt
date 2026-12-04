@@ -34,7 +34,11 @@ class AuditLog(private val context: Context) {
         /** Exact model reply for this step before parsing (null for non-model entries). */
         val rawModelOutput: String? = null,
         /** JSON object extracted from [rawModelOutput], when one existed. */
-        val parsedJson: String? = null
+        val parsedJson: String? = null,
+        /** finish_reason of the model reply for this step (null on non-model entries). */
+        val finishReason: String? = null,
+        /** Whether grammar/response_format constraints were attached to the request. */
+        val constraintsSent: Boolean? = null
     )
 
     private val dir: File
@@ -97,7 +101,9 @@ class AuditLog(private val context: Context) {
         append("\"risk\":").append(q(e.risk)).append(',')
         append("\"approval\":").append(q(e.approval)).append(',')
         append("\"raw\":").append(q(e.rawModelOutput)).append(',')
-        append("\"parsed\":").append(q(e.parsedJson))
+        append("\"parsed\":").append(q(e.parsedJson)).append(',')
+        append("\"finish\":").append(q(e.finishReason)).append(',')
+        append("\"schema\":").append(e.constraintsSent?.toString() ?: "null")
         append('}')
     }
 
@@ -170,7 +176,9 @@ class AuditLog(private val context: Context) {
             risk = field("risk"),
             approval = field("approval"),
             rawModelOutput = field("raw"),
-            parsedJson = field("parsed")
+            parsedJson = field("parsed"),
+            finishReason = field("finish"),
+            constraintsSent = field("schema")?.toBooleanStrictOrNull()
         )
     }.getOrNull()
 }

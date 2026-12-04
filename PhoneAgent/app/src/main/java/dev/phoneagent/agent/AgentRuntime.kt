@@ -272,7 +272,9 @@ object AgentRuntime {
                                 else if (step.result.startsWith("BLOCKED")) "blocked"
                                 else null,
                                 rawModelOutput = step.rawModelOutput,
-                                parsedJson = step.parsedJson
+                                parsedJson = step.parsedJson,
+                                finishReason = step.finishReason,
+                                constraintsSent = step.constraintsSent
                             )
                         )
                     }
@@ -290,7 +292,9 @@ object AgentRuntime {
                             risk = null,
                             approval = null,
                             rawModelOutput = loop.state.value.lastRawModelOutput,
-                            parsedJson = loop.state.value.lastParsedJson
+                            parsedJson = loop.state.value.lastParsedJson,
+                            finishReason = loop.state.value.lastFinishReason,
+                            constraintsSent = loop.state.value.lastConstraintsSent
                         )
                     )
                 }

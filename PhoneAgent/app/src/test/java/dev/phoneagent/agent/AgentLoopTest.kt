@@ -36,6 +36,8 @@ class AgentLoopTest {
         }
 
         override val description: String = "scripted"
+        override val lastFinishReason: String? = "stop"
+        override val lastConstraintsSent: Boolean = true
     }
 
     private class FakeScreen(
@@ -464,6 +466,8 @@ class AgentLoopTest {
         assertTrue(snap.lastParsedJson!!.contains("thought"))
         assertEquals(3, snap.metrics.invalidResponses)
         assertEquals(3, snap.metrics.requests)
+        assertEquals("stop", snap.lastFinishReason)
+        assertEquals(true, snap.lastConstraintsSent)
     }
 
     @Test
@@ -481,5 +485,7 @@ class AgentLoopTest {
             """{"action":"done","params":{"summary":"ok"}}""",
             snap.lastRawModelOutput
         )
+        assertEquals("stop", snap.steps[0].finishReason)
+        assertEquals(true, snap.steps[0].constraintsSent)
     }
 }

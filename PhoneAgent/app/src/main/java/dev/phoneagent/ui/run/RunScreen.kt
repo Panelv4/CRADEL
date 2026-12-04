@@ -150,6 +150,16 @@ fun RunScreen(onBack: () -> Unit) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                        Text(
+                            "finish_reason=${snapshot.lastFinishReason ?: "?"} · " +
+                                "constraints=" + when (snapshot.lastConstraintsSent) {
+                                    true -> "sent"
+                                    false -> "NOT SENT"
+                                    null -> "?"
+                                },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }

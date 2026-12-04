@@ -77,7 +77,11 @@ data class StepRecord(
     /** Exact model reply for this step, before any parsing (capped at 4000 chars). */
     val rawModelOutput: String? = null,
     /** The JSON object the parser extracted from [rawModelOutput], when one existed. */
-    val parsedJson: String? = null
+    val parsedJson: String? = null,
+    /** finish_reason reported by the server for this step's reply (stop/length/…). */
+    val finishReason: String? = null,
+    /** Whether grammar/response_format constraints were actually attached to this request. */
+    val constraintsSent: Boolean? = null
 )
 
 /**
@@ -163,7 +167,11 @@ data class RunSnapshot(
     /** Most recent raw model reply (pre-parse), exposed for diagnosis in the run view. */
     val lastRawModelOutput: String? = null,
     /** Most recent JSON object extracted from the reply, when one existed. */
-    val lastParsedJson: String? = null
+    val lastParsedJson: String? = null,
+    /** finish_reason of the most recent reply — "stop" proves the model ended on its own. */
+    val lastFinishReason: String? = null,
+    /** Whether the most recent request actually carried schema/grammar constraints. */
+    val lastConstraintsSent: Boolean? = null
 ) {
     val stepCount: Int get() = steps.size
     /** Set when the loop has run long enough to shorten its retained history. */

@@ -123,3 +123,145 @@ multi-action rejection, missing-action key reporting, unsupported-action kinds),
 `OpenAiCompatBackendTest` (`response_format` serialization, schema validity,
 rejection-message recognition). Existing message-format assertions were kept
 unchanged.
+
+---
+
+# Round 2 — persistent failure after the parser/schema patch
+
+Second device run (new APK with raw capture + drift-tolerant parser):
+
+| Field | Value |
+|---|---|
+| Error | `Missing "action". Keys received: [thought]. Use one of: …` |
+| Requests / invalid | 3 / 3 |
+| Avg prompt | 4,212 chars (prompt_tokens 4,121) |
+| Avg latency / TTFB | 111,940 ms / 111,905 ms |
+| Completion tokens | 66 total (~22/request) |
+
+## 1. Raw responses (requirement 1)
+
+All three attempts were **complete JSON objects containing only `"thought"`** — that is
+exactly what `Keys received: [thought]` means (the error lists the top-level keys of the
+extracted object). The exact bytes of each reply are stored in the on-device audit log
+(`audit-YYYY-MM-DD.jsonl`, `"raw"` field of the three step entries); this workspace has
+no copy of the device filesystem, so the regression test uses the structure the
+diagnostic proves (single `thought` key, closed object, ~22 completion tokens), plus a
+reasoning-prose-prefixed variant. If the audit `"raw"` bytes differ, drop them into the
+test fixture verbatim.
+
+Notably: **not** prose, **not** malformed JSON, **not** truncated mid-object (a cut-off
+object cannot balance, and would report `MALFORMED`, not `MISSING_ACTION`).
+
+## 2. The request payload actually sent (requirement 2)
+
+Reconstructed from the request-building code (`OpenAiCompatBackend`, both paths):
+
+```json
+{
+  "model": "<settings.modelName>",
+  "messages": [ {"role":"system","content":"…~2.0k chars…"},
+                {"role":"user","content":"…~2.2k chars…"} ],
+  "temperature": 0.2,
+  "max_tokens": 384,
+  "stream": false,
+  "top_p": 0.95
+}
+```
+
+**`response_format` was ABSENT. `grammar` was ABSENT.** Root cause of the round-2
+failure — a code bug from round 1:
+
+```kotlin
+val activeSchema = if (activeGrammar != null) ActionJsonSchema.responseFormat() else null
+```
+
+The schema was gated on the opt-in GBNF grammar (`grammarConstrained`, default **false**,
+so `grammar == null`), which made `activeSchema` **always null** on the device. The
+structured-output enforcement never reached llama.cpp; the model was unconstrained and,
+per its LFM2.5 training, emitted a thought-only object and stopped.
+
+Vision path (`/v1/chat/completions` with `image_url` parts) had the same gating.
+
+## 3. Schema correctness (requirement 3)
+
+`ActionJsonSchema.SCHEMA_JSON` (verified by tests):
+
+- `required: ["action", "params"]` — `action` **is** required;
+- `action.enum` = all 12 supported values (`tap … fail`);
+- `additionalProperties: false` at the top level, `params` open;
+- companion GBNF root also requires `"action"` after the optional thought.
+
+## 4. Server-side acceptance/enforcement (requirement 4)
+
+Per llama.cpp `grammars/README.md`: for `/chat/completions`, `response_format:
+{"type":"json_schema",…}` is converted to a grammar **server-side** and constrains the
+output (it is not injected into the prompt — the prompt already documents the shape).
+Whether *this* device's build accepts it can now be proven two ways:
+
+1. **`scripts/lfm25_action_repro.sh`** (requirement 8) — sends the identical payload
+   (schema ON vs `--no-schema` control) and prints `finish_reason`, top-level keys and
+   usage per attempt. Run it on the Termux box against the same model.
+2. **New telemetry in the app** — every request now records
+   `finish_reason` and whether constraints were actually attached
+   (`RunSnapshot.lastFinishReason` / `lastConstraintsSent`, `StepRecord`, audit JSONL
+   keys `"finish"` / `"schema"`, run-screen rejection card). `"schema":false` after this
+   fix would mean the server rejected it (see fallback below); `"schema":true` with a
+   thought-only `"raw"` would mean the server accepted but did not enforce.
+
+Fallback behaviour is now field-aware and also covers HTTP 500 (llama.cpp builds before
+#31374 errored on `response_format` + thinking): a rejection naming `response_format`/
+`json_schema` drops only the schema, one naming `grammar` drops only the grammar; the
+other constraint stays attached, and the drop is visible via `lastConstraintsSent`.
+
+## 5. Truncation after `thought` (requirement 5)
+
+No. Evidence:
+
+- `max_tokens` = 384 (MEDIUM_LOCAL profile — LFM2.5-VL resolves to it) vs ~22 completion
+  tokens used;
+- no `stop` sequences are sent (`stream:false`, no `stop` field anywhere in the client);
+- the extracted object was **closed** — a length-cutoff reply ends mid-token and cannot
+  produce a balanced `{"thought":…}` (it would fail as `MALFORMED`);
+- `finish_reason` is now recorded on-device to confirm `stop` vs `length` directly.
+
+## 6. Chat-template compatibility (requirement 6)
+
+LFM2.5's native assistant format is a **Pythonic call between `<|tool_call_start|>` /
+`<|tool_call_end|>`** (Liquid AI docs), and LFM2.5 is a *reasoning* model whose template
+starts assistant turns with `<think>`. Liquid's llama.cpp guide states:
+
+- `--jinja` is **mandatory** for LFM2.5 on llama-server (renders the GGUF's template);
+  the app's default `jinja = !grammarConstrained = true` matches this;
+- **without** tools/template steering, LFM2.5 **drifts to OpenAI-style JSON** — a known,
+  documented behaviour (also reported upstream in llama.cpp issue #23838);
+- "Output function calls as JSON" in the system prompt is the documented override —
+  which our prompt does — but Liquid is explicit that the schema/constraint must come
+  from `response_format`/grammar, not from hope;
+- with a reasoning-capable build, `response_format` constrains the **answer after**
+  `</think>`; content then holds the JSON.
+
+So the template is compatible *given* the schema is actually sent — which it now is.
+The round-1 parser tolerance remains as a safety net for drift, not as the enforcement
+mechanism.
+
+## 7/8. Regression test + curl repro (requirements 7–8)
+
+- `ActionParserTest`: device-incident fixtures (thought-only object, with and without
+  reasoning prose) must fail with `MISSING_ACTION`, report `[thought]`, and **never**
+  yield an invented action.
+- `OpenAiCompatBackendTest` (transport-level, real loopback socket): schema on the wire
+  with grammar off; 400 and 500 `response_format` rejections drop only the schema and
+  retry; `finish_reason` and `lastConstraintsSent` captured.
+- `scripts/lfm25_action_repro.sh`: standalone repro (same model/prompt/schema/budget),
+  `--no-schema` reproduces the device failure mode, default mode verifies enforcement.
+
+## Verification checklist (round 2)
+
+1. Install the new APK from this branch's CI.
+2. Run `scripts/lfm25_action_repro.sh` on the Termux box (same `MODEL`) — default mode
+   must print `verdict : OK action=…` on all attempts; `--no-schema` should reproduce
+   `MISSING action (keys=['thought'])`.
+3. Run the real **"Open the Settings app"** task.
+4. In the audit log confirm for each attempt: `"schema": true` (or a recorded 400/500
+   fallback), `"finish": "stop"`, and `"raw"` containing `"action"`.
+5. Only after step 3 succeeds may this incident be reported as fixed.

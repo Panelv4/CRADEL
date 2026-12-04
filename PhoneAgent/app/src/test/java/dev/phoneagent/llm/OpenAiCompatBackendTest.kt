@@ -307,4 +307,92 @@ class OpenAiCompatBackendTest {
         assertTrue(ActionGrammar.looksUnsupported("response_format is not supported"))
         assertFalse(ActionGrammar.looksUnsupported("context length exceeded"))
     }
+
+    @Test
+    fun `response_format schema is sent even when grammar is off`() {
+        // Regression for the device incident: the schema used to be gated on the opt-in
+        // grammar (null by default), so requests went out with NO constraints at all.
+        val bodies = mutableListOf<String>()
+        val server = startServer { _, sock ->
+            val body = readRequestBody(sock)
+            synchronized(bodies) { bodies.add(body) }
+            respond(
+                sock, 200,
+                """{"choices":[{"index":0,"message":{"role":"assistant","content":"hi"},"""
+                    + """"finish_reason":"stop"}],"""
+                    + """"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}"""
+            )
+        }
+        try {
+            val backend = backendTo(server, grammar = null)
+            val reply = runBlocking { backend.complete(listOf(ChatMessage.user("hi"))) }
+            assertEquals("hi", reply.choices.first().message?.content)
+            assertEquals(1, bodies.size)
+            val body = bodies[0]
+            assertTrue("schema must be on the wire", body.contains("\"response_format\""))
+            assertTrue(body.contains("phoneagent_action"))
+            assertTrue("action enum must be present", body.contains("open_app"))
+            assertTrue("required must be present", body.contains("required"))
+            assertFalse("grammar stays off when not opted in", body.contains("\"grammar\""))
+            assertTrue(backend.lastConstraintsSent)
+            assertEquals("stop", backend.lastFinishReason)
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test
+    fun `response_format400 drops only the schema and retries`() {
+        val bodies = mutableListOf<String>()
+        val server = startServer { index, sock ->
+            val body = readRequestBody(sock)
+            synchronized(bodies) { bodies.add(body) }
+            if (index == 0) {
+                respond(
+                    sock, 400,
+                    """{"error":{"message":"Unknown parameter: 'response_format'"}}"""
+                )
+            } else {
+                respond(sock, 200, jsonReply("ok"))
+            }
+        }
+        try {
+            val backend = backendTo(server, grammar = null)
+            val reply = runBlocking { backend.complete(listOf(ChatMessage.user("hi"))) }
+            assertEquals("ok", reply.choices.first().message?.content)
+            assertEquals(2, bodies.size)
+            assertTrue(bodies[0].contains("\"response_format\""))
+            assertFalse("second request must drop the schema", bodies[1].contains("\"response_format\""))
+            assertFalse(backend.lastConstraintsSent)
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test
+    fun `response_format500 (thinking builds before 31374) also falls back`() {
+        val bodies = mutableListOf<String>()
+        val server = startServer { index, sock ->
+            val body = readRequestBody(sock)
+            synchronized(bodies) { bodies.add(body) }
+            if (index == 0) {
+                respond(
+                    sock, 500,
+                    """{"error":{"message":"failed to apply response_format with thinking enabled"}}"""
+                )
+            } else {
+                respond(sock, 200, jsonReply("ok"))
+            }
+        }
+        try {
+            val backend = backendTo(server, grammar = null)
+            val reply = runBlocking { backend.complete(listOf(ChatMessage.user("hi"))) }
+            assertEquals("ok", reply.choices.first().message?.content)
+            assertEquals(2, bodies.size)
+            assertTrue(bodies[0].contains("\"response_format\""))
+            assertFalse(bodies[1].contains("\"response_format\""))
+        } finally {
+            server.close()
+        }
+    }
 }
