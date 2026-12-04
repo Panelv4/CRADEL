@@ -427,14 +427,17 @@ object ActionParser {
             val params = if (argsText.isEmpty()) {
                 emptyMap()
             } else {
-                parsePythonKwargs(argsText) ?: continue
+                parsePythonKwargs(argsText)
+                    ?: parsePythonPositional(name, argsText)
+                    ?: continue
             }
             return name to params
         }
         return null
     }
 
-    private fun parsePythonKwargs(s: String): Map<String, Any?>? {
+    /** Splits on top-level commas, respecting quotes and nesting; null if unterminated. */
+    private fun splitTopLevelCommas(s: String): List<String>? {
         val parts = ArrayList<String>()
         val sb = StringBuilder()
         var depth = 0
@@ -474,6 +477,11 @@ object ActionParser {
         }
         if (inStr) return null
         if (sb.isNotBlank()) parts.add(sb.toString())
+        return parts
+    }
+
+    private fun parsePythonKwargs(s: String): Map<String, Any?>? {
+        val parts = splitTopLevelCommas(s) ?: return null
         if (parts.isEmpty()) return null
         val out = LinkedHashMap<String, Any?>()
         for (part in parts) {
@@ -487,6 +495,22 @@ object ActionParser {
             }
         }
         return out
+    }
+
+    /**
+     * Accepts ONLY the simple one-argument positional form when the action has a known
+     * primary string parameter (e.g. `open_app('Settings')`). Mixed or multi-argument
+     * positional calls are rejected rather than guessed.
+     */
+    private fun parsePythonPositional(name: String, argsText: String): Map<String, Any?>? {
+        if (argsText.contains('=')) return null
+        val primary = PRIMARY_STRING_PARAM[name] ?: return null
+        val parts = splitTopLevelCommas(argsText) ?: return null
+        if (parts.size != 1) return null
+        when (val v = parsePythonLiteral(parts[0].trim())) {
+            is Literal.Value -> return mapOf(primary to v.value)
+            is Literal.Unreadable -> return null
+        }
     }
 
     private sealed interface Literal {
