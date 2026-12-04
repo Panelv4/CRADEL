@@ -88,6 +88,9 @@ jobs:
           if [ -f PhoneAgent/app/build/reports/prompt-benchmark.md ]; then
             cp PhoneAgent/app/build/reports/prompt-benchmark.md benchmark/prompt-benchmark.md
           fi
+          if [ -f PhoneAgent/app/build/reports/image-payload-benchmark.md ]; then
+            cp PhoneAgent/app/build/reports/image-payload-benchmark.md benchmark/image-payload-benchmark.md
+          fi
 
       # Convenience for this session: commit results/APK to the branch so they can be
       # pulled locally. Runs on failure too (test summary + error tail matter most then).

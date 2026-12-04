@@ -34,7 +34,11 @@ class ScreenshotCapturer(private val service: AccessibilityService) {
         val screenWidth: Int,
         val screenHeight: Int,
         val marks: List<SetOfMarks.Mark>,
-        val base64: String
+        val base64: String,
+        /** Wall time of the system screenshot grab (ms). */
+        val grabMs: Long = 0,
+        /** Wall time of scale + marks + JPEG + base64 (ms). */
+        val encodeMs: Long = 0
     ) {
         val mapper: CoordinateMapper
             get() = CoordinateMapper(imageWidth, imageHeight, screenWidth, screenHeight)
@@ -46,17 +50,19 @@ class ScreenshotCapturer(private val service: AccessibilityService) {
     }
 
     suspend fun capture(
-        maxDimension: Int = 1024,
+        maxDimension: Int = 768,
         marks: List<UiTreeFormatter.FlatNode> = emptyList(),
         drawMarks: Boolean = true,
-        jpegQuality: Int = 80
+        jpegQuality: Int = 70
     ): Result {
+        val grabStartedAt = System.nanoTime()
         val bitmap = grab() ?: return Result.Failed(
             "Screenshot failed: the system refused the request. This happens on secure " +
                 "(FLAG_SECURE) screens, the lock screen, or when another app is capturing.",
             secure = true
         )
 
+        val grabMs = (System.nanoTime() - grabStartedAt) / 1_000_000
         val screenWidth = bitmap.width
         val screenHeight = bitmap.height
 
@@ -71,6 +77,7 @@ class ScreenshotCapturer(private val service: AccessibilityService) {
         }
 
         return withContext(Dispatchers.Default) {
+            val encodeStartedAt = System.nanoTime()
             try {
                 val (targetW, targetH) = CoordinateMapper.targetSize(
                     screenWidth, screenHeight, maxDimension
@@ -112,7 +119,9 @@ class ScreenshotCapturer(private val service: AccessibilityService) {
                         screenWidth = screenWidth,
                         screenHeight = screenHeight,
                         marks = builtMarks,
-                        base64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                        base64 = Base64.encodeToString(bytes, Base64.NO_WRAP),
+                        grabMs = grabMs,
+                        encodeMs = (System.nanoTime() - encodeStartedAt) / 1_000_000
                     )
                 )
             } catch (e: Exception) {

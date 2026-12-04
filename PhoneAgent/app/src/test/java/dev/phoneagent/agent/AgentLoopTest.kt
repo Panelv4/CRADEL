@@ -9,6 +9,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -487,5 +488,119 @@ class AgentLoopTest {
         )
         assertEquals("stop", snap.steps[0].finishReason)
         assertEquals(true, snap.steps[0].constraintsSent)
+    }
+
+    @Test
+    fun `retry after an invalid vision reply drops the identical image prompt`() = runTest {
+        var visionCalls = 0
+        var textCalls = 0
+        var textPrompt = ""
+        val backend = object : LlmBackend {
+            override suspend fun complete(
+                messages: List<ChatMessage>,
+                temperature: Double,
+                maxTokens: Int
+            ): ChatCompletionResponse {
+                textCalls += 1
+                textPrompt = messages.last().content
+                return ChatCompletionResponse(
+                    choices = listOf(
+                        ChatCompletionResponse.Choice(
+                            message = ChatMessage.assistant(
+                                """{"action":"done","params":{"summary":"ok"}}"""
+                            )
+                        )
+                    )
+                )
+            }
+
+            override suspend fun completeVision(
+                systemPrompt: String,
+                userPrompt: String,
+                jpegBase64: String,
+                temperature: Double,
+                maxTokens: Int
+            ): ChatCompletionResponse {
+                visionCalls += 1
+                // First (image) attempt is rejected; the retry must not resend the image.
+                return ChatCompletionResponse(
+                    choices = listOf(
+                        ChatCompletionResponse.Choice(message = ChatMessage.assistant("garbage"))
+                    )
+                )
+            }
+
+            override val description: String = "vision-scripted"
+        }
+        val obs = Observation(
+            packageName = "com.android.settings",
+            activityName = "SettingsActivity",
+            treeText = "n0 Switch \"Wi-Fi\" #wifi [10,10][100,100] tap",
+            hash = "h1",
+            nodeCount = 3,
+            truncated = false,
+            screenshotBase64 = "QUJDRA==",
+            captureGrabMs = 5,
+            captureEncodeMs = 9
+        )
+        val loop = AgentLoop(
+            backend,
+            object : ScreenObserver {
+                override suspend fun observe(): Observation = obs
+            },
+            RecordingRunner(),
+            config()
+        )
+        val outcome = loop.run()
+        assertTrue("expected success, was $outcome", outcome is RunOutcome.Success)
+        assertEquals("one vision request", 1, visionCalls)
+        assertEquals("retry went text-only", 1, textCalls)
+        assertFalse(
+            "retry prompt must not claim an attached screenshot",
+            textPrompt.contains("An annotated screenshot")
+        )
+        val m = loop.state.value.metrics
+        assertEquals(1, m.imageRequests)
+        assertEquals(1, m.invalidResponses)
+        // Capture/encode are attributed once (first attempt of the step), not per retry.
+        assertEquals(5, m.captureMsTotal)
+        assertEquals(9, m.encodeMsTotal)
+    }
+
+    @Test
+    fun `server timings and client serialization time flow into metrics`() = runTest {
+        val backend = object : LlmBackend {
+            override val lastSerializeMs: Long? = 7
+            override suspend fun complete(
+                messages: List<ChatMessage>,
+                temperature: Double,
+                maxTokens: Int
+            ): ChatCompletionResponse = ChatCompletionResponse(
+                choices = listOf(
+                    ChatCompletionResponse.Choice(
+                        message = ChatMessage.assistant(
+                            """{"action":"done","params":{"summary":"ok"}}"""
+                        )
+                    )
+                ),
+                timings = ChatCompletionResponse.Timings(
+                    promptN = 2717,
+                    promptMs = 150.0,
+                    predictedN = 15,
+                    predictedMs = 60.0
+                )
+            )
+
+            override val description: String = "timings"
+        }
+        val loop = AgentLoop(backend, FakeScreen(listOf("h1")), RecordingRunner(), config())
+        val outcome = loop.run()
+        assertTrue(outcome is RunOutcome.Success)
+        val m = loop.state.value.metrics
+        assertEquals(7, m.serializeMsTotal)
+        assertEquals(150, m.prefillMsTotal)
+        assertEquals(60, m.generationMsTotal)
+        assertTrue(m.summary().contains("server prefill=150ms"))
+        assertTrue(m.summary().contains("serialize=7ms"))
     }
 }

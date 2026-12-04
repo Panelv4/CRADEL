@@ -28,7 +28,9 @@ data class AppSettings(
     val remoteWarningAcknowledged: Boolean = false,
     val allowlist: Set<String> = emptySet(),
     val denylist: Set<String> = emptySet(),
-    val imageMaxDimension: Int = 1024,
+    val imageMaxDimension: Int = 768,
+    /** JPEG quality for vision screenshots (30..95). Lower = smaller payload, less detail. */
+    val jpegQuality: Int = 70,
     val setOfMarks: Boolean = true,
     /** Model profile id: auto | small_local | medium_local | hosted (see ModelProfiles). */
     val modelProfile: String = "auto",
@@ -53,6 +55,7 @@ data class AppSettings(
         val MAX_STEPS_RANGE: IntRange = 5..100
         val MAX_RUNTIME_MINUTES_RANGE: IntRange = 1..60
         val IMAGE_DIMENSION_RANGE: IntRange = 512..2048
+        val JPEG_QUALITY_RANGE: IntRange = 30..95
 
         /** 0 = "use the profile default"; anything set is clamped to at least 15 s. */
         val MODEL_TIMEOUT_SECONDS_RANGE: IntRange = 0..900
@@ -69,6 +72,7 @@ data class AppSettings(
         maxSteps = maxSteps.coerceIn(MAX_STEPS_RANGE),
         maxRuntimeMinutes = maxRuntimeMinutes.coerceIn(MAX_RUNTIME_MINUTES_RANGE),
         imageMaxDimension = imageMaxDimension.coerceIn(IMAGE_DIMENSION_RANGE),
+        jpegQuality = jpegQuality.coerceIn(JPEG_QUALITY_RANGE),
         modelProfile = if (modelProfile in MODEL_PROFILE_IDS) modelProfile else "auto",
         modelTimeoutSeconds = modelTimeoutSeconds.coerceIn(MODEL_TIMEOUT_SECONDS_RANGE)
             .let { if (it in 1 until MIN_MODEL_TIMEOUT_SECONDS) MIN_MODEL_TIMEOUT_SECONDS else it }

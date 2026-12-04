@@ -20,7 +20,11 @@ data class Observation(
     val imageHeight: Int = 0,
     val marksText: String? = null,
     /** Why a screenshot could not be taken (secure window etc.), shown to the user. */
-    val screenshotError: String? = null
+    val screenshotError: String? = null,
+    /** Wall time of the system screenshot grab for this observation (ms, 0 = none). */
+    val captureGrabMs: Long = 0,
+    /** Wall time of resize + marks + JPEG + base64 for this observation (ms). */
+    val captureEncodeMs: Long = 0
 ) {
     val isEmpty: Boolean get() = nodeCount == 0
     val hasImage: Boolean get() = !screenshotBase64.isNullOrBlank()
@@ -104,6 +108,16 @@ data class RunMetrics(
     /** Requests that carried an image, and the approximate base64-decoded payload bytes. */
     val imageRequests: Int = 0,
     val imageBytesTotal: Long = 0,
+    /** Screenshot grab time across requests' observations (ms). */
+    val captureMsTotal: Long = 0,
+    /** Resize + JPEG + base64 time (ms). */
+    val encodeMsTotal: Long = 0,
+    /** Request JSON serialization time in the client (ms). */
+    val serializeMsTotal: Long = 0,
+    /** Server-reported prompt prefill time (ms, llama.cpp `timings.prompt_ms`). */
+    val prefillMsTotal: Long = 0,
+    /** Server-reported token generation time (ms, llama.cpp `timings.predicted_ms`). */
+    val generationMsTotal: Long = 0,
     val invalidResponses: Int = 0,
     val timeouts: Int = 0
 ) {
@@ -120,7 +134,12 @@ data class RunMetrics(
         invalid: Boolean = false,
         timeout: Boolean = false,
         promptTokens: Int = 0,
-        imageBytes: Long = 0
+        imageBytes: Long = 0,
+        captureMs: Long = 0,
+        encodeMs: Long = 0,
+        serializeMs: Long = 0,
+        prefillMs: Long = 0,
+        generationMs: Long = 0
     ): RunMetrics = RunMetrics(
         requests = requests + 1,
         promptCharsTotal = promptCharsTotal + promptChars,
@@ -130,6 +149,11 @@ data class RunMetrics(
         promptTokens = this.promptTokens + promptTokens,
         imageRequests = imageRequests + if (imageBytes > 0) 1 else 0,
         imageBytesTotal = imageBytesTotal + imageBytes,
+        captureMsTotal = captureMsTotal + captureMs,
+        encodeMsTotal = encodeMsTotal + encodeMs,
+        serializeMsTotal = serializeMsTotal + serializeMs,
+        prefillMsTotal = prefillMsTotal + prefillMs,
+        generationMsTotal = generationMsTotal + generationMs,
         invalidResponses = invalidResponses + if (invalid) 1 else 0,
         timeouts = timeouts + if (timeout) 1 else 0
     )
@@ -146,6 +170,15 @@ data class RunMetrics(
         if (imageRequests > 0) {
             append(", images=").append(imageRequests)
                 .append(" (").append(imageBytesTotal / 1024).append(" KB)")
+        }
+        if (captureMsTotal > 0 || encodeMsTotal > 0 || serializeMsTotal > 0) {
+            append(", capture=").append(captureMsTotal).append("ms")
+            append(" encode=").append(encodeMsTotal).append("ms")
+            append(" serialize=").append(serializeMsTotal).append("ms")
+        }
+        if (prefillMsTotal > 0 || generationMsTotal > 0) {
+            append(", server prefill=").append(prefillMsTotal).append("ms")
+            append(" gen=").append(generationMsTotal).append("ms")
         }
         append(", invalid=").append(invalidResponses)
         if (timeouts > 0) append(", timeouts=").append(timeouts)

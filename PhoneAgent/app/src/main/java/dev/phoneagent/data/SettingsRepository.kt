@@ -36,7 +36,8 @@ class SettingsRepository(private val context: Context) {
             remoteWarningAcknowledged = prefs[KEY_REMOTE_ACK] ?: false,
             allowlist = prefs[KEY_ALLOWLIST] ?: emptySet(),
             denylist = prefs[KEY_DENYLIST] ?: emptySet(),
-            imageMaxDimension = prefs[KEY_IMAGE_DIM] ?: 1024,
+            imageMaxDimension = prefs[KEY_IMAGE_DIM] ?: 768,
+            jpegQuality = prefs[KEY_JPEG_QUALITY] ?: 70,
             setOfMarks = prefs[KEY_SET_OF_MARKS] ?: true,
             modelProfile = prefs[KEY_MODEL_PROFILE] ?: "auto",
             modelTimeoutSeconds = prefs[KEY_MODEL_TIMEOUT] ?: 0,
@@ -61,7 +62,8 @@ class SettingsRepository(private val context: Context) {
                 remoteWarningAcknowledged = prefs[KEY_REMOTE_ACK] ?: false,
                 allowlist = prefs[KEY_ALLOWLIST] ?: emptySet(),
                 denylist = prefs[KEY_DENYLIST] ?: emptySet(),
-                imageMaxDimension = prefs[KEY_IMAGE_DIM] ?: 1024,
+                imageMaxDimension = prefs[KEY_IMAGE_DIM] ?: 768,
+            jpegQuality = prefs[KEY_JPEG_QUALITY] ?: 70,
                 setOfMarks = prefs[KEY_SET_OF_MARKS] ?: true,
                 modelProfile = prefs[KEY_MODEL_PROFILE] ?: "auto",
                 modelTimeoutSeconds = prefs[KEY_MODEL_TIMEOUT] ?: 0,
@@ -81,6 +83,7 @@ class SettingsRepository(private val context: Context) {
             prefs[KEY_ALLOWLIST] = next.allowlist
             prefs[KEY_DENYLIST] = next.denylist
             prefs[KEY_IMAGE_DIM] = next.imageMaxDimension
+            prefs[KEY_JPEG_QUALITY] = next.jpegQuality
             prefs[KEY_SET_OF_MARKS] = next.setOfMarks
             prefs[KEY_MODEL_PROFILE] = next.modelProfile
             prefs[KEY_MODEL_TIMEOUT] = next.modelTimeoutSeconds
@@ -102,6 +105,7 @@ class SettingsRepository(private val context: Context) {
         val KEY_ALLOWLIST = stringSetPreferencesKey("allowlist")
         val KEY_DENYLIST = stringSetPreferencesKey("denylist")
         val KEY_IMAGE_DIM = intPreferencesKey("image_max_dimension")
+        val KEY_JPEG_QUALITY = intPreferencesKey("jpeg_quality")
         val KEY_SET_OF_MARKS = booleanPreferencesKey("set_of_marks")
         val KEY_MODEL_PROFILE = stringPreferencesKey("model_profile")
         val KEY_MODEL_TIMEOUT = intPreferencesKey("model_timeout_seconds")
