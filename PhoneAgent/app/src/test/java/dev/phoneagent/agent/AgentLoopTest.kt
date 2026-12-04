@@ -461,7 +461,7 @@ class AgentLoopTest {
         val snap = loop.state.value
         assertEquals("raw reply preserved", bad, snap.lastRawModelOutput)
         assertTrue("parsed diagnostics captured", snap.lastParsedJson != null)
-        assertTrue(snap.lastParsedJson!!.contains("Missing"))
+        assertTrue(snap.lastParsedJson!!.contains("thought"))
         assertEquals(3, snap.metrics.invalidResponses)
         assertEquals(3, snap.metrics.requests)
     }

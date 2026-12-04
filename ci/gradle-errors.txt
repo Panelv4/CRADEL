@@ -1,8 +1,0 @@
-dev.phoneagent.actions.ActionParserTest > pythonic open_app call with positional arg parses FAILED
-dev.phoneagent.agent.AgentLoopTest > give-up path keeps the raw model reply and parse diagnostics on the snapshot FAILED
-265 tests completed, 2 failed
-> Task :app:testDebugUnitTest FAILED
-* What went wrong:
-Execution failed for task ':app:testDebugUnitTest'.
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:testDebugUnitTest'.
-BUILD FAILED in 54s
