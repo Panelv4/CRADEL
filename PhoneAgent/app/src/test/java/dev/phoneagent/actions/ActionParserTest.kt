@@ -273,4 +273,34 @@ class ActionParserTest {
             (r as ActionParser.Result.Error).kind
         )
     }
+
+    // ---- Round-2 device incident (LFM2.5-VL, Settings task): all three attempts came
+    // ---- back as a COMPLETE JSON object containing only "thought" (keys received:
+    // ---- [thought], 22 completion tokens/request). The parser must reject these as
+    // ---- MISSING_ACTION — never invent an action, never execute anything.
+
+    @Test
+    fun `device raw thought-only object is missing action and never invented`() {
+        val deviceRaw = """{"thought":"I should open the Settings app."}"""
+        val r = ActionParser.parse(deviceRaw)
+        assertTrue("expected Error but was $r", r is ActionParser.Result.Error)
+        r as ActionParser.Result.Error
+        assertEquals(ActionParser.ErrorKind.MISSING_ACTION, r.kind)
+        assertTrue(r.message.contains("Missing \"action\""))
+        assertTrue("keys from the device reply must be reported", r.message.contains("[thought]"))
+        assertTrue(r.message.contains("Use one of"))
+    }
+
+    @Test
+    fun `device raw with reasoning prose before the json is still missing action`() {
+        // LFM2.5 is a reasoning model — thinking text may precede the object. The
+        // extracted object is still thought-only, so the same rejection applies.
+        val deviceRaw =
+            "Let me look at the screen first. {\"thought\":\"I should open the Settings app.\"}"
+        val r = ActionParser.parse(deviceRaw)
+        assertTrue("expected Error but was $r", r is ActionParser.Result.Error)
+        r as ActionParser.Result.Error
+        assertEquals(ActionParser.ErrorKind.MISSING_ACTION, r.kind)
+        assertTrue(r.message.contains("[thought]"))
+    }
 }

@@ -185,10 +185,15 @@ class AgentLoop(
                     val content = reply.choices.firstOrNull()?.message?.content
                     lastRaw = content?.take(4000)
                     lastCandidate = content?.let { ActionParser.extractJsonObject(it) }
+                    val finishReason = backend.lastFinishReason
+                        ?: reply.choices.firstOrNull()?.finishReason
+                    val constraintsSent = backend.lastConstraintsSent
                     update {
                         it.copy(
                             lastRawModelOutput = lastRaw,
-                            lastParsedJson = lastCandidate
+                            lastParsedJson = lastCandidate,
+                            lastFinishReason = finishReason,
+                            lastConstraintsSent = constraintsSent
                         )
                     }
                     when (val result = ActionParser.parse(content)) {
@@ -327,7 +332,9 @@ class AgentLoop(
                     screenChanged = changed,
                     modelError = lastError,
                     rawModelOutput = lastRaw,
-                    parsedJson = lastCandidate
+                    parsedJson = lastCandidate,
+                    finishReason = backend.lastFinishReason,
+                    constraintsSent = backend.lastConstraintsSent
                 )
                 appendStep(record)
 

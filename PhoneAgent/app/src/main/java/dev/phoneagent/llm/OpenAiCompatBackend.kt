@@ -49,6 +49,18 @@ interface LlmBackend {
     /** Wall-clock duration of the most recent request in ms, when measurable (else null). */
     val lastDurationMs: Long?
         get() = null
+
+    /** finish_reason of the most recent reply ("stop", "length", "tool_calls", …). */
+    val lastFinishReason: String?
+        get() = null
+
+    /**
+     * True when the most recent request actually carried grammar/response_format
+     * constraints. False means the run is unconstrained — recorded in the audit log so
+     * "schema never reached the server" is visible after the fact.
+     */
+    val lastConstraintsSent: Boolean
+        get() = false
 }
 
 /**
@@ -91,6 +103,43 @@ class OpenAiCompatBackend(
     @Volatile
     private var grammarDisabled = false
 
+    /**
+     * Set when the server rejected `response_format`/`json_schema` once. Independent of
+     * [grammarDisabled]: the schema must be attempted even when the user has GBNF off —
+     * in the device incident the schema was never sent at all because it was gated on
+     * the opt-in grammar, leaving the model unconstrained.
+     */
+    @Volatile
+    private var schemaDisabled = false
+
+    @Volatile
+    override var lastFinishReason: String? = null
+        private set
+
+    @Volatile
+    override var lastConstraintsSent: Boolean = false
+        private set
+
+    /** Disables exactly the constraint the server complained about (or both if unclear). */
+    private fun noteConstraintRejection(message: String) {
+        val m = message.lowercase()
+        val schemaHit = "response_format" in m || "json_schema" in m
+        val grammarHit = "grammar" in m
+        when {
+            schemaHit && !grammarHit -> schemaDisabled = true
+            grammarHit && !schemaHit -> grammarDisabled = true
+            else -> {
+                schemaDisabled = true
+                grammarDisabled = true
+            }
+        }
+    }
+
+    private fun currentGrammar(): String? = if (grammarDisabled) null else grammar
+
+    private fun currentSchema(): ResponseFormat? =
+        if (schemaDisabled) null else ActionJsonSchema.responseFormat()
+
     override suspend fun complete(
         messages: List<ChatMessage>,
         temperature: Double,
@@ -104,8 +153,11 @@ class OpenAiCompatBackend(
             grammar = g,
             responseFormat = rf
         )
-        val activeGrammar = if (grammarDisabled) null else grammar
-        val activeSchema = if (activeGrammar != null) ActionJsonSchema.responseFormat() else null
+        // The JSON schema is attached UNCONDITIONALLY (unless the server already proved it
+        // cannot take it) — it must not depend on the opt-in GBNF grammar setting.
+        var activeGrammar = currentGrammar()
+        var activeSchema = currentSchema()
+        lastConstraintsSent = activeGrammar != null || activeSchema != null
         return try {
             post(
                 json.encodeToString(
@@ -114,17 +166,22 @@ class OpenAiCompatBackend(
                 )
             )
         } catch (h: LlmFailure.Http) {
-            // Capability detection: some servers (notably llama.cpp with --jinja) reject or
-            // ignore `grammar`/`response_format`. On an explicit rejection, retry once
-            // without both constraints and remember for the rest of the run.
-            if (activeGrammar != null && h.code == 400 &&
-                ActionGrammar.looksUnsupported(h.message ?: "")
+            // Capability detection: llama.cpp builds differ (grammar vs --jinja,
+            // response_format + thinking → 500 on builds before #31374). On an explicit
+            // rejection, drop exactly the constraint(s) the message names and retry ONCE.
+            val msg = h.message ?: ""
+            if ((h.code == 400 || h.code == 500) &&
+                ActionGrammar.looksUnsupported(msg) &&
+                (activeGrammar != null || activeSchema != null)
             ) {
-                grammarDisabled = true
+                noteConstraintRejection(msg)
+                activeGrammar = currentGrammar()
+                activeSchema = currentSchema()
+                lastConstraintsSent = activeGrammar != null || activeSchema != null
                 post(
                     json.encodeToString(
                         ChatCompletionRequest.serializer(),
-                        payload(null, null)
+                        payload(activeGrammar, activeSchema)
                     )
                 )
             } else {
@@ -160,8 +217,9 @@ class OpenAiCompatBackend(
             grammar = g,
             responseFormat = rf
         )
-        val activeGrammar = if (grammarDisabled) null else grammar
-        val activeSchema = if (activeGrammar != null) ActionJsonSchema.responseFormat() else null
+        var activeGrammar = currentGrammar()
+        var activeSchema = currentSchema()
+        lastConstraintsSent = activeGrammar != null || activeSchema != null
         return try {
             post(
                 VisionJson.json.encodeToString(
@@ -170,14 +228,19 @@ class OpenAiCompatBackend(
                 )
             )
         } catch (h: LlmFailure.Http) {
-            if (activeGrammar != null && h.code == 400 &&
-                ActionGrammar.looksUnsupported(h.message ?: "")
+            val msg = h.message ?: ""
+            if ((h.code == 400 || h.code == 500) &&
+                ActionGrammar.looksUnsupported(msg) &&
+                (activeGrammar != null || activeSchema != null)
             ) {
-                grammarDisabled = true
+                noteConstraintRejection(msg)
+                activeGrammar = currentGrammar()
+                activeSchema = currentSchema()
+                lastConstraintsSent = activeGrammar != null || activeSchema != null
                 post(
                     VisionJson.json.encodeToString(
                         VisionChatRequest.serializer(),
-                        payload(null, null)
+                        payload(activeGrammar, activeSchema)
                     )
                 )
             } else {
@@ -242,7 +305,10 @@ class OpenAiCompatBackend(
                 throw LlmFailure.Http(resp.code, parseErrorMessage(text))
             }
             return try {
-                json.decodeFromString(ChatCompletionResponse.serializer(), text)
+                val parsed =
+                    json.decodeFromString(ChatCompletionResponse.serializer(), text)
+                lastFinishReason = parsed.choices.firstOrNull()?.finishReason
+                parsed
             } catch (parse: Exception) {
                 throw LlmFailure.Malformed(
                     "Response was not valid chat-completion JSON (${parse.message})."
