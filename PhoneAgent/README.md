@@ -9,7 +9,7 @@ Built entirely from a phone: edit on GitHub → Actions builds → download the 
 > **Status: feature-complete (Phases 1–7).** Text and vision observation, an agent loop with
 > verification and loop detection, a policy layer with approvals and default-deny lists, a
 > floating STOP, an audit log, and local-model support via llama.cpp in Termux.
-> **265 unit tests, 0 failures, no emulator required.**
+> **270 unit tests, 0 failures, no emulator required.**
 
 ---
 
@@ -154,7 +154,7 @@ settings) are **refused outright** rather than run unattended. There is no UI pa
 
 ## Test suite
 
-`./gradlew testDebugUnitTest` — pure JVM, no emulator, **265 tests in 26 suites**:
+`./gradlew testDebugUnitTest` — pure JVM, no emulator, **270 tests in 26 suites**:
 
 | Area | Suites |
 |---|---|
