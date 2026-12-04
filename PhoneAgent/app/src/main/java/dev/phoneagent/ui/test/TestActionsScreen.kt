@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -290,14 +288,12 @@ fun TestActionsScreen() {
                     Text("Result log", style = MaterialTheme.typography.titleMedium)
                     OutlinedButton(onClick = { log = emptyList() }) { Text("clear") }
                 }
-                LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                    itemsIndexed(log) { _, line ->
-                        Text(
-                            line,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = FontFamily.Monospace
-                        )
-                    }
+                log.forEach { line ->
+                    Text(
+                        line,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace
+                    )
                 }
                 if (log.isEmpty()) {
                     Text(

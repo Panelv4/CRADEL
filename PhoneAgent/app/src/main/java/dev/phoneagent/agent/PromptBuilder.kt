@@ -25,7 +25,7 @@ object PromptBuilder {
         You are PhoneAgent, an Android automation agent. You control one phone by emitting exactly
         ONE JSON action per step.
 
-        OUTPUT FORMAT (nothing else, no markdown, no prose outside the JSON):
+        OUTPUT (one JSON object only — no markdown, no prose outside it):
         {"thought":"<one short sentence>","action":"<name>","params":{...}}
 
         ACTIONS
@@ -48,7 +48,7 @@ object PromptBuilder {
         3. Prefer open_app / press over tapping through launchers and menus.
         4. If the previous step reported "no visible change", do something different.
         5. Never enter passwords, payment details, or confirm destructive dialogs. Use ask_user.
-        6. Keep "thought" under 20 words. Keep replies under 200 tokens.
+        6. Keep "thought" under 12 words. Keep replies under 200 tokens.
         7. If the task is already complete, reply with done.
         8. If the screen shows a login, captcha, permission dialog you cannot decide, or a
            screen you cannot read, use ask_user or fail. Do not guess.
@@ -73,6 +73,9 @@ object PromptBuilder {
      * @param history recent steps as compact lines (oldest first)
      * @param lastError error from a previous malformed reply, fed back for the retry
      * @param screenBudgetChars how much of the screen dump may be sent
+     * @param previousPackage package shown on the previous step — when unchanged the
+     *   FOREGROUND line collapses instead of repeating the same package/activity
+     * @param unchangedStreak consecutive steps with no visible change (>= 2 adds a nudge)
      */
     fun userPrompt(
         task: String,
@@ -81,13 +84,22 @@ object PromptBuilder {
         lastError: String? = null,
         screenBudgetChars: Int = 4000,
         stepIndex: Int = 0,
-        maxSteps: Int = 30
+        maxSteps: Int = 30,
+        previousPackage: String? = null,
+        unchangedStreak: Int = 0
     ): Prompt {
-        val treeSection = if (observation.isEmpty) {
+        val treeSource = if (observation.isEmpty) {
             "(no readable nodes — the screen may be secure, blank, or still loading)"
         } else {
-            TokenBudget.truncateToChars(observation.treeText, screenBudgetChars)
+            observation.treeText
         }
+        // Vision prompts drop what the image already shows: coordinate bounds (the image
+        // carries layout) and non-interactive lines (the marks table covers the tappable
+        // ones). Falls back to the full tree when nothing looks interactive.
+        val treeSection = TokenBudget.truncateToChars(
+            if (observation.hasImage) compactVisionTree(treeSource) else treeSource,
+            screenBudgetChars
+        )
 
         val historySection = if (history.isEmpty()) {
             "(this is the first step)"
@@ -99,14 +111,24 @@ object PromptBuilder {
         builder.append("TASK: ").append(task.trim()).append('\n')
         builder.append("STEP: ").append(stepIndex + 1).append(" of ").append(maxSteps).append('\n')
         builder.append("FOREGROUND: ")
-            .append(observation.packageName ?: "unknown")
-        observation.activityName?.let { builder.append(" / ").append(it.substringAfterLast('.')) }
+        if (previousPackage != null && previousPackage == observation.packageName) {
+            builder.append("same as previous step (")
+                .append(observation.packageName ?: "unknown")
+                .append(')')
+        } else {
+            builder.append(observation.packageName ?: "unknown")
+            observation.activityName?.let { builder.append(" / ").append(it.substringAfterLast('.')) }
+        }
         builder.append('\n')
         if (observation.truncated) {
             builder.append("NOTE: the screen list is truncated; scroll if what you need is missing.\n")
         }
         if (observation.passwordFieldPresent) {
             builder.append("NOTE: a password field is present. Never type a password.\n")
+        }
+        if (unchangedStreak >= 2) {
+            builder.append("NOTE: the screen has not changed for ").append(unchangedStreak)
+                .append(" steps — your last approach is not working; try a different action.\n")
         }
 
         lastError?.let {
@@ -141,10 +163,10 @@ object PromptBuilder {
         )
     }
 
-    /** Compact one-line history entry. */
+    /** Compact one-line history entry; long results are truncated so history stays bounded. */
     fun historyLine(index: Int, action: String, result: String, changed: Boolean): String {
         val flag = if (changed) "changed" else "NO CHANGE"
-        return "$index. $action -> $result [$flag]"
+        return "$index. $action -> ${result.take(80)} [$flag]"
     }
 
     /** Rolling summary once the verbatim window is exceeded. */
@@ -155,5 +177,20 @@ object PromptBuilder {
             .joinToString(", ") { "${it.key} x${it.value}" }
         val unchanged = steps.count { !it.screenChanged }
         return "Earlier: ${steps.size} steps (${actions}); $unchanged produced no visible change."
+    }
+
+    private val BOUNDS = Regex(""" ?\[-?\d+,-?\d+]\[-?\d+,-?\d+]""")
+    private val INTERACTIVE_FLAGS = setOf("tap", "edit", "scroll", "checked")
+
+    /** Keeps only tappable/editable lines and strips their screen-coordinate bounds. */
+    internal fun compactVisionTree(tree: String): String {
+        val lines = tree.lines()
+        val interactive = lines.filter { line ->
+            val flags = line.substringAfterLast(']', missingDelimiterValue = "")
+                .split(',').map { it.trim() }
+            flags.any { it in INTERACTIVE_FLAGS }
+        }
+        val kept = interactive.ifEmpty { lines }
+        return kept.joinToString("\n") { BOUNDS.replace(it, "") }
     }
 }

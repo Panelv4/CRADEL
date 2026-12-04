@@ -136,4 +136,42 @@ class ActionParserTest {
             assertEquals("n3", ActionParser.normalizeNodeId(it))
         }
     }
+
+    private fun kind(raw: String): ActionParser.ErrorKind =
+        (ActionParser.parse(raw) as ActionParser.Result.Error).kind
+
+    @Test
+    fun `error kinds classify failures for targeted retry hints`() {
+        assertEquals(ActionParser.ErrorKind.EMPTY, kind(""))
+        assertEquals(ActionParser.ErrorKind.TRUNCATED, kind("""{"action":"tap","""))
+        assertEquals(ActionParser.ErrorKind.MALFORMED, kind("no json at all"))
+        assertEquals(ActionParser.ErrorKind.MISSING_ACTION, kind("{}"))
+        assertEquals(
+            ActionParser.ErrorKind.MISSING_FIELD,
+            kind("""{"action":"tap","params":{}}""")
+        )
+        assertEquals(
+            ActionParser.ErrorKind.MISSING_FIELD,
+            kind("""{"action":"tap_node","params":{}}""")
+        )
+        assertEquals(ActionParser.ErrorKind.UNSUPPORTED_ACTION, kind("""{"action":"fly"}"""))
+        assertEquals(
+            ActionParser.ErrorKind.INVALID_VALUE,
+            kind("""{"action":"scroll","params":{"direction":"sideways"}}""")
+        )
+        assertEquals(
+            ActionParser.ErrorKind.INVALID_VALUE,
+            kind("""{"action":"open_url","params":{"url":"ftp://x"}}""")
+        )
+    }
+
+    @Test
+    fun `valid replies keep the exact action the parser builds`() {
+        val ok = ActionParser.parse("""{"action":"wait","params":{"ms":500}}""")
+        assertTrue(ok is ActionParser.Result.Ok)
+        val action = (ok as ActionParser.Result.Ok).value.action
+        assertTrue(action is dev.phoneagent.actions.Action.Wait)
+        assertEquals(500L, (action as dev.phoneagent.actions.Action.Wait).ms)
+    }
+
 }

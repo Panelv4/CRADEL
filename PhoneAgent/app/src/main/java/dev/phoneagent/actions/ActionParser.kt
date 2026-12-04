@@ -17,9 +17,35 @@ object ActionParser {
 
     data class Parsed(val thought: String?, val action: Action)
 
+    /**
+     * Machine-readable failure taxonomy (spec: error taxonomy). The message stays the
+     * user/model-facing text; the kind lets the loop choose a minimal correction hint
+     * instead of resending the same generic retry prompt.
+     */
+    enum class ErrorKind {
+        /** Empty or whitespace-only model reply. */
+        EMPTY,
+        /** A '{' was seen but the object never closed — almost always the token limit. */
+        TRUNCATED,
+        /** No JSON object, or JSON that could not be read at all. */
+        MALFORMED,
+        /** JSON object present but no action/name/type field. */
+        MISSING_ACTION,
+        /** Action is known but a required parameter is absent. */
+        MISSING_FIELD,
+        /** Action name is not in the supported vocabulary. */
+        UNSUPPORTED_ACTION,
+        /** Parameter present but with an invalid value (bad direction, non-http url, ...). */
+        INVALID_VALUE,
+        UNKNOWN
+    }
+
     sealed interface Result {
         data class Ok(val value: Parsed) : Result
-        data class Error(val message: String) : Result
+        data class Error(
+            val message: String,
+            val kind: ErrorKind = ErrorKind.UNKNOWN
+        ) : Result
     }
 
     val ACTION_NAMES = listOf(
@@ -28,25 +54,31 @@ object ActionParser {
     )
 
     fun parse(raw: String?): Result {
-        if (raw.isNullOrBlank()) return Result.Error("Empty response. Reply with one JSON object.")
+        if (raw.isNullOrBlank()) {
+            return Result.Error("Empty response. Reply with one JSON object.", ErrorKind.EMPTY)
+        }
 
         val candidate = extractJsonObject(raw)
-            ?: return Result.Error(
-                if (raw.contains('{')) {
-                    // A '{' with no matching '}' almost always means the response was cut off
-                    // (token limit hit mid-object), so say that instead of "no JSON found".
-                    "Invalid JSON: unbalanced braces — the response was cut off before the object " +
-                        "closed. Reply with one short, complete object."
-                } else {
+            ?: return if (raw.contains('{')) {
+                // A '{' with no matching '}' almost always means the response was cut off
+                // (token limit hit mid-object), so say that instead of "no JSON found".
+                Result.Error(
+                    "Invalid JSON: unbalanced braces — the response was cut off before the " +
+                        "object closed. Reply with one short, complete object.",
+                    ErrorKind.TRUNCATED
+                )
+            } else {
+                Result.Error(
                     "No JSON object found. Reply with exactly one object like " +
-                        "{\"thought\":\"...\",\"action\":\"tap_node\",\"params\":{\"node_id\":\"n3\"}}"
-                }
-            )
+                        "{\"thought\":\"...\",\"action\":\"tap_node\",\"params\":{\"node_id\":\"n3\"}}",
+                    ErrorKind.MALFORMED
+                )
+            }
 
         val map = try {
             MiniJson.parseObject(candidate)
         } catch (e: Exception) {
-            return Result.Error("Invalid JSON: ${e.message}")
+            return Result.Error("Invalid JSON: ${e.message}", ErrorKind.MALFORMED)
         }
 
         val thought = (map["thought"] as? String)?.trim()
@@ -54,25 +86,33 @@ object ActionParser {
         val actionName = ((map["action"] ?: map["name"] ?: map["type"]) as? String)
             ?.trim()?.lowercase()
             ?: return Result.Error(
-                "Missing \"action\". Use one of: ${ACTION_NAMES.joinToString(", ")}"
+                "Missing \"action\". Use one of: ${ACTION_NAMES.joinToString(", ")}",
+                ErrorKind.MISSING_ACTION
             )
 
         val params: Map<String, Any?> = when (val p = map["params"] ?: map["args"] ?: map["arguments"]) {
             null -> map.filterKeys { it !in setOf("thought", "action", "name", "type", "params", "args") }
             is Map<*, *> -> @Suppress("UNCHECKED_CAST") (p as Map<String, Any?>)
-            else -> return Result.Error("\"params\" must be a JSON object, got: ${typeName(p)}")
+            else -> return Result.Error(
+                "\"params\" must be a JSON object, got: ${typeName(p)}",
+                ErrorKind.INVALID_VALUE
+            )
         }
 
         val action: Action? = when (actionName) {
             "tap" -> {
                 val x = params.int("x", "x1")
                 val y = params.int("y", "y1")
-                if (x == null || y == null) return Result.Error("tap needs numeric \"x\" and \"y\".")
+                if (x == null || y == null) {
+                    return Result.Error("tap needs numeric \"x\" and \"y\".", ErrorKind.MISSING_FIELD)
+                }
                 Action.Tap(x, y)
             }
             "tap_node" -> {
                 val id = params.str("node_id", "node", "nodeId", "id", "element")
-                if (id.isNullOrBlank()) return Result.Error("tap_node needs \"node_id\", e.g. \"n3\".")
+                if (id.isNullOrBlank()) {
+                    return Result.Error("tap_node needs \"node_id\", e.g. \"n3\".", ErrorKind.MISSING_FIELD)
+                }
                 Action.TapNode(normalizeNodeId(id))
             }
             "swipe" -> {
@@ -81,14 +121,14 @@ object ActionParser {
                 val x2 = params.int("x2", "end_x", "to_x")
                 val y2 = params.int("y2", "end_y", "to_y")
                 if (x1 == null || y1 == null || x2 == null || y2 == null) {
-                    return Result.Error("swipe needs x1,y1,x2,y2.")
+                    return Result.Error("swipe needs x1,y1,x2,y2.", ErrorKind.MISSING_FIELD)
                 }
                 Action.Swipe(x1, y1, x2, y2, params.long("duration", "duration_ms") ?: 300L)
             }
             "scroll" -> {
                 val dir = (params.str("direction", "dir") ?: "down").lowercase()
                 if (dir !in setOf("up", "down", "left", "right")) {
-                    return Result.Error("scroll direction must be up, down, left or right.")
+                    return Result.Error("scroll direction must be up, down, left or right.", ErrorKind.INVALID_VALUE)
                 }
                 Action.Scroll(
                     nodeId = params.str("node_id", "node", "nodeId", "id")?.let { normalizeNodeId(it) },
@@ -98,7 +138,7 @@ object ActionParser {
             }
             "type_text", "set_text", "input", "type" -> {
                 val text = params.str("text", "value", "content", "input")
-                    ?: return Result.Error("type_text needs \"text\".")
+                    ?: return Result.Error("type_text needs \"text\".", ErrorKind.MISSING_FIELD)
                 Action.TypeText(
                     text = text,
                     nodeId = params.str("node_id", "node", "nodeId", "id")?.let { normalizeNodeId(it) }
@@ -106,24 +146,28 @@ object ActionParser {
             }
             "press" -> {
                 val raw = params.str("button", "key", "name")
-                    ?: return Result.Error("press needs \"button\": back|home|recents|notifications|quick_settings|lock.")
+                    ?: return Result.Error(
+                        "press needs \"button\": back|home|recents|notifications|quick_settings|lock.",
+                        ErrorKind.MISSING_FIELD
+                    )
                 val button = normalizeButton(raw)
                     ?: return Result.Error(
                         "Unknown press button \"$raw\". Use back, home, recents, notifications, " +
-                            "quick_settings or lock."
+                            "quick_settings or lock.",
+                        ErrorKind.INVALID_VALUE
                     )
                 Action.Press(button)
             }
             "open_app" -> {
                 val target = params.str("package", "app", "package_name", "name", "app_name")
-                    ?: return Result.Error("open_app needs \"app\" (name or package).")
+                    ?: return Result.Error("open_app needs \"app\" (name or package).", ErrorKind.MISSING_FIELD)
                 Action.OpenApp(target)
             }
             "open_url" -> {
                 val url = params.str("url", "link", "uri")
-                    ?: return Result.Error("open_url needs \"url\".")
+                    ?: return Result.Error("open_url needs \"url\".", ErrorKind.MISSING_FIELD)
                 if (!url.startsWith("http://") && !url.startsWith("https://")) {
-                    return Result.Error("open_url only accepts http(s) URLs.")
+                    return Result.Error("open_url only accepts http(s) URLs.", ErrorKind.INVALID_VALUE)
                 }
                 Action.OpenUrl(url)
             }
@@ -142,7 +186,8 @@ object ActionParser {
 
         if (action == null) {
             return Result.Error(
-                "\"$actionName\" is not a valid action. Use one of: ${ACTION_NAMES.joinToString(", ")}"
+                "\"$actionName\" is not a valid action. Use one of: ${ACTION_NAMES.joinToString(", ")}",
+                ErrorKind.UNSUPPORTED_ACTION
             )
         }
         return Result.Ok(Parsed(thought, action))

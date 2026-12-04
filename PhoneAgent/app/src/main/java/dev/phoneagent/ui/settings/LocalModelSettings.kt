@@ -135,7 +135,8 @@ fun LocalModelSettings(settings: AppSettings) {
                 port = port,
                 modelFile = "/sdcard/Download/model.gguf",
                 contextSize = 4096,
-                threads = 4
+                threads = 4,
+                jinja = !settings.grammarConstrained
             )
             steps.forEach { step ->
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -169,7 +170,8 @@ fun LocalModelSettings(settings: AppSettings) {
                         modelFile = "/sdcard/Download/model.gguf",
                         contextSize = 4096,
                         threads = 4,
-                        mmproj = "/sdcard/Download/mmproj.gguf"
+                        mmproj = "/sdcard/Download/mmproj.gguf",
+                        jinja = !settings.grammarConstrained
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     fontFamily = FontFamily.Monospace

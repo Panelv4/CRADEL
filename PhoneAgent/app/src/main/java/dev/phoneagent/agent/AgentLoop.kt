@@ -6,6 +6,7 @@ import dev.phoneagent.llm.ChatMessage
 import dev.phoneagent.llm.LlmBackend
 import dev.phoneagent.llm.LlmFailure
 import dev.phoneagent.observation.CoordinateMapper
+import dev.phoneagent.observation.NodeResolver
 import dev.phoneagent.policy.UntrustedContent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -53,6 +54,8 @@ class AgentLoop(
         val deadline = startedAt + config.maxRuntimeMs
         val guard = LoopGuard(config.loopAbortThreshold)
         var stepIndex = 0
+        var previousPackage: String? = null
+        var unchangedStreak = 0
 
         try {
             while (stepIndex < config.maxSteps) {
@@ -100,9 +103,12 @@ class AgentLoop(
                             reserveForReplyChars = 500
                         ).coerceAtMost(screenBudgetChars),
                         stepIndex = stepIndex,
-                        maxSteps = config.maxSteps
+                        maxSteps = config.maxSteps,
+                        previousPackage = previousPackage,
+                        unchangedStreak = unchangedStreak
                     )
 
+                    val requestStartMs = System.currentTimeMillis()
                     val reply = try {
                         withTimeoutOrNull(options.modelTimeoutMs) {
                             val image = before.screenshotBase64
@@ -111,8 +117,8 @@ class AgentLoop(
                                     systemPrompt = prompt.system,
                                     userPrompt = prompt.user,
                                     jpegBase64 = image,
-                                    temperature = 0.2,
-                                    maxTokens = 400
+                                    temperature = config.temperature,
+                                    maxTokens = config.maxOutputTokens
                                 )
                             } else {
                                 backend.complete(
@@ -120,13 +126,28 @@ class AgentLoop(
                                         ChatMessage.system(prompt.system),
                                         ChatMessage.user(prompt.user)
                                     ),
-                                    temperature = 0.2,
-                                    maxTokens = 400
+                                    temperature = config.temperature,
+                                    maxTokens = config.maxOutputTokens
                                 )
                             }
-                        } ?: throw LlmFailure.Unreachable(
-                            "The model did not answer within ${options.modelTimeoutMs / 1000}s."
-                        )
+                        } ?: run {
+                            // Timeout is a measured outcome: count it, then fail fast — a dead
+                            // or frozen endpoint must not be retried as a malformed reply.
+                            update { s ->
+                                s.copy(
+                                    metrics = s.metrics.plus(
+                                        promptChars = prompt.estimatedChars,
+                                        modelMs = System.currentTimeMillis() - requestStartMs,
+                                        ttfbMs = null,
+                                        completionTokens = 0,
+                                        timeout = true
+                                    )
+                                )
+                            }
+                            throw LlmFailure.Unreachable(
+                                "The model did not answer within ${options.modelTimeoutMs / 1000}s."
+                            )
+                        }
                     } catch (c: CancellationException) {
                         throw c
                     } catch (e: Exception) {
@@ -135,13 +156,35 @@ class AgentLoop(
                         return finish(RunOutcome.Failed(describeFailure(e)))
                     }
 
+                    // Measured per-request metrics (prompt size, wall clock, TTFB, usage).
+                    update { s ->
+                        s.copy(
+                            metrics = s.metrics.plus(
+                                promptChars = prompt.estimatedChars,
+                                modelMs = System.currentTimeMillis() - requestStartMs,
+                                ttfbMs = backend.lastTtfbMs,
+                                completionTokens = reply.usage?.completionTokens ?: 0
+                            )
+                        )
+                    }
+
                     val content = reply.choices.firstOrNull()?.message?.content
                     when (val result = ActionParser.parse(content)) {
                         is ActionParser.Result.Ok -> parsed = result.value
                         is ActionParser.Result.Error -> {
-                            lastError = result.message
+                            // Kind-aware minimal correction: each retry prompt differs from the
+                            // last (attempt marker + targeted hint), so we never resend the
+                            // identical request after the same failure.
+                            lastError = correctionText(result, attempts + 1)
                             attempts += 1
-                            update { it.copy(lastError = result.message) }
+                            update {
+                                it.copy(
+                                    lastError = lastError,
+                                    metrics = it.metrics.copy(
+                                        invalidResponses = it.metrics.invalidResponses + 1
+                                    )
+                                )
+                            }
                         }
                     }
                 }
@@ -160,7 +203,7 @@ class AgentLoop(
 
                 // In vision mode the model sees a downscaled image, so any raw tap is in image
                 // space. Rescale to real screen pixels here, once, before policy or execution.
-                val action: Action = if (before.hasImage &&
+                val rescaled: Action = if (before.hasImage &&
                     before.imageWidth > 0 && before.imageHeight > 0
                 ) {
                     when (rawAction) {
@@ -178,6 +221,16 @@ class AgentLoop(
                     }
                 } else {
                     rawAction
+                }
+
+                // Prefer node actions: when the (screen-space) tap point provably sits inside
+                // a tappable node's bounds, upgrade to tap_node. Pure lookup — if no node
+                // claims the point, the coordinate tap is kept unchanged (never guess).
+                val action: Action = if (rescaled is Action.Tap) {
+                    NodeResolver.tapUpgrade(before.treeText, rescaled.x, rescaled.y)
+                        ?.let { Action.TapNode(it) } ?: rescaled
+                } else {
+                    rescaled
                 }
                 parsedAction.thought?.let { thought -> update { it.copy(lastThought = thought) } }
 
@@ -216,7 +269,17 @@ class AgentLoop(
                 var afterHash = before.hash
                 if (!config.dryRun) {
                     delay(options.delayAfterActionMs)
-                    val after = withTimeoutOrNull(VERIFY_TIMEOUT_MS) { observer.observe() }
+                    var after = withTimeoutOrNull(VERIFY_TIMEOUT_MS) { observer.observe() }
+                    // The interface may still be settling: in text mode (no screenshot to
+                    // re-capture) give it one short extra beat and re-observe once before
+                    // reporting "no change". Vision mode skips this — a re-capture costs
+                    // tokens and risks OEM screenshot rate limits.
+                    if (after != null && !before.hasImage &&
+                        after.hash == before.hash && after.packageName == before.packageName
+                    ) {
+                        delay(options.extraSettleMs)
+                        after = withTimeoutOrNull(VERIFY_TIMEOUT_MS) { observer.observe() }
+                    }
                     if (after != null) {
                         afterHash = after.hash
                         changed = after.hash != before.hash ||
@@ -253,6 +316,8 @@ class AgentLoop(
                     )
                 }
 
+                previousPackage = before.packageName
+                if (changed) unchangedStreak = 0 else unchangedStreak += 1
                 stepIndex += 1
                 // If nothing changed, the next prompt carries that fact (see historyLines).
             }
@@ -315,6 +380,26 @@ class AgentLoop(
         _state.value = transform(_state.value)
     }
 
+    /** Attempt-tagged, kind-specific correction appended to the REJECTED block. */
+    private fun correctionText(result: ActionParser.Result.Error, attempt: Int): String {
+        val hint = when (result.kind) {
+            ActionParser.ErrorKind.EMPTY -> "Your reply was empty; send the JSON object itself."
+            ActionParser.ErrorKind.TRUNCATED ->
+                "Cut off by the token limit: shorten values (or drop \"thought\") so the whole object fits."
+            ActionParser.ErrorKind.MALFORMED, ActionParser.ErrorKind.UNKNOWN ->
+                "Reply with ONE short, complete JSON object."
+            ActionParser.ErrorKind.MISSING_ACTION ->
+                "Add an \"action\" field; see the ACTIONS list."
+            ActionParser.ErrorKind.MISSING_FIELD ->
+                "Add exactly the parameter the message names. Never invent ids or coordinates."
+            ActionParser.ErrorKind.UNSUPPORTED_ACTION ->
+                "Use only action names from the ACTIONS list."
+            ActionParser.ErrorKind.INVALID_VALUE ->
+                "Fix the named value; do not substitute made-up values."
+        }
+        return "attempt $attempt of ${config.maxRetriesPerStep + 1}: ${result.message} $hint"
+    }
+
     private fun describeFailure(e: Exception): String = when (e) {
         is LlmFailure.Unreachable -> e.message ?: "Model endpoint unreachable."
         is LlmFailure.Http -> "The model endpoint returned ${e.message}."
@@ -338,5 +423,7 @@ data class AgentLoopOptions(
     val modelTimeoutMs: Long = AgentLoop.MODEL_TIMEOUT_MS,
     /** Real screen size, needed to rescale vision coordinates. 0 means "not known". */
     val screenWidthPx: Int = 0,
-    val screenHeightPx: Int = 0
+    val screenHeightPx: Int = 0,
+    /** Extra settle time before the one re-observation of an unchanged text-mode screen. */
+    val extraSettleMs: Long = 400
 )

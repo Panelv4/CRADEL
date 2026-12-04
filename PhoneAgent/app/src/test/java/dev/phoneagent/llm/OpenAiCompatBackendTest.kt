@@ -1,0 +1,250 @@
+package dev.phoneagent.llm
+
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+/**
+ * Transport-level tests against a real loopback socket — no mocking library, no new
+ * dependencies. They cover: metrics (TTFB/duration), grammar capability fallback,
+ * dead-endpoint classification, and coroutine cancellation actually aborting the call.
+ */
+class OpenAiCompatBackendTest {
+
+    // ------------------------------------------------------------------ helpers
+
+    private fun readRequestBody(sock: Socket): String {
+        val inp = sock.getInputStream()
+        val out = StringBuilder()
+        val buf = ByteArray(8192)
+        while (!out.contains("\r\n\r\n")) {
+            val n = inp.read(buf)
+            if (n < 0) break
+            out.append(String(buf, 0, n, Charsets.ISO_8859_1))
+        }
+        val headerEnd = out.indexOf("\r\n\r\n")
+        if (headerEnd < 0) return out.toString()
+        val headers = out.substring(0, headerEnd)
+        val contentLength = headers.lineSequence()
+            .firstOrNull { it.startsWith("Content-Length:", ignoreCase = true) }
+            ?.substringAfter(':')?.trim()?.toIntOrNull() ?: 0
+        var body = out.substring(headerEnd + 4)
+        while (body.toByteArray(Charsets.ISO_8859_1).size < contentLength) {
+            val n = inp.read(buf)
+            if (n < 0) break
+            body += String(buf, 0, n, Charsets.ISO_8859_1)
+        }
+        return body
+    }
+
+    private fun respond(sock: Socket, code: Int, body: String) {
+        val reason = if (code == 200) "OK" else "Bad Request"
+        val bytes = body.toByteArray(Charsets.UTF_8)
+        val payload = "HTTP/1.1 $code $reason\r\n" +
+            "Content-Type: application/json\r\n" +
+            "Content-Length: ${bytes.size}\r\n" +
+            "Connection: close\r\n\r\n" + body
+        sock.getOutputStream().write(payload.toByteArray(Charsets.ISO_8859_1))
+        sock.getOutputStream().flush()
+    }
+
+    private fun jsonReply(content: String): String {
+        val escaped = content.replace("\\", "\\\\").replace("\"", "\\\"")
+        return """{"choices":[{"index":0,"message":{"role":"assistant","content":"$escaped"}}],""" +
+            """"usage":{"prompt_tokens":12,"completion_tokens":6,"total_tokens":18}}"""
+    }
+
+    private fun startServer(handler: (Int, Socket) -> Unit): ServerSocket {
+        val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
+        val thread = Thread {
+            var index = 0
+            try {
+                while (!server.isClosed) {
+                    val sock = server.accept()
+                    val i = index++
+                    try {
+                        handler(i, sock)
+                    } finally {
+                        runCatching { sock.close() }
+                    }
+                }
+            } catch (_: Exception) {
+                // server closed
+            }
+        }
+        thread.isDaemon = true
+        thread.start()
+        return server
+    }
+
+    private fun backendTo(server: ServerSocket, grammar: String? = null) = OpenAiCompatBackend(
+        baseUrl = "http://127.0.0.1:${server.localPort}/v1",
+        apiKey = null,
+        modelName = "test-model",
+        localOnly = true,
+        grammar = grammar,
+        readTimeoutMs = 30_000
+    )
+
+    // ------------------------------------------------------------------ tests
+
+    @Test
+    fun `successful request parses the reply and records transport metrics`() {
+        val server = startServer { _, sock ->
+            readRequestBody(sock)
+            respond(sock, 200, jsonReply("hello"))
+        }
+        try {
+            val backend = backendTo(server)
+            val reply = runBlocking { backend.complete(listOf(ChatMessage.user("hi"))) }
+            assertEquals("hello", reply.choices.first().message?.content)
+            assertEquals(6, reply.usage?.completionTokens)
+            assertTrue("ttfb should be measured", backend.lastTtfbMs != null)
+            assertTrue("duration should be measured", backend.lastDurationMs != null)
+            assertTrue(backend.lastTtfbMs!! >= 0)
+            assertTrue(backend.lastDurationMs!! >= 0)
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test
+    fun `grammar rejection falls back to an unconstrained request`() {
+        val bodies = mutableListOf<String>()
+        val server = startServer { index, sock ->
+            val body = readRequestBody(sock)
+            synchronized(bodies) { bodies.add(body) }
+            if (index == 0) {
+                respond(
+                    sock, 400,
+                    """{"error":{"message":"Unknown parameter: 'grammar' is not supported."}}"""
+                )
+            } else {
+                respond(sock, 200, jsonReply("ok"))
+            }
+        }
+        try {
+            val backend = backendTo(server, grammar = ActionGrammar.GBNF)
+            val reply = runBlocking { backend.complete(listOf(ChatMessage.user("hi"))) }
+            assertEquals("ok", reply.choices.first().message?.content)
+            assertEquals(2, bodies.size)
+            assertTrue("first request carried the grammar", bodies[0].contains("\"grammar\""))
+            assertFalse("second request dropped it", bodies[1].contains("\"grammar\""))
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test
+    fun `dead endpoint is unreachable, not malformed`() {
+        val probe = ServerSocket(0, 1, InetAddress.getLoopbackAddress())
+        val deadPort = probe.localPort
+        probe.close()
+        val backend = OpenAiCompatBackend(
+            baseUrl = "http://127.0.0.1:$deadPort/v1",
+            apiKey = null,
+            modelName = "test-model",
+            localOnly = true,
+            readTimeoutMs = 5_000
+        )
+        try {
+            runBlocking { backend.complete(listOf(ChatMessage.user("hi"))) }
+            fail("expected LlmFailure.Unreachable")
+        } catch (e: LlmFailure.Unreachable) {
+            assertTrue(e.message!!.contains("Could not reach"))
+        } catch (e: Exception) {
+            fail("expected Unreachable, got ${e::class.simpleName}: ${e.message}")
+        }
+    }
+
+    @Test
+    fun `cancelling the coroutine aborts the in-flight HTTP call promptly`() {
+        val latch = CountDownLatch(1)
+        val server = startServer { _, sock ->
+            readRequestBody(sock)
+            latch.countDown()
+            // Hold the connection open; only cancellation (not the response) ends this.
+            try {
+                Thread.sleep(30_000)
+            } catch (_: InterruptedException) {
+                // interrupted on close
+            }
+        }
+        try {
+            val backend = backendTo(server)
+            val startedAt = System.nanoTime()
+            runBlocking {
+                val job = launch {
+                    runCatching { backend.complete(listOf(ChatMessage.user("hi"))) }
+                }
+                // Wait until the request is genuinely in flight, then cancel.
+                latch.await(5, TimeUnit.SECONDS)
+                job.cancelAndJoin()
+            }
+            val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000
+            assertTrue(
+                "cancellation took ${elapsedMs}ms — the HTTP call was not cancelled",
+                elapsedMs < 10_000
+            )
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test
+    fun `timeout and refusal give distinct actionable advice`() {
+        val timeout = OpenAiCompatBackend.unreachableHint(
+            "http://127.0.0.1:8080/v1",
+            java.net.SocketTimeoutException("read timed out")
+        )
+        assertTrue(timeout.contains("did not respond"))
+        assertTrue(timeout.contains("Settings"))
+
+        val refused = OpenAiCompatBackend.unreachableHint(
+            "http://127.0.0.1:8080/v1",
+            java.net.ConnectException("Connection refused")
+        )
+        assertTrue(refused.contains("Could not reach"))
+        assertFalse(refused.contains("did not respond"))
+    }
+
+    @Test
+    fun `grammar field is omitted from the wire when null`() {
+        val json = kotlinx.serialization.json.Json {
+            ignoreUnknownKeys = true
+            isLenient = true
+            encodeDefaults = true
+            explicitNulls = false
+        }
+        val messages = listOf(ChatMessage.user("hi"))
+        val withGrammar = json.encodeToString(
+            ChatCompletionRequest.serializer(),
+            ChatCompletionRequest(model = "m", messages = messages, grammar = ActionGrammar.GBNF)
+        )
+        assertTrue(withGrammar.contains("\"grammar\""))
+        assertTrue(withGrammar.contains("root"))
+
+        val without = json.encodeToString(
+            ChatCompletionRequest.serializer(),
+            ChatCompletionRequest(model = "m", messages = messages)
+        )
+        assertFalse(without.contains("\"grammar\""))
+    }
+
+    @Test
+    fun `unsupported-grammar messages are recognised`() {
+        assertTrue(ActionGrammar.looksUnsupported("Unknown parameter: 'grammar'"))
+        assertTrue(ActionGrammar.looksUnsupported("unknown field: grammar"))
+        assertFalse(ActionGrammar.looksUnsupported("context length exceeded"))
+    }
+}

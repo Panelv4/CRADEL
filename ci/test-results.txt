@@ -1,0 +1,2 @@
+tests=247 failures=0 errors=0 skipped=0 suites=26
+all tests passed

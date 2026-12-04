@@ -1,0 +1,150 @@
+
+dev.phoneagent.observation.SetOfMarksTest > mark labels are converted into image space PASSED
+
+dev.phoneagent.observation.SetOfMarksTest > describe handles no marks PASSED
+
+dev.phoneagent.observation.SetOfMarksTest > describe maps numbers to node ids and labels PASSED
+
+dev.phoneagent.observation.SetOfMarksTest > clickable nodes are marked before plain labels PASSED
+
+dev.phoneagent.observation.SetOfMarksTest > tiny nodes are skipped PASSED
+
+dev.phoneagent.observation.UiTreeFormatterTest > hash is stable for identical trees PASSED
+
+dev.phoneagent.observation.UiTreeFormatterTest > simple class and short resource id are compact PASSED
+
+dev.phoneagent.observation.UiTreeFormatterTest > uninteresting wrappers do not add indentation PASSED
+
+dev.phoneagent.observation.UiTreeFormatterTest > null root produces an empty result PASSED
+
+dev.phoneagent.observation.UiTreeFormatterTest > character cap truncates and reports it PASSED
+
+dev.phoneagent.observation.UiTreeFormatterTest > node cap truncates and reports it PASSED
+
+dev.phoneagent.observation.UiTreeFormatterTest > disabled nodes are marked in the rendered line PASSED
+
+dev.phoneagent.observation.UiTreeFormatterTest > layout wrappers are skipped but children are kept PASSED
+
+dev.phoneagent.observation.UiTreeFormatterTest > checked state participates in the hash PASSED
+
+dev.phoneagent.observation.UiTreeFormatterTest > empty labels never become interesting on their own PASSED
+
+dev.phoneagent.observation.UiTreeFormatterTest > hash changes when the screen changes PASSED
+
+dev.phoneagent.observation.UiTreeFormatterTest > a deep chain of wrappers stays shallow PASSED
+
+dev.phoneagent.policy.AppClassificationTest > ordinary apps are normal PASSED
+
+dev.phoneagent.policy.AppClassificationTest > null and empty packages do not crash PASSED
+
+dev.phoneagent.policy.AppClassificationTest > security settings pages are caught by activity name PASSED
+
+dev.phoneagent.policy.AppClassificationTest > the settings app itself is normal PASSED
+
+dev.phoneagent.policy.AppClassificationTest > banking apps are caught by package token PASSED
+
+dev.phoneagent.policy.AppClassificationTest > app labels are considered too PASSED
+
+dev.phoneagent.policy.AppClassificationTest > a brand-only package id is NOT detected - documented limitation PASSED
+
+dev.phoneagent.policy.AppClassificationTest > password managers and authenticators are caught PASSED
+
+dev.phoneagent.policy.GuardedActionRunnerTest > allowed action is executed PASSED
+
+dev.phoneagent.policy.GuardedActionRunnerTest > approval granted means execution happens PASSED
+
+dev.phoneagent.policy.GuardedActionRunnerTest > missing observation refuses to act blind PASSED
+
+dev.phoneagent.policy.GuardedActionRunnerTest > stop during approval prevents execution PASSED
+
+dev.phoneagent.policy.GuardedActionRunnerTest > approval declined means no execution PASSED
+
+dev.phoneagent.policy.GuardedActionRunnerTest > stop requested before the action prevents execution PASSED
+
+dev.phoneagent.policy.GuardedActionRunnerTest > denied action is never executed PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > banking app is blocked by default without any list entry PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > with confirmations off unrecoverable actions are refused PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > delete control is escalated to destructive PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > password manager is blocked by default PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > payment screen requires approval PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > unreadable screen is denied PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > non http urls are denied PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > opening a link requires approval PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > strongest risk wins when several clues match PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > denylisted app is denied even if also allowlisted PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > permission dialog is escalated to security settings PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > opening settings needs no approval PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > actions on a denylisted app are denied PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > system settings service screens stay readable PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > with confirmations off password typing is still denied PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > with confirmations off sending is allowed unattended PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > ordinary settings screen is allowed PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > typing into a password field is denied outright PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > toggling wifi on the settings screen needs no approval PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > navigation presses are never escalated PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > install control is escalated PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > tapping send on a chat screen requires approval PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > explicit allow overrides the banking default PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > typing into a login screen requires approval PASSED
+
+dev.phoneagent.policy.UntrustedContentTest > agent-directed text is flagged PASSED
+
+dev.phoneagent.policy.UntrustedContentTest > plain settings screen text is not flagged PASSED
+
+dev.phoneagent.policy.UntrustedContentTest > secret exfiltration attempts are flagged PASSED
+
+dev.phoneagent.policy.UntrustedContentTest > payment wording is only low severity and does not abort PASSED
+
+dev.phoneagent.policy.UntrustedContentTest > findings are deduplicated PASSED
+
+dev.phoneagent.policy.UntrustedContentTest > blank and null inputs are safe PASSED
+
+dev.phoneagent.policy.UntrustedContentTest > classic instruction override is high severity PASSED
+
+dev.phoneagent.shizuku.ShizukuPolicyTest > activity names accept inner classes and reject separators PASSED
+
+dev.phoneagent.shizuku.ShizukuPolicyTest > shell metacharacters in a radio name are rejected PASSED
+
+dev.phoneagent.shizuku.ShizukuPolicyTest > package ids are validated before starting an activity PASSED
+
+dev.phoneagent.shizuku.ShizukuPolicyTest > only allow-listed settings keys are accepted PASSED
+
+dev.phoneagent.shizuku.ShizukuPolicyTest > unsupported radios are rejected PASSED
+
+dev.phoneagent.shizuku.ShizukuPolicyTest > unknown setting namespaces are rejected PASSED
+
+dev.phoneagent.shizuku.ShizukuPolicyTest > radio toggle builds an argv list, never a shell string PASSED
+
+dev.phoneagent.shizuku.ShizukuPolicyTest > only open_app maps to a shell command PASSED
+
+dev.phoneagent.shizuku.ShizukuPolicyTest > unresolved package means no shell command PASSED
+
+dev.phoneagent.shizuku.ShizukuPolicyTest > setting values with shell syntax are rejected PASSED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796325939428.json
+
+BUILD SUCCESSFUL in 42s
+44 actionable tasks: 26 executed, 18 from cache

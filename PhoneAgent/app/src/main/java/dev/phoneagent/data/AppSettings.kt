@@ -3,8 +3,12 @@ package dev.phoneagent.data
 /**
  * How the agent observes the screen. TEXT_ONLY is the default because it works with small
  * local models (Termux llama.cpp) and costs a fraction of the tokens.
+ *
+ * ADAPTIVE: start from the accessibility tree every step and capture a screenshot only when
+ * the tree looks too thin to act on (very few nodes / almost no text). Never on password
+ * screens — that gate lives in the observer regardless of mode.
  */
-enum class ObservationMode { TEXT_ONLY, VISION }
+enum class ObservationMode { TEXT_ONLY, VISION, ADAPTIVE }
 
 /**
  * Persisted, non-secret user settings. API keys never live here; see [KeyStore].
@@ -25,7 +29,17 @@ data class AppSettings(
     val allowlist: Set<String> = emptySet(),
     val denylist: Set<String> = emptySet(),
     val imageMaxDimension: Int = 1024,
-    val setOfMarks: Boolean = true
+    val setOfMarks: Boolean = true,
+    /** Model profile id: auto | small_local | medium_local | hosted (see ModelProfiles). */
+    val modelProfile: String = "auto",
+    /** Seconds allowed per model request; 0 = use the profile's default. */
+    val modelTimeoutSeconds: Int = 0,
+    /**
+     * Opt-in llama.cpp GBNF grammar constraining replies to one action JSON object.
+     * Requires the server to run WITHOUT --jinja (llama.cpp ignores `grammar` under --jinja);
+     * the Termux start command adapts automatically.
+     */
+    val grammarConstrained: Boolean = false
 ) {
     companion object {
         /**
@@ -39,6 +53,13 @@ data class AppSettings(
         val MAX_STEPS_RANGE: IntRange = 5..100
         val MAX_RUNTIME_MINUTES_RANGE: IntRange = 1..60
         val IMAGE_DIMENSION_RANGE: IntRange = 512..2048
+
+        /** 0 = "use the profile default"; anything set is clamped to at least 15 s. */
+        val MODEL_TIMEOUT_SECONDS_RANGE: IntRange = 0..900
+        const val MIN_MODEL_TIMEOUT_SECONDS: Int = 15
+
+        /** Profile ids accepted by [AppSettings.modelProfile]. */
+        val MODEL_PROFILE_IDS: Set<String> = setOf("auto", "small_local", "medium_local", "hosted")
     }
 
     /** Clamps values that come from text input so a typo can never disable the step limit. */
@@ -47,6 +68,9 @@ data class AppSettings(
         modelName = modelName.trim(),
         maxSteps = maxSteps.coerceIn(MAX_STEPS_RANGE),
         maxRuntimeMinutes = maxRuntimeMinutes.coerceIn(MAX_RUNTIME_MINUTES_RANGE),
-        imageMaxDimension = imageMaxDimension.coerceIn(IMAGE_DIMENSION_RANGE)
+        imageMaxDimension = imageMaxDimension.coerceIn(IMAGE_DIMENSION_RANGE),
+        modelProfile = if (modelProfile in MODEL_PROFILE_IDS) modelProfile else "auto",
+        modelTimeoutSeconds = modelTimeoutSeconds.coerceIn(MODEL_TIMEOUT_SECONDS_RANGE)
+            .let { if (it in 1 until MIN_MODEL_TIMEOUT_SECONDS) MIN_MODEL_TIMEOUT_SECONDS else it }
     )
 }

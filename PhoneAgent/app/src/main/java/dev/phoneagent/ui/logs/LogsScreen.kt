@@ -9,9 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
@@ -61,73 +59,82 @@ fun LogsScreen() {
         sizeText = "${audit.totalBytes() / 1024} KB on disk"
     }
 
-    Column(
+    // The screen is ONE lazy list (header + entries). A nested LazyColumn inside a
+    // verticalScroll Column gets infinite height constraints and crashes at measure time.
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Audit log", style = MaterialTheme.typography.headlineSmall)
-        Text(
-            "Every step: what the model proposed, what was decided, what happened. Stored only on " +
-                "this phone. $sizeText",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { reload += 1 }) { Text("Refresh") }
-
-            Button(onClick = {
-                scope.launch {
-                    val text = withContext(Dispatchers.IO) { audit.exportText() }
-                    if (text.isBlank()) {
-                        status = "Nothing to export yet."
-                        return@launch
-                    }
-                    val file = java.io.File(context.cacheDir, "phoneagent-audit.jsonl")
-                    withContext(Dispatchers.IO) { file.writeText(text) }
-                    val uri = androidx.core.content.FileProvider.getUriForFile(
-                        context,
-                        "${context.packageName}.files",
-                        file
-                    )
-                    val share = Intent(Intent.ACTION_SEND).apply {
-                        type = "application/json"
-                        putExtra(Intent.EXTRA_STREAM, uri)
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    }
-                    context.startActivity(
-                        Intent.createChooser(share, "Export audit log")
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
-                    status = "Export prepared (${text.lineSequence().count()} lines)."
-                }
-            }) { Text("Export .jsonl") }
-
-            OutlinedButton(onClick = {
-                scope.launch {
-                    audit.clear()
-                    reload += 1
-                    status = "Audit log cleared."
-                }
-            }) { Text("Clear") }
+        item {
+            Text("Audit log", style = MaterialTheme.typography.headlineSmall)
         }
-
-        status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-
-        if (entries.isEmpty()) {
+        item {
             Text(
-                "No entries yet. Run a task and come back.",
+                "Every step: what the model proposed, what was decided, what happened. Stored only " +
+                    "on this phone. $sizeText",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
-        LazyColumn(modifier = Modifier.fillMaxWidth()) {
-            items(entries) { entry -> EntryCard(entry) }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { reload += 1 }) { Text("Refresh") }
+
+                Button(onClick = {
+                    scope.launch {
+                        val text = withContext(Dispatchers.IO) { audit.exportText() }
+                        if (text.isBlank()) {
+                            status = "Nothing to export yet."
+                            return@launch
+                        }
+                        val file = java.io.File(context.cacheDir, "phoneagent-audit.jsonl")
+                        withContext(Dispatchers.IO) { file.writeText(text) }
+                        val uri = androidx.core.content.FileProvider.getUriForFile(
+                            context,
+                            "${context.packageName}.files",
+                            file
+                        )
+                        val share = Intent(Intent.ACTION_SEND).apply {
+                            type = "application/json"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        context.startActivity(
+                            Intent.createChooser(share, "Export audit log")
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                        status = "Export prepared (${text.lineSequence().count()} lines)."
+                    }
+                }) { Text("Export .jsonl") }
+
+                OutlinedButton(onClick = {
+                    scope.launch {
+                        audit.clear()
+                        reload += 1
+                        status = "Audit log cleared."
+                    }
+                }) { Text("Clear") }
+            }
         }
+
+        status?.let { s ->
+            item { Text(s, style = MaterialTheme.typography.bodySmall) }
+        }
+
+        if (entries.isEmpty()) {
+            item {
+                Text(
+                    "No entries yet. Run a task and come back.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        items(entries) { entry -> EntryCard(entry) }
     }
 }
 
