@@ -1,6 +1,4 @@
 
-dev.phoneagent.observation.UiTreeFormatterTest > uninteresting wrappers do not add indentation PASSED
-
 dev.phoneagent.observation.UiTreeFormatterTest > null root produces an empty result PASSED
 
 dev.phoneagent.observation.UiTreeFormatterTest > character cap truncates and reports it PASSED
@@ -91,6 +89,8 @@ dev.phoneagent.policy.PolicyEngineTest > with confirmations off password typing 
 
 dev.phoneagent.policy.PolicyEngineTest > with confirmations off sending is allowed unattended PASSED
 
+dev.phoneagent.policy.PolicyEngineTest > request_screenshot needs no approval — no device effect (D26) PASSED
+
 dev.phoneagent.policy.PolicyEngineTest > ordinary settings screen is allowed PASSED
 
 dev.phoneagent.policy.PolicyEngineTest > typing into a password field is denied outright PASSED
@@ -144,7 +144,7 @@ dev.phoneagent.shizuku.ShizukuPolicyTest > unresolved package means no shell com
 dev.phoneagent.shizuku.ShizukuPolicyTest > setting values with shell syntax are rejected PASSED
 
 > Task :app:coverageReport
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796480595864.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796481075953.json
 
-BUILD SUCCESSFUL in 1m
+BUILD SUCCESSFUL in 1m 14s
 45 actionable tasks: 27 executed, 18 from cache
