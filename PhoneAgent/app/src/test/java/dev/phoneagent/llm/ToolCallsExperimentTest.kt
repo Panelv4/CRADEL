@@ -26,6 +26,7 @@ class ToolCallsExperimentTest {
     private class FakeOpenAiServer(responseBody: String) : AutoCloseable {
         val requestBodies = LinkedBlockingQueue<String>()
         private val server: ServerSocket = ServerSocket(0)
+        val localPort: Int get() = server.localPort
         @Volatile private var running = true
         private val thread = Thread {
             try {

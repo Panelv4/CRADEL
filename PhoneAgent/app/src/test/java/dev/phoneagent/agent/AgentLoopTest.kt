@@ -30,7 +30,7 @@ class AgentLoopTest {
             temperature: Double,
             maxTokens: Int
         ): ChatCompletionResponse {
-            prompts.add(messages.joinToString("\n---\n") { it.content })
+            prompts.add(messages.joinToString("\n---\n") { it.content ?: "" })
             val reply = replies.getOrElse(calls) { replies.last() }
             calls += 1
             return ChatCompletionResponse(
@@ -730,7 +730,7 @@ class AgentLoopTest {
                 maxTokens: Int
             ): ChatCompletionResponse {
                 textCalls += 1
-                textPrompt = messages.last().content
+                textPrompt = messages.last().content ?: ""
                 return ChatCompletionResponse(
                     choices = listOf(
                         ChatCompletionResponse.Choice(
