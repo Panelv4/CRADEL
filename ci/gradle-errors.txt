@@ -1,0 +1,13 @@
+> Task :app:compileDebugKotlin FAILED
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/llm/OpenAiCompatBackend.kt:120:42 Unresolved reference 'defaultClient'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/llm/OpenAiCompatBackend.kt:277:20 Unresolved reference 'json'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/llm/OpenAiCompatBackend.kt:348:42 Unresolved reference 'JSON_MEDIA'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/llm/OpenAiCompatBackend.kt:373:42 Unresolved reference 'unreachableHint'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/llm/OpenAiCompatBackend.kt:397:21 Unresolved reference 'json'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/llm/OpenAiCompatBackend.kt:398:66 Unresolved reference 'finishReason'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/llm/OpenAiCompatBackend.kt:411:9 Unresolved reference 'json'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/llm/OpenAiCompatBackend.kt:417:5 Only one companion object is allowed per class.
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugKotlin'.
+BUILD FAILED in 21s
