@@ -6,6 +6,10 @@ import dev.phoneagent.llm.ChatMessage
 import dev.phoneagent.llm.LlmBackend
 import dev.phoneagent.llm.LlmFailure
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
@@ -236,6 +240,78 @@ class AgentLoopTest {
         val r = loop2.state.value.steps.single()
         assertEquals(1, r.attemptRetries)
         assertTrue(r.executionStarted)
+    }
+
+    @Test
+    fun `model request timeout ends the run as TIMED_OUT`() = runTest {
+        val slow = object : LlmBackend {
+            override suspend fun complete(
+                messages: List<ChatMessage>,
+                temperature: Double,
+                maxTokens: Int
+            ): ChatCompletionResponse {
+                delay(600_000)
+                error("unreachable in practice — the timeout must fire first")
+            }
+            override val description: String = "slow"
+        }
+        val loop = AgentLoop(
+            slow, FakeScreen(listOf("h1")), RecordingRunner(), config(),
+            options = AgentLoopOptions(modelTimeoutMs = 50)
+        )
+        val outcome = loop.run()
+        assertTrue("outcome=$outcome", outcome is RunOutcome.TimedOut)
+        assertTrue((outcome as RunOutcome.TimedOut).reason.contains("did not answer within"))
+        assertEquals(RunStatus.TIMED_OUT, loop.state.value.status)
+    }
+
+    @Test
+    fun `success without a confirmed final screen change is UNVERIFIED`() = runTest {
+        val backend = ScriptedBackend(
+            listOf(tapWifi, """{"action":"done","params":{"summary":"wifi is on"}}""")
+        )
+        // Same hash before and after every action: the claimed effect was never observed.
+        val loop = AgentLoop(backend, FakeScreen(listOf("same")), RecordingRunner(), config())
+        val outcome = loop.run()
+        assertTrue(outcome is RunOutcome.Success)
+        assertEquals(RunStatus.UNVERIFIED, loop.state.value.status)
+    }
+
+    @Test
+    fun `external cancellation is INTERRUPTED while a user stop is STOPPED`() = runTest {
+        fun hangingLoop(stopRequested: () -> Boolean) = AgentLoop(
+            object : LlmBackend {
+                override suspend fun complete(
+                    messages: List<ChatMessage>,
+                    temperature: Double,
+                    maxTokens: Int
+                ): ChatCompletionResponse {
+                    delay(600_000)
+                    error("never reached")
+                }
+                override val description: String = "hang"
+            },
+            FakeScreen(listOf("h1")),
+            RecordingRunner(),
+            config(),
+            options = AgentLoopOptions(stopRequested = stopRequested)
+        )
+
+        // No STOP switch: the cancel came from outside (service teardown).
+        val external = hangingLoop { false }
+        val job1 = launch { external.run() }
+        advanceTimeBy(1_000)
+        job1.cancelAndJoin()
+        assertEquals(RunOutcome.StoppedByUser, external.state.value.outcome)
+        assertEquals(RunStatus.INTERRUPTED, external.state.value.status)
+
+        // STOP switch down: the cancel is the user's decision.
+        val userStop = hangingLoop { true }
+        val job2 = launch { userStop.run() }
+        advanceTimeBy(1_000)
+        job2.cancelAndJoin()
+        assertEquals(RunOutcome.StoppedByUser, userStop.state.value.outcome)
+        assertEquals(RunStatus.STOPPED, userStop.state.value.status)
     }
 
     @Test

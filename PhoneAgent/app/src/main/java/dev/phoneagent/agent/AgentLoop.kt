@@ -67,11 +67,11 @@ class AgentLoop(
             while (stepIndex < config.maxSteps) {
                 currentCoroutineContext().ensureActive()
                 if (System.currentTimeMillis() > deadline) {
-                    return finish(RunOutcome.Aborted("Runtime limit of ${config.maxRuntimeMs / 60000} min reached."))
+                    return finish(RunOutcome.TimedOut("Runtime limit of ${config.maxRuntimeMs / 60000} min reached."))
                 }
 
                 // ---- observe
-                update { it.copy(status = RunStatus.RUNNING) }
+                update { it.copy(status = stepStatus(forceShortPrompt || forceReobserve)) }
                 var before = observer.observe()
                     ?: return finish(RunOutcome.Failed("Could not read the screen (accessibility service not connected?)."))
 
@@ -213,8 +213,10 @@ class AgentLoop(
                                     )
                                 )
                             }
-                            throw LlmFailure.Unreachable(
-                                "The model did not answer within ${options.modelTimeoutMs / 1000}s."
+                            return finish(
+                                RunOutcome.TimedOut(
+                                    "The model did not answer within ${options.modelTimeoutMs / 1000}s."
+                                )
                             )
                         }
                     } catch (c: CancellationException) {
@@ -461,7 +463,7 @@ class AgentLoop(
                         steps = steps.toList(),
                         currentPackage = before.packageName,
                         lastError = null,
-                        status = RunStatus.RUNNING
+                        status = stepStatus(forceShortPrompt || forceReobserve)
                     )
                 }
 
@@ -504,20 +506,19 @@ class AgentLoop(
     }
 
     private fun finish(outcome: RunOutcome): RunOutcome {
-        val status = when (outcome) {
-            is RunOutcome.Success -> RunStatus.DONE
-            is RunOutcome.Failed -> RunStatus.FAILED
-            is RunOutcome.Aborted -> RunStatus.FAILED
-            RunOutcome.StoppedByUser -> RunStatus.STOPPED
-        }
+        val lastVerified = steps.lastOrNull { it.executionStarted }?.verified
+        val status = statusForOutcome(outcome, lastVerified)
         update { it.copy(status = status, outcome = outcome, steps = steps.toList()) }
         return outcome
     }
 
     private fun finishStopped(): RunOutcome {
+        // A cancel with the STOP switch down is the user's decision; anything else is an
+        // external interruption (service teardown) and must say so honestly.
+        val status = if (options.stopRequested()) RunStatus.STOPPED else RunStatus.INTERRUPTED
         update {
             it.copy(
-                status = RunStatus.STOPPED,
+                status = status,
                 outcome = RunOutcome.StoppedByUser,
                 steps = steps.toList()
             )
@@ -574,5 +575,11 @@ data class AgentLoopOptions(
     val screenWidthPx: Int = 0,
     val screenHeightPx: Int = 0,
     /** Extra settle time before the one re-observation of an unchanged text-mode screen. */
-    val extraSettleMs: Long = 400
+    val extraSettleMs: Long = 400,
+    /**
+     * Why the run was cancelled: true = a user STOP (status STOPPED), false = external
+     * cancellation such as service teardown (status INTERRUPTED). Injected so the loop
+     * stays free of UI/store imports and both branches stay testable.
+     */
+    val stopRequested: () -> Boolean = { false }
 )

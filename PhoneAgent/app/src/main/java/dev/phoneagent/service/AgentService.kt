@@ -135,6 +135,7 @@ class AgentService : Service() {
         val line = when {
             snapshot.status == dev.phoneagent.agent.RunStatus.AWAITING_MODEL -> "Thinking…"
             snapshot.status == dev.phoneagent.agent.RunStatus.ACTING -> "Acting…"
+            snapshot.status == dev.phoneagent.agent.RunStatus.RECOVERING -> "Recovering…"
             snapshot.lastThought != null -> snapshot.lastThought.take(80)
             else -> "Step ${snapshot.stepCount}"
         }
@@ -142,8 +143,11 @@ class AgentService : Service() {
         updateNotification(
             when (snapshot.status) {
                 dev.phoneagent.agent.RunStatus.DONE -> "Done"
+                dev.phoneagent.agent.RunStatus.UNVERIFIED -> "Done (unverified)"
                 dev.phoneagent.agent.RunStatus.FAILED -> "Failed"
                 dev.phoneagent.agent.RunStatus.STOPPED -> "Stopped by you"
+                dev.phoneagent.agent.RunStatus.INTERRUPTED -> "Interrupted"
+                dev.phoneagent.agent.RunStatus.TIMED_OUT -> "Timed out"
                 else -> "Step ${snapshot.stepCount}: $line"
             }
         )

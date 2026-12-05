@@ -69,7 +69,18 @@ data class LoopConfig(
     val contextWindow: Int = 8192
 )
 
-enum class RunStatus { IDLE, RUNNING, AWAITING_MODEL, ACTING, PAUSED, DONE, FAILED, STOPPED }
+/**
+ * Run state machine (master prompt §6, mapped onto the states this app can actually enter):
+ * IDLE = NOT_STARTED, RUNNING/AWAITING_MODEL/ACTING/PAUSED = running phases,
+ * DONE = SUCCEEDED, FAILED, STOPPED = user cancel, plus the P1-6 taxonomy additions:
+ * RECOVERING (an active recovery-ladder remedy), TIMED_OUT (model or run budget),
+ * UNVERIFIED (success claimed without a confirmed final screen change),
+ * INTERRUPTED (cancelled without a user STOP, e.g. service teardown).
+ */
+enum class RunStatus {
+    IDLE, RUNNING, AWAITING_MODEL, ACTING, PAUSED,
+    DONE, FAILED, STOPPED, RECOVERING, TIMED_OUT, UNVERIFIED, INTERRUPTED
+}
 
 /** Why a run ended, in terms a user can act on. */
 sealed interface RunOutcome {
@@ -77,7 +88,28 @@ sealed interface RunOutcome {
     data class Failed(val reason: String) : RunOutcome
     data object StoppedByUser : RunOutcome
     data class Aborted(val reason: String) : RunOutcome
+    /** The model request or the run budget ran out of time. */
+    data class TimedOut(val reason: String) : RunOutcome
 }
+
+/**
+ * Terminal status for an outcome — pure so the taxonomy is exhaustively unit-tested
+ * (no error path may return an unmapped status). [lastStepVerified] is the `verified`
+ * flag of the last executed step; null means nothing was ever executed.
+ */
+fun statusForOutcome(outcome: RunOutcome, lastStepVerified: Boolean?): RunStatus =
+    when (outcome) {
+        is RunOutcome.Success ->
+            if (lastStepVerified == false) RunStatus.UNVERIFIED else RunStatus.DONE
+        is RunOutcome.Failed -> RunStatus.FAILED
+        is RunOutcome.TimedOut -> RunStatus.TIMED_OUT
+        is RunOutcome.Aborted -> RunStatus.FAILED
+        RunOutcome.StoppedByUser -> RunStatus.STOPPED
+    }
+
+/** Mid-run status: RECOVERING while a recovery-ladder remedy is in effect. */
+fun stepStatus(recoveryActive: Boolean): RunStatus =
+    if (recoveryActive) RunStatus.RECOVERING else RunStatus.RUNNING
 
 /** One completed step, kept for the live view, the audit log and history compaction. */
 data class StepRecord(
@@ -254,7 +286,8 @@ data class RunSnapshot(
 
     val isActive: Boolean
         get() = status == RunStatus.RUNNING || status == RunStatus.AWAITING_MODEL ||
-            status == RunStatus.ACTING || status == RunStatus.PAUSED
+            status == RunStatus.ACTING || status == RunStatus.PAUSED ||
+            status == RunStatus.RECOVERING
 }
 
 /** A stable signature of an action, used for loop detection. */

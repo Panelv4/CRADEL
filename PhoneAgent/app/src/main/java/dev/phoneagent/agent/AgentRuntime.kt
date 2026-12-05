@@ -222,7 +222,8 @@ object AgentRuntime {
                 ) 500 else 350,
                 screenWidthPx = metrics.widthPixels,
                 screenHeightPx = metrics.heightPixels,
-                modelTimeoutMs = modelTimeoutMs
+                modelTimeoutMs = modelTimeoutMs,
+                stopRequested = { StopStore.isStopRequested() }
             )
         )
 
