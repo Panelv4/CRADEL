@@ -178,9 +178,9 @@ def render_suite(suite):
             lines.append(f"**unmeasured** — `{suite['report']}` missing.")
         else:
             text = path.read_text(encoding="utf-8")
-            avg = re.search(r"avg latency \*\*([\d,]+) ms\*\*", text)
-            ttft = re.search(r"avg (?:TTFT|time to first token) \*\*([\d,]+) ms\*\*", text)
-            toks = re.search(r"prompt tokens \*\*([\d,]+)\*\*", text)
+            avg = re.search(r"avg latency\s+\*\*([\d,]+) ms\*\*", text)
+            ttft = re.search(r"avg (?:TTFT|time to first token)\s+\*\*([\d,]+) ms\*\*", text)
+            toks = re.search(r"prompt tokens\s+\*\*([\d,]+)\*\*", text)
             bits = []
             if avg:
                 bits.append(f"avg latency {avg.group(1)} ms")
