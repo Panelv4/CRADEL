@@ -174,6 +174,68 @@ class AgentLoopTest {
         assertTrue(runner.actions[0] is Action.TapNode)
         assertEquals(1, loop.state.value.steps.size)
         assertTrue(loop.state.value.steps[0].screenChanged)
+
+        // P1-1: the record carries the full audit contract.
+        val r = loop.state.value.steps[0]
+        assertEquals("json_schema", r.rung)              // ScriptedBackend reports constraintsSent=true
+        assertEquals(null, r.policyDecision)             // plain fake runner has no policy layer
+        assertTrue(r.contextContractTokens != null && r.contextContractTokens!! > 0)
+        assertTrue(r.executionStarted)
+        assertTrue(r.settled)                            // verify got a post-action observation
+        assertTrue(r.verified)                           // hash changed before -> after
+        assertEquals(null, r.retryOf)                    // first time this action ran on this screen
+        assertEquals(0, r.attemptRetries)
+        assertEquals(AgentLoopOptions().modelTimeoutMs, r.budgetMs)
+        assertTrue(r.latenciesMs!!.containsKey("model"))
+        assertEquals(0, r.requestChars)                  // ScriptedBackend does not hash bodies
+        assertEquals(null, r.requestHash)
+    }
+
+    @Test
+    fun `repeat of the same action on the same screen links retry_of`() = runTest {
+        val backend = ScriptedBackend(
+            listOf(
+                tapWifi,
+                tapWifi,
+                """{"action":"done","params":{"summary":"done"}}"""
+            )
+        )
+        val loop = AgentLoop(backend, FakeScreen(listOf("h1")), RecordingRunner(), config())
+        val outcome = loop.run()
+        assertTrue(outcome is RunOutcome.Success)
+        val records = loop.state.value.steps
+        assertEquals(2, records.size)
+        assertEquals(null, records[0].retryOf)
+        assertEquals(0, records[1].retryOf)
+        // The second record still shows it is the same screen (nothing changed).
+        assertEquals(records[0].screenHash, records[1].screenHash)
+    }
+
+    @Test
+    fun `malformed retries are counted on the surviving record`() = runTest {
+        val backend = ScriptedBackend(
+            listOf(
+                "no json here",
+                """{"action":"done","params":{"summary":"ok"}}"""
+            )
+        )
+        val loop = AgentLoop(backend, FakeScreen(listOf("h1")), RecordingRunner(), config())
+        val outcome = loop.run()
+        assertTrue(outcome is RunOutcome.Success)
+        // Terminal done produces no step record; the retry count lives on the step's metrics
+        // path — assert via the only record-producing path instead: a tap after one failure.
+        val backend2 = ScriptedBackend(
+            listOf(
+                "no json here",
+                tapWifi,
+                """{"action":"done","params":{"summary":"ok"}}"""
+            )
+        )
+        val loop2 = AgentLoop(backend2, FakeScreen(listOf("h1")), RecordingRunner(), config())
+        assertTrue(loop2.run() is RunOutcome.Success)
+        val r = loop2.state.value.steps.single()
+        assertEquals(1, r.attemptRetries)
+        assertTrue(r.executionStarted)
     }
 
     @Test

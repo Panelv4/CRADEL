@@ -53,6 +53,8 @@ class AgentLoop(
 
         val deadline = startedAt + config.maxRuntimeMs
         val guard = LoopGuard(config.loopAbortThreshold)
+        /** First step index per (screen hash, action signature) — feeds StepRecord.retryOf. */
+        val actionFirstIndex = HashMap<String, Int>()
         var stepIndex = 0
         var previousPackage: String? = null
         var unchangedStreak = 0
@@ -89,6 +91,10 @@ class AgentLoop(
                 var attempts = 0
                 var lastRaw: String? = null
                 var lastCandidate: String? = null
+                // P1-1 audit fields, filled during the attempt loop, read when the record
+                // for this step is built (values are from the final attempt).
+                var stepContractTokens: Int? = null
+                var stepLatencies: Map<String, Long>? = null
 
                 while (parsed == null && attempts <= config.maxRetriesPerStep) {
                     currentCoroutineContext().ensureActive()
@@ -143,6 +149,7 @@ class AgentLoop(
                     if (!contract.fits) {
                         return finish(RunOutcome.Failed(contract.refusal()))
                     }
+                    stepContractTokens = contract.totalTokens
 
                     val requestStartMs = System.currentTimeMillis()
                     val reply = try {
@@ -197,12 +204,25 @@ class AgentLoop(
                     }
 
                     // Measured per-request metrics (prompt size, wall clock, TTFB, usage,
-                    // image payload — the levers for diagnosing slow requests).
+                    // image payload — the levers for diagnosing slow requests). The same
+                    // numbers are also kept per step for the audit record (P1-1).
+                    val modelMs = System.currentTimeMillis() - requestStartMs
+                    stepLatencies = buildMap {
+                        if (attempts == 0) {
+                            put("capture", before.captureGrabMs)
+                            put("encode", before.captureEncodeMs)
+                        }
+                        backend.lastSerializeMs?.let { put("serialize", it) }
+                        put("model", modelMs)
+                        backend.lastTtfbMs?.let { put("ttfb", it) }
+                        reply.timings?.promptMs?.toLong()?.let { put("prefill", it) }
+                        reply.timings?.predictedMs?.toLong()?.let { put("generation", it) }
+                    }
                     update { s ->
                         s.copy(
                             metrics = s.metrics.plus(
                                 promptChars = prompt.estimatedChars,
-                                modelMs = System.currentTimeMillis() - requestStartMs,
+                                modelMs = modelMs,
                                 ttfbMs = backend.lastTtfbMs,
                                 completionTokens = reply.usage?.completionTokens ?: 0,
                                 promptTokens = reply.usage?.promptTokens ?: 0,
@@ -330,6 +350,7 @@ class AgentLoop(
 
                 // ---- verify
                 var changed = false
+                var settledOk = false
                 var afterHash = before.hash
                 if (!config.dryRun) {
                     delay(options.delayAfterActionMs)
@@ -345,6 +366,7 @@ class AgentLoop(
                         after = withTimeoutOrNull(VERIFY_TIMEOUT_MS) { observer.observe() }
                     }
                     if (after != null) {
+                        settledOk = true
                         afterHash = after.hash
                         changed = after.hash != before.hash ||
                             (after.packageName != null && after.packageName != before.packageName)
@@ -352,6 +374,10 @@ class AgentLoop(
                 }
 
                 if (changed) guard.onScreenChanged()
+
+                // Retry linkage: same action on the same screen hash as an earlier step.
+                val actionKey = "${before.hash}|${action.signature()}"
+                val priorIndex = actionFirstIndex.putIfAbsent(actionKey, stepIndex)
 
                 val record = StepRecord(
                     index = stepIndex,
@@ -371,7 +397,19 @@ class AgentLoop(
                     rawModelOutput = lastRaw,
                     parsedJson = lastCandidate,
                     finishReason = backend.lastFinishReason,
-                    constraintsSent = backend.lastConstraintsSent
+                    constraintsSent = backend.lastConstraintsSent,
+                    rung = backend.lastRung,
+                    policyDecision = if (config.dryRun) "dry-run" else runner.lastPolicyDecision(),
+                    contextContractTokens = stepContractTokens,
+                    executionStarted = !config.dryRun,
+                    settled = settledOk,
+                    verified = changed,
+                    retryOf = priorIndex,
+                    attemptRetries = attempts,
+                    budgetMs = options.modelTimeoutMs,
+                    latenciesMs = stepLatencies,
+                    requestHash = backend.lastRequestHash,
+                    requestChars = backend.lastRequestChars
                 )
                 appendStep(record)
 

@@ -27,12 +27,25 @@ class GuardedActionRunner(
     private val onDecision: (Action, ActionDecision) -> Unit = { _, _ -> }
 ) : ActionRunner {
 
+    @Volatile
+    private var decisionLabel: String? = null
+
+    override fun lastPolicyDecision(): String? = decisionLabel
+
     override suspend fun run(action: Action): String {
         val observation = currentObservation()
-            ?: return "FAILED: no current screen snapshot; refusing to act blind."
+            ?: run {
+                decisionLabel = "no-screen"
+                return "FAILED: no current screen snapshot; refusing to act blind."
+            }
 
         val decision = gate.checkAction(action, observation)
         onDecision(action, decision)
+        decisionLabel = when (decision) {
+            is ActionDecision.Deny -> "deny"
+            is ActionDecision.RequireApproval -> "approval:pending"
+            ActionDecision.Allow -> "allow"
+        }
 
         when (decision) {
             is ActionDecision.Deny -> {
@@ -40,25 +53,34 @@ class GuardedActionRunner(
                     "Do not retry this action; choose something else or finish with fail."
             }
             is ActionDecision.RequireApproval -> {
-                if (StopStore.isStopRequested()) return "CANCELLED by user"
+                if (StopStore.isStopRequested()) {
+                    decisionLabel = "cancelled"
+                    return "CANCELLED by user"
+                }
                 val approved = approvals.request(
                     decision.risk,
                     decision.reason,
                     describe(action)
                 )
                 if (!approved) {
+                    decisionLabel = "approval:denied"
                     return "DENIED by user: ${decision.reason}. " +
                         "Do not retry this action; ask_user or finish with fail."
                 }
+                decisionLabel = "approval:granted"
             }
             ActionDecision.Allow -> Unit
         }
 
-        if (StopStore.isStopRequested()) return "CANCELLED by user"
+        if (StopStore.isStopRequested()) {
+            decisionLabel = "cancelled"
+            return "CANCELLED by user"
+        }
 
         val result = execute(action)
 
         if (StopStore.isStopRequested()) {
+            decisionLabel = "cancelled"
             return "$result (then STOP requested)"
         }
         return result

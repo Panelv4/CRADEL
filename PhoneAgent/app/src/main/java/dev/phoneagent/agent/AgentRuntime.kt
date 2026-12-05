@@ -282,7 +282,19 @@ object AgentRuntime {
                                 rawModelOutput = step.rawModelOutput,
                                 parsedJson = step.parsedJson,
                                 finishReason = step.finishReason,
-                                constraintsSent = step.constraintsSent
+                                constraintsSent = step.constraintsSent,
+                                rung = step.rung,
+                                policyDecision = step.policyDecision,
+                                contextContractTokens = step.contextContractTokens,
+                                executionStarted = step.executionStarted,
+                                settled = step.settled,
+                                verified = step.verified,
+                                retryOf = step.retryOf,
+                                attemptRetries = step.attemptRetries,
+                                budgetMs = step.budgetMs,
+                                latenciesMs = step.latenciesMs,
+                                requestHash = step.requestHash,
+                                requestChars = step.requestChars
                             )
                         )
                     }

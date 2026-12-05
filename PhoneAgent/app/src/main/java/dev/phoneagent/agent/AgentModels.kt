@@ -38,6 +38,13 @@ fun interface ScreenObserver {
 /** Performs an action and returns a human-readable result line. */
 fun interface ActionRunner {
     suspend fun run(action: Action): String
+
+    /**
+     * Audit label of the most recent policy decision this runner made
+     * ("allow" / "deny" / "approval:granted" / "approval:denied" / "dry-run" / …).
+     * Default null so plain test doubles stay one-method fakes.
+     */
+    fun lastPolicyDecision(): String? = null
 }
 
 /** Everything the loop needs from settings, snapshotted at run start. */
@@ -90,6 +97,30 @@ data class StepRecord(
     val parsedJson: String? = null,
     /** finish_reason reported by the server for this step's reply (stop/length/…). */
     val finishReason: String? = null,
+    /** Which constraint rung actually went on the wire for this step (§19.1). */
+    val rung: String? = null,
+    /** Policy decision label for the executed action (allow/deny/approval:granted/…). */
+    val policyDecision: String? = null,
+    /** Estimated total request tokens from the context pre-flight (text+image+reply). */
+    val contextContractTokens: Int? = null,
+    /** True when this step reached execution (false = dry-run). */
+    val executionStarted: Boolean = false,
+    /** True when a post-action observation was obtained (the screen settled enough to read). */
+    val settled: Boolean = false,
+    /** True when the post-action observation proved an effect (screen/package changed). */
+    val verified: Boolean = false,
+    /** Index of an earlier step that did the same action on the same screen, if any. */
+    val retryOf: Int? = null,
+    /** Malformed-reply retries this step consumed before a valid action appeared. */
+    val attemptRetries: Int = 0,
+    /** Model-request wall-clock budget for this step (ms). */
+    val budgetMs: Long? = null,
+    /** Per-stage latencies for this step's request (ms): capture/encode/serialize/model/…. */
+    val latenciesMs: Map<String, Long>? = null,
+    /** sha-256 prefix of the exact request body sent for this step (never the body itself). */
+    val requestHash: String? = null,
+    /** Size in characters of the exact request body sent for this step. */
+    val requestChars: Int? = null,
     /** Whether grammar/response_format constraints were actually attached to this request. */
     val constraintsSent: Boolean? = null
 )

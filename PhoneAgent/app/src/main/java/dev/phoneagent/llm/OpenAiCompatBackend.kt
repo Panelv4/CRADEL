@@ -62,6 +62,21 @@ interface LlmBackend {
     val lastConstraintsSent: Boolean
         get() = false
 
+    /**
+     * Which constraint rung the most recent request actually used (§19.1):
+     * "prompt_only" | "json_schema" | "grammar" | "grammar+json_schema".
+     */
+    val lastRung: String
+        get() = if (lastConstraintsSent) "json_schema" else "prompt_only"
+
+    /** sha-256 prefix (16 hex chars) of the exact request body just sent, when measurable. */
+    val lastRequestHash: String?
+        get() = null
+
+    /** Size in characters of the exact request body just sent (0 when not measurable). */
+    val lastRequestChars: Int
+        get() = 0
+
     /** Client-side JSON serialization time of the most recent request (ms). */
     val lastSerializeMs: Long?
         get() = null
@@ -125,8 +140,40 @@ class OpenAiCompatBackend(
         private set
 
     @Volatile
+    override var lastRung: String = "prompt_only"
+        private set
+
+    @Volatile
+    override var lastRequestHash: String? = null
+        private set
+
+    @Volatile
+    override var lastRequestChars: Int = 0
+        private set
+
+    @Volatile
     override var lastSerializeMs: Long? = null
         private set
+
+    /** Records exactly which constraints went onto the wire (updated with constraintsSent). */
+    private fun noteConstraints(grammarActive: Boolean, schemaActive: Boolean) {
+        lastConstraintsSent = grammarActive || schemaActive
+        lastRung = when {
+            grammarActive && schemaActive -> "grammar+json_schema"
+            schemaActive -> "json_schema"
+            grammarActive -> "grammar"
+            else -> "prompt_only"
+        }
+    }
+
+    /** Identity of the exact bytes we are about to post (audit: request hash + size). */
+    private fun noteRequestBody(body: String) {
+        lastRequestChars = body.length
+        lastRequestHash = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(body.toByteArray(Charsets.UTF_8))
+            .take(8)
+            .joinToString("") { byte -> "%02x".format(byte) }
+    }
 
     /** Disables exactly the constraint the server complained about (or both if unclear). */
     private fun noteConstraintRejection(message: String) {
@@ -165,7 +212,7 @@ class OpenAiCompatBackend(
         // cannot take it) — it must not depend on the opt-in GBNF grammar setting.
         var activeGrammar = currentGrammar()
         var activeSchema = currentSchema()
-        lastConstraintsSent = activeGrammar != null || activeSchema != null
+        noteConstraints(activeGrammar != null, activeSchema != null)
         return try {
             post(serialize(payload(activeGrammar, activeSchema)))
         } catch (h: LlmFailure.Http) {
@@ -180,7 +227,7 @@ class OpenAiCompatBackend(
                 noteConstraintRejection(msg)
                 activeGrammar = currentGrammar()
                 activeSchema = currentSchema()
-                lastConstraintsSent = activeGrammar != null || activeSchema != null
+                noteConstraints(activeGrammar != null, activeSchema != null)
                 post(serialize(payload(activeGrammar, activeSchema)))
             } else {
                 throw h
@@ -193,6 +240,7 @@ class OpenAiCompatBackend(
         val startedAt = System.nanoTime()
         val body = json.encodeToString(ChatCompletionRequest.serializer(), request)
         lastSerializeMs = (System.nanoTime() - startedAt) / 1_000_000
+        noteRequestBody(body)
         return body
     }
 
@@ -200,6 +248,7 @@ class OpenAiCompatBackend(
         val startedAt = System.nanoTime()
         val body = VisionJson.json.encodeToString(VisionChatRequest.serializer(), request)
         lastSerializeMs = (System.nanoTime() - startedAt) / 1_000_000
+        noteRequestBody(body)
         return body
     }
 
@@ -232,7 +281,7 @@ class OpenAiCompatBackend(
         )
         var activeGrammar = currentGrammar()
         var activeSchema = currentSchema()
-        lastConstraintsSent = activeGrammar != null || activeSchema != null
+        noteConstraints(activeGrammar != null, activeSchema != null)
         return try {
             post(serialize(payload(activeGrammar, activeSchema)))
         } catch (h: LlmFailure.Http) {
@@ -244,7 +293,7 @@ class OpenAiCompatBackend(
                 noteConstraintRejection(msg)
                 activeGrammar = currentGrammar()
                 activeSchema = currentSchema()
-                lastConstraintsSent = activeGrammar != null || activeSchema != null
+                noteConstraints(activeGrammar != null, activeSchema != null)
                 post(serialize(payload(activeGrammar, activeSchema)))
             } else {
                 throw h
