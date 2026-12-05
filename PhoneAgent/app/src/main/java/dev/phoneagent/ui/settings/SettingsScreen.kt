@@ -566,6 +566,19 @@ fun SettingsScreen() {
                         }
                     }
                 )
+
+                ToggleRow(
+                    title = "Native tool-calls rung (experiment)",
+                    description = "P2-5, default off: attach tools[] and read tool_calls " +
+                        "instead of content-JSON. Benchmark-gated — see docs/BENCHMARKS.md " +
+                        "before enabling; enablement is a separate decision.",
+                    checked = settings.toolCallsExperiment,
+                    onCheckedChange = { on ->
+                        scope.launch {
+                            app.settings.update { it.copy(toolCallsExperiment = on) }
+                        }
+                    }
+                )
             }
         }
 

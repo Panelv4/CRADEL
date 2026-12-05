@@ -81,4 +81,14 @@ object ActionJsonSchema {
                 as kotlinx.serialization.json.JsonObject
         )
     )
+
+    /** The same schema as a `tools[].function.parameters` object (P2-5 rung). */
+    fun toolDef(): ToolDef = ToolDef(
+        function = ToolDef.FunctionDef(
+            name = NAME,
+            description = "Return the next UI action as JSON with thought/action/params.",
+            parameters = kotlinx.serialization.json.Json.parseToJsonElement(SCHEMA_JSON)
+                as kotlinx.serialization.json.JsonObject
+        )
+    )
 }

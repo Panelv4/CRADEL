@@ -54,7 +54,13 @@ data class AppSettings(
      * Default 8192 matches the generated Termux command; if you change it in Termux, change
      * it here too. Requests that would overflow are refused with INSUFFICIENT_CONTEXT.
      */
-    val contextWindow: Int = DEFAULT_CONTEXT_WINDOW
+    val contextWindow: Int = DEFAULT_CONTEXT_WINDOW,
+    /**
+     * P2-5 experiment (default OFF): attach tools[] to every request so the model can
+     * answer via native tool_calls instead of content-JSON. Benchmark-gated — see
+     * docs/BENCHMARKS.md before enabling; enablement is a separate decision.
+     */
+    val toolCallsExperiment: Boolean = false
 ) {
     companion object {
         /**

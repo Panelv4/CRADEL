@@ -44,7 +44,8 @@ class SettingsRepository(private val context: Context) {
             modelTimeoutSeconds = prefs[KEY_MODEL_TIMEOUT] ?: 0,
             grammarConstrained = prefs[KEY_GRAMMAR] ?: false,
             schemaConstrained = prefs[KEY_SCHEMA] ?: true,
-            contextWindow = prefs[KEY_CONTEXT_WINDOW] ?: AppSettings.DEFAULT_CONTEXT_WINDOW
+            contextWindow = prefs[KEY_CONTEXT_WINDOW] ?: AppSettings.DEFAULT_CONTEXT_WINDOW,
+            toolCallsExperiment = prefs[KEY_TOOL_CALLS_EXPERIMENT] ?: false
         )
     }
 
@@ -157,7 +158,8 @@ class SettingsRepository(private val context: Context) {
                 modelTimeoutSeconds = prefs[KEY_MODEL_TIMEOUT] ?: 0,
                 grammarConstrained = prefs[KEY_GRAMMAR] ?: false,
                 schemaConstrained = prefs[KEY_SCHEMA] ?: true,
-                contextWindow = prefs[KEY_CONTEXT_WINDOW] ?: AppSettings.DEFAULT_CONTEXT_WINDOW
+                contextWindow = prefs[KEY_CONTEXT_WINDOW] ?: AppSettings.DEFAULT_CONTEXT_WINDOW,
+                toolCallsExperiment = prefs[KEY_TOOL_CALLS_EXPERIMENT] ?: false
             )
             val next = transform(current).sanitized()
             prefs[KEY_BASE_URL] = next.baseUrl
@@ -180,6 +182,7 @@ class SettingsRepository(private val context: Context) {
             prefs[KEY_GRAMMAR] = next.grammarConstrained
             prefs[KEY_SCHEMA] = next.schemaConstrained
             prefs[KEY_CONTEXT_WINDOW] = next.contextWindow
+            prefs[KEY_TOOL_CALLS_EXPERIMENT] = next.toolCallsExperiment
         }
     }
 
@@ -204,6 +207,7 @@ class SettingsRepository(private val context: Context) {
         val KEY_GRAMMAR = booleanPreferencesKey("grammar_constrained")
         val KEY_SCHEMA = booleanPreferencesKey("schema_constrained")
         val KEY_CONTEXT_WINDOW = intPreferencesKey("context_window")
+        val KEY_TOOL_CALLS_EXPERIMENT = booleanPreferencesKey("tool_calls_experiment")
         val KEY_PROVIDERS = stringPreferencesKey("providers_json")
         val KEY_ACTIVE_PROVIDER = stringPreferencesKey("active_provider_id")
     }

@@ -5,6 +5,7 @@ import dev.phoneagent.actions.ActionParser
 import dev.phoneagent.llm.ChatMessage
 import dev.phoneagent.llm.LlmBackend
 import dev.phoneagent.llm.LlmFailure
+import dev.phoneagent.llm.actionJsonText
 import dev.phoneagent.observation.CoordinateMapper
 import dev.phoneagent.observation.NodeResolver
 import dev.phoneagent.policy.UntrustedContent
@@ -263,7 +264,8 @@ class AgentLoop(
                     // Capture the EXACT reply before parsing — raw first, extracted JSON
                     // second. Both are exposed in the run view and the audit log whether the
                     // reply parses or not (this is how format drift gets diagnosed).
-                    val content = reply.choices.firstOrNull()?.message?.content
+                    // content first; tool_calls function.arguments as the P2-5 fallback
+                    val content = reply.actionJsonText()
                     lastRaw = content?.take(4000)
                     lastCandidate = content?.let { ActionParser.extractJsonObject(it) }
                     val finishReason = backend.lastFinishReason

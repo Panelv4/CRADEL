@@ -210,6 +210,8 @@ object AgentRuntime {
             },
             // json_schema rung (the F1 fix) — default on; off only for the E2 matrix.
             schemaEnabled = settings.schemaConstrained,
+            // P2-5 experiment (default OFF) — native tool-calls rung.
+            toolCallsEnabled = settings.toolCallsExperiment,
             readTimeoutMs = modelTimeoutMs
         )
 

@@ -59,3 +59,11 @@ Reported device baseline (avg latency / TTFT / prompt tokens) from the latency r
 Labels — device: low-end Android + Termux llama.cpp · server: llama.cpp (Termux) · model: LFM2.5-VL
 
 Reported device baseline: avg latency 107,542 ms, avg TTFT 67,516 ms, prompt tokens 2,717 — averages as reported (raw per-request samples not stored); see [`docs/LATENCY_BENCHMARK.md`](docs/LATENCY_BENCHMARK.md).
+
+### tool-calls
+
+P2-5 G10: content-JSON vs native tool-calls arms (latency + valid-action rate) from scripts/toolcall_benchmark.sh. Unmeasured until first on-device run.
+
+Labels — device: from report meta · server: from report meta · model: from report meta
+
+**unmeasured** — report missing (`benchmark/toolcall-benchmark.md`); run the gradle benchmark tests to generate it.

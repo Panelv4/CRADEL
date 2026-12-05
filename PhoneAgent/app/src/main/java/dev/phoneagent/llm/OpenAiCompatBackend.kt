@@ -116,6 +116,12 @@ class OpenAiCompatBackend(
      * Off is the diagnostic split for the grammar-vs-schema matrix (experiment E2).
      */
     private val schemaEnabled: Boolean = true,
+    /**
+     * P2-5 experiment (AppSettings.toolCallsExperiment; default OFF): attach the action
+     * function as `tools[]` so the model can answer via native tool_calls. Off keeps the
+     * request byte-identical to before this field existed.
+     */
+    private val toolCallsEnabled: Boolean = false,
     readTimeoutMs: Long = 180_000,
     private val ioClient: OkHttpClient = defaultClient(readTimeoutMs)
 ) : LlmBackend {
@@ -156,6 +162,11 @@ class OpenAiCompatBackend(
     override var lastRung: String = "prompt_only"
         private set
 
+    /** True when the most recent request actually carried `tools[]` (P2-5 experiment). */
+    @Volatile
+    var lastToolCallsSent: Boolean = false
+        private set
+
     @Volatile
     override var lastRequestHash: String? = null
         private set
@@ -176,6 +187,8 @@ class OpenAiCompatBackend(
     private fun noteConstraints(grammarActive: Boolean, schemaActive: Boolean) {
         lastConstraintsSent = grammarActive || schemaActive
         lastRung = when {
+            // P2-5: when tools[] went out, the request's decisive rung is tool_calls
+            lastToolCallsSent -> "tool_calls"
             grammarActive && schemaActive -> "grammar+json_schema"
             schemaActive -> "json_schema"
             grammarActive -> "grammar"
@@ -237,12 +250,14 @@ class OpenAiCompatBackend(
             temperature = temperature,
             maxTokens = maxTokens,
             grammar = g,
-            responseFormat = rf
+            responseFormat = rf,
+            tools = if (toolCallsEnabled) listOf(ActionJsonSchema.toolDef()) else null
         )
         // The JSON schema is attached UNCONDITIONALLY (unless the server already proved it
         // cannot take it) — it must not depend on the opt-in GBNF grammar setting.
         var activeGrammar = currentGrammar()
         var activeSchema = currentSchema()
+        lastToolCallsSent = toolCallsEnabled
         noteConstraints(activeGrammar != null, activeSchema != null)
         return try {
             post(serialize(payload(activeGrammar, activeSchema)))
@@ -308,10 +323,12 @@ class OpenAiCompatBackend(
             temperature = temperature,
             maxTokens = maxTokens,
             grammar = g,
-            responseFormat = rf
+            responseFormat = rf,
+            tools = if (toolCallsEnabled) listOf(ActionJsonSchema.toolDef()) else null
         )
         var activeGrammar = currentGrammar()
         var activeSchema = currentSchema()
+        lastToolCallsSent = toolCallsEnabled
         noteConstraints(activeGrammar != null, activeSchema != null)
         return try {
             post(serialize(payload(activeGrammar, activeSchema)))
