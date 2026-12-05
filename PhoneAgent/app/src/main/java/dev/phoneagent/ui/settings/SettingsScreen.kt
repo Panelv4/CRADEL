@@ -19,6 +19,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -35,6 +36,10 @@ import androidx.compose.ui.unit.dp
 import dev.phoneagent.PhoneAgentApp
 import dev.phoneagent.data.AppSettings
 import dev.phoneagent.data.ObservationMode
+import dev.phoneagent.data.ProviderForm
+import dev.phoneagent.data.ProviderMigration
+import dev.phoneagent.data.ProviderProfile
+import dev.phoneagent.data.ProviderTemplates
 import dev.phoneagent.llm.EndpointVerdict
 import dev.phoneagent.llm.LocalOnlyPolicy
 import kotlinx.coroutines.launch
@@ -44,6 +49,9 @@ import kotlinx.coroutines.launch
 fun SettingsScreen() {
     val app = PhoneAgentApp.instance
     val settings by app.settings.settings.collectAsState(initial = AppSettings())
+    val activeProfile by app.settings.activeProvider.collectAsState(
+        initial = ProviderMigration.initialProfile(AppSettings.DEFAULT_BASE_URL, AppSettings.DEFAULT_MODEL)
+    )
     val scope = rememberCoroutineScope()
 
     // Local edit buffers so typing doesn't fight the DataStore flow.
@@ -55,9 +63,31 @@ fun SettingsScreen() {
     var status by remember { mutableStateOf<String?>(null) }
     var loadedKeyMask by remember { mutableStateOf<String?>(null) }
 
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        hasKey = app.keys.hasApiKey()
-        loadedKeyMask = app.keys.maskedApiKey()
+    // Phase 2 (P2-3): provider registry UI state.
+    val profiles by app.settings.providers.collectAsState(initial = emptyList())
+    val activeId by app.settings.activeProviderId.collectAsState(initial = ProviderProfile.DEFAULT_ID)
+    var formOpen by remember { mutableStateOf(false) }
+    var editingId by remember { mutableStateOf<String?>(null) }
+    var formLabel by remember { mutableStateOf("") }
+    var formUrl by remember { mutableStateOf("") }
+    var formModel by remember { mutableStateOf("") }
+    var formKind by remember { mutableStateOf(ProviderProfile.Kind.LOCAL) }
+    var formError by remember { mutableStateOf<String?>(null) }
+    var providerStatus by remember { mutableStateOf<String?>(null) }
+
+    fun openForm(profile: ProviderProfile?) {
+        editingId = profile?.id
+        formLabel = profile?.label ?: ""
+        formUrl = profile?.baseUrl ?: ""
+        formModel = profile?.modelName ?: ""
+        formKind = profile?.kind ?: ProviderProfile.Kind.LOCAL
+        formError = null
+        formOpen = true
+    }
+
+    androidx.compose.runtime.LaunchedEffect(activeProfile.id) {
+        hasKey = app.keys.hasApiKey(activeProfile.id)
+        loadedKeyMask = app.keys.maskedApiKey(activeProfile.id)
     }
 
     val verdict = LocalOnlyPolicy.check(baseUrl, settings.localOnly)
@@ -70,6 +100,183 @@ fun SettingsScreen() {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("Settings", style = MaterialTheme.typography.headlineSmall)
+
+        // ---------------------------------------------------------------- providers (P2-3)
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Providers", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Shortlist templates (D3) — kind is preselected, you confirm it (D17a):",
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ProviderTemplates.ALL.forEach { template ->
+                        FilterChip(
+                            selected = false,
+                            onClick = {
+                                openForm(null)
+                                formLabel = template.label
+                                formUrl = template.baseUrl
+                                formModel = template.modelName
+                                formKind = template.kind
+                            },
+                            label = { Text(template.label) },
+                        )
+                    }
+                }
+
+                if (profiles.isEmpty()) {
+                    Text("Loading…", style = MaterialTheme.typography.bodySmall)
+                }
+                profiles.forEach { profile ->
+                    val isActive = profile.id == activeId
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            (if (isActive) "● " else "") + profile.label +
+                                if (isActive) " (active)" else "",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(
+                            "${profile.baseUrl} · ${profile.modelName} · ${profile.kind}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(
+                                enabled = !isActive,
+                                onClick = {
+                                    scope.launch {
+                                        val blocked = ProviderForm.canActivate(profile, settings.localOnly)
+                                        if (blocked != null) {
+                                            providerStatus = blocked
+                                        } else {
+                                            app.settings.setActiveProvider(profile.id)
+                                            providerStatus = null
+                                        }
+                                    }
+                                },
+                            ) { Text(if (isActive) "Active" else "Activate") }
+                            TextButton(onClick = { openForm(profile) }) { Text("Edit") }
+                            TextButton(
+                                enabled = profiles.size > 1,
+                                onClick = {
+                                    scope.launch { app.settings.removeProvider(profile.id) }
+                                },
+                            ) { Text("Delete") }
+                        }
+                        if (profile.kind == ProviderProfile.Kind.CLOUD) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Switch(
+                                    checked = profile.screenshotsConsented,
+                                    onCheckedChange = { on ->
+                                        scope.launch {
+                                            app.settings.upsertProvider(
+                                                profile.copy(screenshotsConsented = on)
+                                            )
+                                        }
+                                    },
+                                )
+                                Text(
+                                    " Send image screenshots to ${profile.label} (off by default)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                        } else {
+                            Text(
+                                "On-device endpoint — screenshots never leave the phone.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
+                providerStatus?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+
+                if (formOpen) {
+                    HorizontalDivider()
+                    OutlinedTextField(
+                        value = formLabel,
+                        onValueChange = { formLabel = it },
+                        label = { Text("Label") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = formUrl,
+                        onValueChange = { formUrl = it },
+                        label = { Text("Base URL") },
+                        placeholder = { Text("http://127.0.0.1:8080/v1") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = formModel,
+                        onValueChange = { formModel = it },
+                        label = { Text("Model name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ProviderProfile.Kind.entries.forEach { kind ->
+                            FilterChip(
+                                selected = formKind == kind,
+                                onClick = { formKind = kind },
+                                label = { Text(kind.name) },
+                            )
+                        }
+                    }
+                    ProviderForm.kindWarning(formKind, formUrl)?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+                    }
+                    formError?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                val error = ProviderForm.validate(formLabel, formUrl, formModel)
+                                if (error != null) {
+                                    formError = error
+                                    return@Button
+                                }
+                                scope.launch {
+                                    app.settings.ensureProviders()
+                                    val id = editingId ?: ProviderForm.newId(profiles)
+                                    val previous = profiles.firstOrNull { it.id == id }
+                                    app.settings.upsertProvider(
+                                        ProviderProfile(
+                                            id = id,
+                                            label = formLabel.trim(),
+                                            baseUrl = formUrl.trim().trimEnd('/'),
+                                            modelName = formModel.trim(),
+                                            kind = formKind,
+                                            screenshotsConsented =
+                                                ProviderForm.consentAfterEdit(previous, formKind),
+                                        )
+                                    )
+                                    formOpen = false
+                                    editingId = null
+                                    formError = null
+                                    providerStatus = null
+                                }
+                            },
+                        ) { Text(if (editingId == null) "Add provider" else "Save provider") }
+                        OutlinedButton(
+                            onClick = {
+                                formOpen = false
+                                editingId = null
+                                formError = null
+                            },
+                        ) { Text("Cancel") }
+                    }
+                } else {
+                    OutlinedButton(onClick = { openForm(null) }) { Text("Add provider") }
+                }
+            }
+        }
 
         // ---------------------------------------------------------------- endpoint
         Card(Modifier.fillMaxWidth()) {
@@ -168,11 +375,32 @@ fun SettingsScreen() {
                             app.settings.update {
                                 it.copy(baseUrl = baseUrl, modelName = modelName).sanitized()
                             }
+                            // Keep the registry consistent with the legacy slot (P2-2):
+                            // runs execute against the ACTIVE PROFILE, so an endpoint edit
+                            // must land there too. A changed URL re-derives the LOCAL/CLOUD
+                            // kind and drops consent — consent never carries over to a
+                            // different destination (D7/D17a).
+                            app.settings.ensureProviders()
+                            val trimmedUrl = baseUrl.trim().trimEnd('/')
+                            val trimmedModel = modelName.trim()
+                            val urlChanged = trimmedUrl != activeProfile.baseUrl
+                            app.settings.upsertProvider(
+                                activeProfile.copy(
+                                    baseUrl = trimmedUrl,
+                                    modelName = trimmedModel,
+                                    kind = ProviderMigration.kindFor(trimmedUrl),
+                                    screenshotsConsented = if (urlChanged) {
+                                        false
+                                    } else {
+                                        activeProfile.screenshotsConsented
+                                    },
+                                )
+                            )
                             if (apiKey.isNotBlank()) {
-                                app.keys.saveApiKey(apiKey)
+                                app.keys.saveApiKey(activeProfile.id, apiKey)
                                 apiKey = ""
                                 hasKey = true
-                                loadedKeyMask = app.keys.maskedApiKey()
+                                loadedKeyMask = app.keys.maskedApiKey(activeProfile.id)
                             }
                             status = "Saved."
                         }
@@ -324,6 +552,33 @@ fun SettingsScreen() {
                         }
                     }
                 )
+
+                ToggleRow(
+                    title = "Constrain JSON output (json_schema)",
+                    description = "Sends response_format json_schema on every request — the " +
+                        "fix for the missing-action incident. Keep this on. Turning it off " +
+                        "is for constraint experiments (grammar-only vs schema-only) and " +
+                        "reintroduces unconstrained replies.",
+                    checked = settings.schemaConstrained,
+                    onCheckedChange = { on ->
+                        scope.launch {
+                            app.settings.update { it.copy(schemaConstrained = on) }
+                        }
+                    }
+                )
+
+                ToggleRow(
+                    title = "Native tool-calls rung (experiment)",
+                    description = "P2-5, default off: attach tools[] and read tool_calls " +
+                        "instead of content-JSON. Benchmark-gated — see docs/BENCHMARKS.md " +
+                        "before enabling; enablement is a separate decision.",
+                    checked = settings.toolCallsExperiment,
+                    onCheckedChange = { on ->
+                        scope.launch {
+                            app.settings.update { it.copy(toolCallsExperiment = on) }
+                        }
+                    }
+                )
             }
         }
 
@@ -353,6 +608,26 @@ fun SettingsScreen() {
                     valueRange = AppSettings.MAX_RUNTIME_MINUTES_RANGE.first.toFloat()..
                         AppSettings.MAX_RUNTIME_MINUTES_RANGE.last.toFloat(),
                     steps = 58
+                )
+
+                Text("Context window: ${settings.contextWindow} tokens")
+                Slider(
+                    value = settings.contextWindow.toFloat(),
+                    onValueChange = { v ->
+                        scope.launch {
+                            app.settings.update { it.copy(contextWindow = v.toInt()) }
+                        }
+                    },
+                    valueRange = AppSettings.CONTEXT_WINDOW_RANGE.first.toFloat()..
+                        AppSettings.CONTEXT_WINDOW_RANGE.last.toFloat(),
+                    steps = 14
+                )
+                Text(
+                    "Must match the server's -c flag (the Termux command below uses the same " +
+                        "value). Requests that would overflow are refused instead of silently " +
+                        "truncating.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 HorizontalDivider()

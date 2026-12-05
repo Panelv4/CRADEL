@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "phoneagent_settings")
@@ -41,8 +42,96 @@ class SettingsRepository(private val context: Context) {
             setOfMarks = prefs[KEY_SET_OF_MARKS] ?: true,
             modelProfile = prefs[KEY_MODEL_PROFILE] ?: "auto",
             modelTimeoutSeconds = prefs[KEY_MODEL_TIMEOUT] ?: 0,
-            grammarConstrained = prefs[KEY_GRAMMAR] ?: false
+            grammarConstrained = prefs[KEY_GRAMMAR] ?: false,
+            schemaConstrained = prefs[KEY_SCHEMA] ?: true,
+            contextWindow = prefs[KEY_CONTEXT_WINDOW] ?: AppSettings.DEFAULT_CONTEXT_WINDOW,
+            toolCallsExperiment = prefs[KEY_TOOL_CALLS_EXPERIMENT] ?: false
         )
+    }
+
+    // ------------------------------------------------------------------ Phase 2: providers
+
+    /** Persisted provider profiles; falls back to a profile derived from the legacy slot. */
+    val providers: Flow<List<ProviderProfile>> = context.settingsDataStore.data.map { prefs ->
+        ProviderCodec.decode(prefs[KEY_PROVIDERS])
+            ?: listOf(
+                ProviderMigration.initialProfile(
+                    baseUrl = prefs[KEY_BASE_URL] ?: AppSettings.DEFAULT_BASE_URL,
+                    modelName = prefs[KEY_MODEL] ?: AppSettings.DEFAULT_MODEL,
+                )
+            )
+    }
+
+    val activeProviderId: Flow<String> = context.settingsDataStore.data.map { prefs ->
+        prefs[KEY_ACTIVE_PROVIDER] ?: ProviderProfile.DEFAULT_ID
+    }
+
+    /** The profile runs execute against (never null — falls back to the legacy slot). */
+    val activeProvider: Flow<ProviderProfile> =
+        combine(providers, activeProviderId, settings) { list, id, current ->
+            ProviderSelection.activeOrInitial(
+                profiles = list,
+                activeId = id,
+                fallbackBaseUrl = current.baseUrl,
+                fallbackModel = current.modelName,
+            )
+        }
+
+    /** Idempotent: writes the initial registry once, from the legacy single slot. */
+    suspend fun ensureProviders() {
+        context.settingsDataStore.edit { prefs ->
+            if (prefs[KEY_PROVIDERS] == null) {
+                prefs[KEY_PROVIDERS] = ProviderCodec.encode(
+                    listOf(
+                        ProviderMigration.initialProfile(
+                            baseUrl = prefs[KEY_BASE_URL] ?: AppSettings.DEFAULT_BASE_URL,
+                            modelName = prefs[KEY_MODEL] ?: AppSettings.DEFAULT_MODEL,
+                        )
+                    )
+                )
+                prefs[KEY_ACTIVE_PROVIDER] = ProviderProfile.DEFAULT_ID
+            }
+        }
+    }
+
+    suspend fun upsertProvider(profile: ProviderProfile) {
+        context.settingsDataStore.edit { prefs ->
+            val current = ProviderCodec.decode(prefs[KEY_PROVIDERS])
+                ?: listOf(
+                    ProviderMigration.initialProfile(
+                        prefs[KEY_BASE_URL] ?: AppSettings.DEFAULT_BASE_URL,
+                        prefs[KEY_MODEL] ?: AppSettings.DEFAULT_MODEL,
+                    )
+                )
+            val next = current.filterNot { it.id == profile.id } + profile
+            prefs[KEY_PROVIDERS] = ProviderCodec.encode(next)
+            if (prefs[KEY_ACTIVE_PROVIDER] == null) {
+                prefs[KEY_ACTIVE_PROVIDER] = profile.id
+            }
+        }
+    }
+
+    /** No-op when it would remove the last profile (a run always has an endpoint). */
+    suspend fun removeProvider(id: String) {
+        context.settingsDataStore.edit { prefs ->
+            val current = ProviderCodec.decode(prefs[KEY_PROVIDERS]) ?: return@edit
+            if (current.size <= 1) return@edit
+            val next = current.filterNot { it.id == id }
+            if (next.size == current.size) return@edit
+            prefs[KEY_PROVIDERS] = ProviderCodec.encode(next)
+            if (prefs[KEY_ACTIVE_PROVIDER] == id) {
+                prefs[KEY_ACTIVE_PROVIDER] = next.first().id
+            }
+        }
+    }
+
+    suspend fun setActiveProvider(id: String) {
+        context.settingsDataStore.edit { prefs ->
+            val current = ProviderCodec.decode(prefs[KEY_PROVIDERS]) ?: return@edit
+            if (current.any { it.id == id }) {
+                prefs[KEY_ACTIVE_PROVIDER] = id
+            }
+        }
     }
 
     suspend fun update(transform: (AppSettings) -> AppSettings) {
@@ -67,7 +156,10 @@ class SettingsRepository(private val context: Context) {
                 setOfMarks = prefs[KEY_SET_OF_MARKS] ?: true,
                 modelProfile = prefs[KEY_MODEL_PROFILE] ?: "auto",
                 modelTimeoutSeconds = prefs[KEY_MODEL_TIMEOUT] ?: 0,
-                grammarConstrained = prefs[KEY_GRAMMAR] ?: false
+                grammarConstrained = prefs[KEY_GRAMMAR] ?: false,
+                schemaConstrained = prefs[KEY_SCHEMA] ?: true,
+                contextWindow = prefs[KEY_CONTEXT_WINDOW] ?: AppSettings.DEFAULT_CONTEXT_WINDOW,
+                toolCallsExperiment = prefs[KEY_TOOL_CALLS_EXPERIMENT] ?: false
             )
             val next = transform(current).sanitized()
             prefs[KEY_BASE_URL] = next.baseUrl
@@ -88,6 +180,9 @@ class SettingsRepository(private val context: Context) {
             prefs[KEY_MODEL_PROFILE] = next.modelProfile
             prefs[KEY_MODEL_TIMEOUT] = next.modelTimeoutSeconds
             prefs[KEY_GRAMMAR] = next.grammarConstrained
+            prefs[KEY_SCHEMA] = next.schemaConstrained
+            prefs[KEY_CONTEXT_WINDOW] = next.contextWindow
+            prefs[KEY_TOOL_CALLS_EXPERIMENT] = next.toolCallsExperiment
         }
     }
 
@@ -110,5 +205,10 @@ class SettingsRepository(private val context: Context) {
         val KEY_MODEL_PROFILE = stringPreferencesKey("model_profile")
         val KEY_MODEL_TIMEOUT = intPreferencesKey("model_timeout_seconds")
         val KEY_GRAMMAR = booleanPreferencesKey("grammar_constrained")
+        val KEY_SCHEMA = booleanPreferencesKey("schema_constrained")
+        val KEY_CONTEXT_WINDOW = intPreferencesKey("context_window")
+        val KEY_TOOL_CALLS_EXPERIMENT = booleanPreferencesKey("tool_calls_experiment")
+        val KEY_PROVIDERS = stringPreferencesKey("providers_json")
+        val KEY_ACTIVE_PROVIDER = stringPreferencesKey("active_provider_id")
     }
 }

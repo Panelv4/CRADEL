@@ -66,6 +66,9 @@ class ActionParserTest {
     fun `press normalizes button aliases`() {
         assertEquals(Action.Press("back"), ok("""{"action":"press","params":{"button":"Go Back"}}""").action)
         assertEquals(Action.Press("recents"), ok("""{"action":"press","params":{"key":"overview"}}""").action)
+        assertEquals(Action.Press("enter"), ok("""{"action":"press","params":{"button":"Enter"}}""").action)
+        assertEquals(Action.Press("enter"), ok("""{"action":"press","params":{"button":"return"}}""").action)
+        assertEquals(null, ActionParser.normalizeButton("banana"))
     }
 
     @Test

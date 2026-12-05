@@ -49,7 +49,9 @@ data class VisionChatRequest(
     val stream: Boolean = false,
     /** Same opt-in enforcement as the text path — vision replies are actions too. */
     val grammar: String? = null,
-    @SerialName("response_format") val responseFormat: ResponseFormat? = null
+    @SerialName("response_format") val responseFormat: ResponseFormat? = null,
+    /** P2-5 experiment: same tools[] as the text path (default omitted). */
+    val tools: List<ToolDef>? = null
 )
 
 object VisionJson {

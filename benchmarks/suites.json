@@ -1,0 +1,65 @@
+{
+  "comment": "Suite registry for scripts/benchmark_report.py. JSON on purpose: stdlib-only on minimal runners (no PyYAML dependency), same structure a .yaml file would have.",
+  "suites": [
+    {
+      "id": "image-payload",
+      "kind": "markdown",
+      "report": "benchmark/image-payload-benchmark.md",
+      "unit": "bytes",
+      "description": "JPEG/base64 payload per screenshot scale (Pillow, deterministic synthetic 1080x2400 screen).",
+      "labels": {
+        "device": "JVM (CI runner)",
+        "server": "n/a",
+        "model": "n/a"
+      }
+    },
+    {
+      "id": "prompt",
+      "kind": "markdown",
+      "report": "benchmark/prompt-benchmark.md",
+      "unit": "chars",
+      "description": "PromptBuilder output sizes per scenario (single measurement per cell).",
+      "labels": {
+        "device": "JVM (CI runner)",
+        "server": "n/a",
+        "model": "n/a"
+      }
+    },
+    {
+      "id": "device-latency",
+      "kind": "samples",
+      "report": "benchmark/device-latency.json",
+      "unit": "seconds",
+      "description": "On-device request latency per screenshot size, raw samples from scripts/latency_benchmark.sh --json-out.",
+      "labels": {
+        "device": "from json meta.device",
+        "server": "from json meta.base_url",
+        "model": "from json meta.model"
+      }
+    },
+    {
+      "id": "device-baseline",
+      "kind": "doc",
+      "report": "docs/LATENCY_BENCHMARK.md",
+      "unit": "ms",
+      "description": "Reported device baseline (avg latency / TTFT / prompt tokens) from the latency round.",
+      "labels": {
+        "device": "low-end Android + Termux llama.cpp",
+        "server": "llama.cpp (Termux)",
+        "model": "LFM2.5-VL"
+      }
+    },
+    {
+      "id": "tool-calls",
+      "kind": "markdown",
+      "report": "benchmark/toolcall-benchmark.md",
+      "unit": "ms",
+      "description": "P2-5 G10: content-JSON vs native tool-calls arms (latency + valid-action rate) from scripts/toolcall_benchmark.sh. Unmeasured until first on-device run.",
+      "labels": {
+        "device": "from report meta",
+        "server": "from report meta",
+        "model": "from report meta"
+      }
+    }
+  ]
+}

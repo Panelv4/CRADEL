@@ -1,0 +1,96 @@
+package dev.phoneagent.data
+
+import dev.phoneagent.llm.EndpointClassifier
+
+/**
+ * P2-3: D3 shortlist templates and pure form logic for the provider UI —
+ * unit-tested without Compose.
+ *
+ * D17a: templates PRESELECT a kind; the user confirms it at creation and the
+ * URL classifier only warns on mismatch ([ProviderForm.kindWarning]).
+ */
+object ProviderTemplates {
+
+    data class Template(
+        val label: String,
+        val baseUrl: String,
+        val modelName: String,
+        val kind: ProviderProfile.Kind,
+        val hint: String,
+    )
+
+    /** D3 shortlist: Termux llama.cpp (default local), OpenRouter, generic OpenAI-compatible. */
+    val ALL: List<Template> = listOf(
+        Template(
+            label = "Termux llama.cpp",
+            baseUrl = "http://127.0.0.1:8080/v1",
+            modelName = "LFM2.5-VL",
+            kind = ProviderProfile.Kind.LOCAL,
+            hint = "Runs on this phone; nothing leaves the device.",
+        ),
+        Template(
+            label = "OpenRouter",
+            baseUrl = "https://openrouter.ai/api/v1",
+            modelName = "",
+            kind = ProviderProfile.Kind.CLOUD,
+            hint = "Hosted; image screenshots need per-provider consent.",
+        ),
+        Template(
+            label = "OpenAI-compatible",
+            baseUrl = "",
+            modelName = "",
+            kind = ProviderProfile.Kind.CLOUD,
+            hint = "Any OpenAI-compatible HTTPS server.",
+        ),
+    )
+}
+
+object ProviderForm {
+
+    /** First validation problem, or null when the form is acceptable. */
+    fun validate(label: String, baseUrl: String, modelName: String): String? {
+        if (label.trim().isEmpty()) return "Label is required."
+        val url = baseUrl.trim()
+        if (url.isEmpty()) return "Base URL is required."
+        if (EndpointClassifier.classify(url) == null) {
+            return "Base URL must be a valid http(s) URL, e.g. http://127.0.0.1:8080/v1"
+        }
+        if (modelName.trim().isEmpty()) return "Model name is required."
+        return null
+    }
+
+    /** Fresh, collision-free id: p1, p2, … */
+    fun newId(existing: List<ProviderProfile>): String {
+        val used = existing.mapTo(HashSet()) { it.id }
+        var n = 1
+        while ("p$n" in used) n++
+        return "p$n"
+    }
+
+    /** D17a cross-check warning; null when the kind matches the URL. */
+    fun kindWarning(kind: ProviderProfile.Kind, baseUrl: String): String? {
+        val info = EndpointClassifier.classify(baseUrl.trim()) ?: return null
+        return when {
+            kind == ProviderProfile.Kind.LOCAL && !info.isLoopback ->
+                "Marked LOCAL but ${info.host} is not this device — requests and screenshots would leave the phone. Consider CLOUD."
+            kind == ProviderProfile.Kind.CLOUD && info.isLoopback ->
+                "Marked CLOUD but ${info.host} is this device — LOCAL would skip the consent step."
+            else -> null
+        }
+    }
+
+    /** Null when the profile may be activated; otherwise the reason to show. */
+    fun canActivate(profile: ProviderProfile, localOnly: Boolean): String? {
+        if (profile.kind == ProviderProfile.Kind.CLOUD && localOnly) {
+            return "Local-only models is ON — turn it off first to activate a cloud provider."
+        }
+        return null
+    }
+
+    /**
+     * Consent survives an edit only when the destination kind is unchanged;
+     * changing kind is a different destination, so consent restarts off (D7).
+     */
+    fun consentAfterEdit(previous: ProviderProfile?, newKind: ProviderProfile.Kind): Boolean =
+        previous != null && previous.kind == newKind && previous.screenshotsConsented
+}

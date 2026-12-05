@@ -1,8 +1,38 @@
+import org.gradle.testing.jacoco.tasks.JacocoReport
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    id("jacoco")
+}
+
+jacoco {
+    toolVersion = "0.8.11"
+}
+
+// P1-10: line coverage for the Phase-1 core packages. Input to
+// scripts/coverage_gate.py (CI-enforced >=80% on parser/policy/loop/backend).
+tasks.register<JacocoReport>("coverageReport") {
+    group = "verification"
+    description = "JaCoCo line coverage over unit tests (P1-10 gate input)."
+    dependsOn("testDebugUnitTest")
+    val kotlinClasses = layout.buildDirectory.dir("tmp/kotlin-classes/debug").get().asFile
+    classDirectories.from(
+        fileTree(kotlinClasses) {
+            exclude("**/R.class", "**/R$*.class", "**/BuildConfig.*", "**/Manifest*.*")
+        }
+    )
+    sourceDirectories.from(files("src/main/java", "src/main/kotlin"))
+    executionData.from(
+        fileTree(layout.buildDirectory.dir("jacoco").get().asFile) { include("**/*.exec") }
+    )
+    reports {
+        xml.required = true
+        html.required = true
+        csv.required = false
+    }
 }
 
 android {

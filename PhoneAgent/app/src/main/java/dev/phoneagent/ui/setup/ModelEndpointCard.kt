@@ -22,11 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.phoneagent.PhoneAgentApp
 import dev.phoneagent.data.AppSettings
-import dev.phoneagent.llm.ChatMessage
 import dev.phoneagent.llm.EndpointVerdict
-import dev.phoneagent.llm.LlmFailure
 import dev.phoneagent.llm.LocalOnlyPolicy
-import dev.phoneagent.llm.OpenAiCompatBackend
 import kotlinx.coroutines.launch
 
 /**
@@ -38,24 +35,29 @@ import kotlinx.coroutines.launch
 fun ModelEndpointCard() {
     val app = PhoneAgentApp.instance
     val settings by app.settings.settings.collectAsState(initial = AppSettings())
+    val profile by app.settings.activeProvider.collectAsState(
+        initial = dev.phoneagent.data.ProviderMigration.initialProfile(
+            settings.baseUrl, settings.modelName
+        )
+    )
     val scope = rememberCoroutineScope()
 
     var testing by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
     var ok by remember { mutableStateOf(false) }
 
-    val verdict = LocalOnlyPolicy.check(settings.baseUrl, settings.localOnly)
+    val verdict = LocalOnlyPolicy.check(profile.baseUrl, settings.localOnly)
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Model endpoint", style = MaterialTheme.typography.titleMedium)
             Text(
-                settings.baseUrl,
+                profile.baseUrl,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                "model: ${settings.modelName} · " +
+                "model: ${profile.modelName} · " +
                     if (settings.localOnly) "local-only ON" else "local-only OFF",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -92,37 +94,26 @@ fun ModelEndpointCard() {
                         testing = true
                         result = null
                         scope.launch {
-                            try {
-                                val key = app.keys.loadApiKey()
-                                val backend = OpenAiCompatBackend(
-                                    baseUrl = settings.baseUrl,
+                            // P2-2: the test uses exactly the active profile's values.
+                            val key = app.keys.loadApiKey(profile.id)
+                            when (
+                                val outcome = dev.phoneagent.llm.EndpointTester.test(
+                                    baseUrl = profile.baseUrl,
+                                    modelName = profile.modelName,
+                                    localOnly = settings.localOnly,
                                     apiKey = key,
-                                    modelName = settings.modelName,
-                                    localOnly = settings.localOnly
                                 )
-                                val response = backend.complete(
-                                    messages = listOf(
-                                        ChatMessage.user("Reply with the single word: ok")
-                                    ),
-                                    temperature = 0.0,
-                                    maxTokens = 8
-                                )
-                                val text = response.choices.firstOrNull()?.message?.content
-                                ok = text != null
-                                result = if (text != null) {
-                                    "Connected. Model replied: ${text.trim().take(60)}"
-                                } else {
-                                    "Reached the server, but it returned no choices."
+                            ) {
+                                is dev.phoneagent.llm.EndpointTester.Outcome.Connected -> {
+                                    ok = true
+                                    result = "Connected. Model replied: ${outcome.reply}"
                                 }
-                            } catch (e: LlmFailure) {
-                                ok = false
-                                result = e.message
-                            } catch (e: Exception) {
-                                ok = false
-                                result = "Unexpected error: ${e.message}"
-                            } finally {
-                                testing = false
+                                is dev.phoneagent.llm.EndpointTester.Outcome.Unreachable -> {
+                                    ok = false
+                                    result = outcome.message
+                                }
                             }
+                            testing = false
                         }
                     }
                 ) { Text("Test connection") }

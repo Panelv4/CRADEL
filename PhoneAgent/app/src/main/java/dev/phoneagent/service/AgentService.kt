@@ -111,10 +111,16 @@ class AgentService : Service() {
         }
 
         scope.launch {
-            val settings: AppSettings = PhoneAgentApp.instance.settings.settings.first()
-            val key = PhoneAgentApp.instance.keys.loadApiKey()
+            val repo = PhoneAgentApp.instance.settings
+            // P2-1: the registry is the source of truth for endpoint/model; the legacy
+            // single slot seeds it on first run (migration is behavior-preserving).
+            repo.ensureProviders()
+            val settings: AppSettings = repo.settings.first()
+            val active = repo.activeProvider.first()
+            val effective = settings.copy(baseUrl = active.baseUrl, modelName = active.modelName)
+            val key = PhoneAgentApp.instance.keys.loadApiKey(active.id)
 
-            if (LocalOnlyPolicy.check(settings.baseUrl, settings.localOnly) is
+            if (LocalOnlyPolicy.check(effective.baseUrl, effective.localOnly) is
                 dev.phoneagent.llm.EndpointVerdict.Blocked
             ) {
                 updateNotification("Endpoint blocked by settings")
@@ -124,10 +130,10 @@ class AgentService : Service() {
 
             // The policy engine is rebuilt per run so a settings change takes effect next run.
             AppPolicyEngine.configure(
-                AppPolicyEngine.configFrom(settings)
+                AppPolicyEngine.configFrom(effective)
             )
             AgentRuntime.policy = AppPolicyEngine
-            AgentRuntime.start(this@AgentService, task, settings, key)
+            AgentRuntime.start(this@AgentService, task, effective, key, provider = active)
         }
     }
 
@@ -135,6 +141,7 @@ class AgentService : Service() {
         val line = when {
             snapshot.status == dev.phoneagent.agent.RunStatus.AWAITING_MODEL -> "Thinking…"
             snapshot.status == dev.phoneagent.agent.RunStatus.ACTING -> "Acting…"
+            snapshot.status == dev.phoneagent.agent.RunStatus.RECOVERING -> "Recovering…"
             snapshot.lastThought != null -> snapshot.lastThought.take(80)
             else -> "Step ${snapshot.stepCount}"
         }
@@ -142,8 +149,11 @@ class AgentService : Service() {
         updateNotification(
             when (snapshot.status) {
                 dev.phoneagent.agent.RunStatus.DONE -> "Done"
+                dev.phoneagent.agent.RunStatus.UNVERIFIED -> "Done (unverified)"
                 dev.phoneagent.agent.RunStatus.FAILED -> "Failed"
                 dev.phoneagent.agent.RunStatus.STOPPED -> "Stopped by you"
+                dev.phoneagent.agent.RunStatus.INTERRUPTED -> "Interrupted"
+                dev.phoneagent.agent.RunStatus.TIMED_OUT -> "Timed out"
                 else -> "Step ${snapshot.stepCount}: $line"
             }
         )

@@ -99,4 +99,20 @@ class ShizukuPolicyTest {
     fun `unresolved package means no shell command`() {
         assertTrue(ShizukuPolicy.fromAction(Action.OpenApp("Nothing"), null) == null)
     }
+
+    @Test
+    fun `enter maps to the fixed keyevent argv and nothing else does`() {
+        assertEquals(
+            listOf("input", "keyevent", "66"),
+            ok(ShizukuPolicy.validateKeyEvent("enter")).argv
+        )
+        assertEquals(
+            listOf("input", "keyevent", "66"),
+            ok(ShizukuPolicy.validateKeyEvent("ENTER")).argv
+        )
+        listOf("power", "1; reboot", "$(reboot)", "delete").forEach { key ->
+            val reason = rejected(ShizukuPolicy.validateKeyEvent(key))
+            assertTrue(reason, reason.contains("not allowed"))
+        }
+    }
 }

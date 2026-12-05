@@ -38,6 +38,13 @@ fun interface ScreenObserver {
 /** Performs an action and returns a human-readable result line. */
 fun interface ActionRunner {
     suspend fun run(action: Action): String
+
+    /**
+     * Audit label of the most recent policy decision this runner made
+     * ("allow" / "deny" / "approval:granted" / "approval:denied" / "dry-run" / …).
+     * Default null so plain test doubles stay one-method fakes.
+     */
+    fun lastPolicyDecision(): String? = null
 }
 
 /** Everything the loop needs from settings, snapshotted at run start. */
@@ -53,10 +60,27 @@ data class LoopConfig(
     /** Sampling temperature; profiles lower it for small models. */
     val temperature: Double = 0.2,
     /** Output token budget for one JSON action (thought + action + params). */
-    val maxOutputTokens: Int = 400
+    val maxOutputTokens: Int = 400,
+    /**
+     * Server context window the requests must fit into (llama.cpp `-c`, kept in sync by
+     * [dev.phoneagent.data.AppSettings.contextWindow]). Requests that would overflow it are
+     * refused with INSUFFICIENT_CONTEXT before they are sent.
+     */
+    val contextWindow: Int = 8192
 )
 
-enum class RunStatus { IDLE, RUNNING, AWAITING_MODEL, ACTING, PAUSED, DONE, FAILED, STOPPED }
+/**
+ * Run state machine (master prompt §6, mapped onto the states this app can actually enter):
+ * IDLE = NOT_STARTED, RUNNING/AWAITING_MODEL/ACTING/PAUSED = running phases,
+ * DONE = SUCCEEDED, FAILED, STOPPED = user cancel, plus the P1-6 taxonomy additions:
+ * RECOVERING (an active recovery-ladder remedy), TIMED_OUT (model or run budget),
+ * UNVERIFIED (success claimed without a confirmed final screen change),
+ * INTERRUPTED (cancelled without a user STOP, e.g. service teardown).
+ */
+enum class RunStatus {
+    IDLE, RUNNING, AWAITING_MODEL, ACTING, PAUSED,
+    DONE, FAILED, STOPPED, RECOVERING, TIMED_OUT, UNVERIFIED, INTERRUPTED
+}
 
 /** Why a run ended, in terms a user can act on. */
 sealed interface RunOutcome {
@@ -64,7 +88,28 @@ sealed interface RunOutcome {
     data class Failed(val reason: String) : RunOutcome
     data object StoppedByUser : RunOutcome
     data class Aborted(val reason: String) : RunOutcome
+    /** The model request or the run budget ran out of time. */
+    data class TimedOut(val reason: String) : RunOutcome
 }
+
+/**
+ * Terminal status for an outcome — pure so the taxonomy is exhaustively unit-tested
+ * (no error path may return an unmapped status). [lastStepVerified] is the `verified`
+ * flag of the last executed step; null means nothing was ever executed.
+ */
+fun statusForOutcome(outcome: RunOutcome, lastStepVerified: Boolean?): RunStatus =
+    when (outcome) {
+        is RunOutcome.Success ->
+            if (lastStepVerified == false) RunStatus.UNVERIFIED else RunStatus.DONE
+        is RunOutcome.Failed -> RunStatus.FAILED
+        is RunOutcome.TimedOut -> RunStatus.TIMED_OUT
+        is RunOutcome.Aborted -> RunStatus.FAILED
+        RunOutcome.StoppedByUser -> RunStatus.STOPPED
+    }
+
+/** Mid-run status: RECOVERING while a recovery-ladder remedy is in effect. */
+fun stepStatus(recoveryActive: Boolean): RunStatus =
+    if (recoveryActive) RunStatus.RECOVERING else RunStatus.RUNNING
 
 /** One completed step, kept for the live view, the audit log and history compaction. */
 data class StepRecord(
@@ -84,6 +129,35 @@ data class StepRecord(
     val parsedJson: String? = null,
     /** finish_reason reported by the server for this step's reply (stop/length/…). */
     val finishReason: String? = null,
+    /** Which constraint rung actually went on the wire for this step (§19.1). */
+    val rung: String? = null,
+    /** Policy decision label for the executed action (allow/deny/approval:granted/…). */
+    val policyDecision: String? = null,
+    /** Estimated total request tokens from the context pre-flight (text+image+reply). */
+    val contextContractTokens: Int? = null,
+    /** True when this step reached execution (false = dry-run). */
+    val executionStarted: Boolean = false,
+    /** True when a post-action observation was obtained (the screen settled enough to read). */
+    val settled: Boolean = false,
+    /** True when the post-action observation proved an effect (screen/package changed). */
+    val verified: Boolean = false,
+    /** Index of an earlier step that did the same action on the same screen, if any. */
+    val retryOf: Int? = null,
+    /** Malformed-reply retries this step consumed before a valid action appeared. */
+    val attemptRetries: Int = 0,
+    /** Model-request wall-clock budget for this step (ms). */
+    val budgetMs: Long? = null,
+    /** Per-stage latencies for this step's request (ms): capture/encode/serialize/model/…. */
+    val latenciesMs: Map<String, Long>? = null,
+    /** sha-256 prefix of the exact request body sent for this step (never the body itself). */
+    val requestHash: String? = null,
+    /** Size in characters of the exact request body sent for this step. */
+    val requestChars: Int? = null,
+    /**
+     * Exact request body with image data-URLs redacted and a size cap — messages, params
+     * and constraints verbatim; no credentials (they travel in the Authorization header).
+     */
+    val requestBodyRedacted: String? = null,
     /** Whether grammar/response_format constraints were actually attached to this request. */
     val constraintsSent: Boolean? = null
 )
@@ -212,7 +286,8 @@ data class RunSnapshot(
 
     val isActive: Boolean
         get() = status == RunStatus.RUNNING || status == RunStatus.AWAITING_MODEL ||
-            status == RunStatus.ACTING || status == RunStatus.PAUSED
+            status == RunStatus.ACTING || status == RunStatus.PAUSED ||
+            status == RunStatus.RECOVERING
 }
 
 /** A stable signature of an action, used for loop detection. */

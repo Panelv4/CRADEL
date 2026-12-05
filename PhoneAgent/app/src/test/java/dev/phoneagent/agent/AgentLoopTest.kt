@@ -6,6 +6,10 @@ import dev.phoneagent.llm.ChatMessage
 import dev.phoneagent.llm.LlmBackend
 import dev.phoneagent.llm.LlmFailure
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
@@ -26,7 +30,7 @@ class AgentLoopTest {
             temperature: Double,
             maxTokens: Int
         ): ChatCompletionResponse {
-            prompts.add(messages.joinToString("\n---\n") { it.content })
+            prompts.add(messages.joinToString("\n---\n") { it.content ?: "" })
             val reply = replies.getOrElse(calls) { replies.last() }
             calls += 1
             return ChatCompletionResponse(
@@ -86,6 +90,18 @@ class AgentLoopTest {
         assertTrue(outcome is RunOutcome.Success)
         assertEquals("wifi is on", (outcome as RunOutcome.Success).summary)
         assertEquals(1, backend.calls)
+    }
+
+    @Test
+    fun `refuses before calling the model when the context cannot fit`() = runTest {
+        val backend = ScriptedBackend(listOf("""{"action":"done","params":{"summary":"x"}}"""))
+        val tinyWindow = config().copy(contextWindow = 16)
+        val outcome = AgentLoop(backend, FakeScreen(listOf("h1")), RecordingRunner(), tinyWindow).run()
+        assertTrue(outcome is RunOutcome.Failed)
+        val reason = (outcome as RunOutcome.Failed).reason
+        assertTrue(reason, reason.contains("INSUFFICIENT_CONTEXT"))
+        // The whole point of the pre-flight: no request goes out.
+        assertEquals(0, backend.calls)
     }
 
     @Test
@@ -162,6 +178,198 @@ class AgentLoopTest {
         assertTrue(runner.actions[0] is Action.TapNode)
         assertEquals(1, loop.state.value.steps.size)
         assertTrue(loop.state.value.steps[0].screenChanged)
+
+        // P1-1: the record carries the full audit contract.
+        val r = loop.state.value.steps[0]
+        assertEquals("json_schema", r.rung)              // ScriptedBackend reports constraintsSent=true
+        assertEquals(null, r.policyDecision)             // plain fake runner has no policy layer
+        assertTrue(r.contextContractTokens != null && r.contextContractTokens!! > 0)
+        assertTrue(r.executionStarted)
+        assertTrue(r.settled)                            // verify got a post-action observation
+        assertTrue(r.verified)                           // hash changed before -> after
+        assertEquals(null, r.retryOf)                    // first time this action ran on this screen
+        assertEquals(0, r.attemptRetries)
+        assertEquals(AgentLoopOptions().modelTimeoutMs, r.budgetMs)
+        assertTrue(r.latenciesMs!!.containsKey("model"))
+        assertEquals(0, r.requestChars)                  // ScriptedBackend does not hash bodies
+        assertEquals(null, r.requestHash)
+    }
+
+    @Test
+    fun `repeat of the same action on the same screen links retry_of`() = runTest {
+        val backend = ScriptedBackend(
+            listOf(
+                tapWifi,
+                tapWifi,
+                """{"action":"done","params":{"summary":"done"}}"""
+            )
+        )
+        val loop = AgentLoop(backend, FakeScreen(listOf("h1")), RecordingRunner(), config())
+        val outcome = loop.run()
+        assertTrue(outcome is RunOutcome.Success)
+        val records = loop.state.value.steps
+        assertEquals(2, records.size)
+        assertEquals(null, records[0].retryOf)
+        assertEquals(0, records[1].retryOf)
+        // The second record still shows it is the same screen (nothing changed).
+        assertEquals(records[0].screenHash, records[1].screenHash)
+    }
+
+    @Test
+    fun `malformed retries are counted on the surviving record`() = runTest {
+        val backend = ScriptedBackend(
+            listOf(
+                "no json here",
+                """{"action":"done","params":{"summary":"ok"}}"""
+            )
+        )
+        val loop = AgentLoop(backend, FakeScreen(listOf("h1")), RecordingRunner(), config())
+        val outcome = loop.run()
+        assertTrue(outcome is RunOutcome.Success)
+        // Terminal done produces no step record; the retry count lives on the step's metrics
+        // path — assert via the only record-producing path instead: a tap after one failure.
+        val backend2 = ScriptedBackend(
+            listOf(
+                "no json here",
+                tapWifi,
+                """{"action":"done","params":{"summary":"ok"}}"""
+            )
+        )
+        val loop2 = AgentLoop(backend2, FakeScreen(listOf("h1")), RecordingRunner(), config())
+        assertTrue(loop2.run() is RunOutcome.Success)
+        val r = loop2.state.value.steps.single()
+        assertEquals(1, r.attemptRetries)
+        assertTrue(r.executionStarted)
+    }
+
+    @Test
+    fun `model request timeout ends the run as TIMED_OUT`() = runTest {
+        val slow = object : LlmBackend {
+            override suspend fun complete(
+                messages: List<ChatMessage>,
+                temperature: Double,
+                maxTokens: Int
+            ): ChatCompletionResponse {
+                delay(600_000)
+                error("unreachable in practice — the timeout must fire first")
+            }
+            override val description: String = "slow"
+        }
+        val loop = AgentLoop(
+            slow, FakeScreen(listOf("h1")), RecordingRunner(), config(),
+            options = AgentLoopOptions(modelTimeoutMs = 50)
+        )
+        val outcome = loop.run()
+        assertTrue("outcome=$outcome", outcome is RunOutcome.TimedOut)
+        assertTrue((outcome as RunOutcome.TimedOut).reason.contains("did not answer within"))
+        assertEquals(RunStatus.TIMED_OUT, loop.state.value.status)
+    }
+
+    @Test
+    fun `success without a confirmed final screen change is UNVERIFIED`() = runTest {
+        val backend = ScriptedBackend(
+            listOf(tapWifi, """{"action":"done","params":{"summary":"wifi is on"}}""")
+        )
+        // Same hash before and after every action: the claimed effect was never observed.
+        val loop = AgentLoop(backend, FakeScreen(listOf("same")), RecordingRunner(), config())
+        val outcome = loop.run()
+        assertTrue(outcome is RunOutcome.Success)
+        assertEquals(RunStatus.UNVERIFIED, loop.state.value.status)
+    }
+
+    @Test
+    fun `package or activity change alone counts as a verified effect`() = runTest {
+        // Same tree text and hash; only the package/activity moves (e.g. a drill-down
+        // whose text happens to collide) — the verify step must still see the effect.
+        var reads = 0
+        val observer = ScreenObserver {
+            reads += 1
+            Observation(
+                packageName = if (reads == 1) "com.android.settings" else "com.android.network",
+                activityName = if (reads == 1) "Settings" else "WifiSettings",
+                treeText = "n0 Screen \"Settings\"",
+                hash = "same-hash",
+                nodeCount = 1,
+                truncated = false
+            )
+        }
+        val backend = ScriptedBackend(
+            listOf(tapWifi, """{"action":"done","params":{"summary":"opened wifi"}}""")
+        )
+        val loop = AgentLoop(backend, observer, RecordingRunner(), config())
+        val outcome = loop.run()
+        assertTrue(outcome is RunOutcome.Success)
+        val step = loop.state.value.steps.single()
+        assertTrue("step=$step", step.verified)
+        // Verified final step => plain DONE, not UNVERIFIED.
+        assertEquals(RunStatus.DONE, loop.state.value.status)
+        // The result line names the change for the audit and the model's history.
+        assertTrue(step.result, step.result.contains("| screen:"))
+        assertTrue(step.result, step.result.contains("layout reordered") || step.result.contains("no text diff"))
+    }
+
+    @Test
+    fun `node-level text diff lands in the step result`() = runTest {
+        val treeBefore = "n0 Screen \"Settings\"\nn1 Toggle \"Wi-Fi\" off"
+        val treeAfter = "n0 Screen \"Settings\"\nn1 Toggle \"Wi-Fi\" on"
+        var reads = 0
+        val observer = ScreenObserver {
+            reads += 1
+            Observation(
+                packageName = "com.android.settings",
+                activityName = "Settings",
+                treeText = if (reads == 1) treeBefore else treeAfter,
+                hash = if (reads == 1) "h-before" else "h-after",
+                nodeCount = 2,
+                truncated = false
+            )
+        }
+        val backend = ScriptedBackend(
+            listOf(tapWifi, """{"action":"done","params":{"summary":"wifi toggled"}}""")
+        )
+        val loop = AgentLoop(backend, observer, RecordingRunner(), config())
+        assertTrue(loop.run() is RunOutcome.Success)
+        val step = loop.state.value.steps.single()
+        assertTrue(step.verified)
+        assertTrue("result=${step.result}", step.result.contains("new:"))
+        assertTrue("result=${step.result}", step.result.contains("Wi-Fi"))
+    }
+
+    @Test
+    fun `external cancellation is INTERRUPTED while a user stop is STOPPED`() = runTest {
+        fun hangingLoop(stopRequested: () -> Boolean) = AgentLoop(
+            object : LlmBackend {
+                override suspend fun complete(
+                    messages: List<ChatMessage>,
+                    temperature: Double,
+                    maxTokens: Int
+                ): ChatCompletionResponse {
+                    delay(600_000)
+                    error("never reached")
+                }
+                override val description: String = "hang"
+            },
+            FakeScreen(listOf("h1")),
+            RecordingRunner(),
+            config(),
+            options = AgentLoopOptions(stopRequested = stopRequested)
+        )
+
+        // No STOP switch: the cancel came from outside (service teardown).
+        val external = hangingLoop { false }
+        val job1 = launch { external.run() }
+        advanceTimeBy(1_000)
+        job1.cancelAndJoin()
+        assertEquals(RunOutcome.StoppedByUser, external.state.value.outcome)
+        assertEquals(RunStatus.INTERRUPTED, external.state.value.status)
+
+        // STOP switch down: the cancel is the user's decision.
+        val userStop = hangingLoop { true }
+        val job2 = launch { userStop.run() }
+        advanceTimeBy(1_000)
+        job2.cancelAndJoin()
+        assertEquals(RunOutcome.StoppedByUser, userStop.state.value.outcome)
+        assertEquals(RunStatus.STOPPED, userStop.state.value.status)
     }
 
     @Test
@@ -176,19 +384,37 @@ class AgentLoopTest {
     }
 
     @Test
-    fun `aborts on the same action against the same screen`() = runTest {
-        val backend = ScriptedBackend(listOf(tapWifi))
+    fun `repeated_action_triggers_recovery_not_infinite_loop`() = runTest {
+        // Master prompt §30: the same action on the same screen must climb the recovery
+        // ladder (shorter prompt -> re-observe -> ask the human) and END — never loop.
+        val backend = ScriptedBackend(listOf(tapWifi)) // replays the same tap forever
         val runner = RecordingRunner()
-        val outcome = AgentLoop(
+        val loop = AgentLoop(
             backend,
             FakeScreen(listOf("stuck", "stuck")),
             runner,
-            config(steps = 20)
-        ).run()
-        assertTrue(outcome is RunOutcome.Aborted)
-        assertTrue((outcome as RunOutcome.Aborted).reason.contains("Loop detected"))
-        // Aborted on the 3rd attempt, before executing it.
-        assertEquals(2, runner.actions.size)
+            config(steps = 50)
+        )
+        val outcome = loop.run()
+
+        // T3 stops the run by handing it to the human (not an abort, not a loop).
+        assertTrue("outcome=$outcome", outcome is RunOutcome.Failed)
+        val reason = (outcome as RunOutcome.Failed).reason
+        assertTrue(reason, reason.contains("needs your input"))
+
+        // Executions are bounded: counts 1..4 run, the 5th proposal triggers T3.
+        assertEquals(4, runner.actions.size)
+        // One request per step — five steps, then the ladder ends it.
+        assertEquals(5, backend.calls)
+
+        // T1 is visible on the record of the step where the ladder escalated.
+        val records = loop.state.value.steps
+        assertEquals(4, records.size)
+        val t1 = records[2].modelError
+        assertTrue("modelError=$t1", t1 != null && t1.contains("shorter prompt"))
+        // retry_of links the repeats for the audit.
+        assertEquals(null, records[0].retryOf)
+        assertEquals(0, records[1].retryOf)
     }
 
     @Test
@@ -317,8 +543,10 @@ class AgentLoopTest {
             options = AgentLoopOptions(modelTimeoutMs = 100)
         )
         val outcome = loop.run()
-        assertTrue(outcome is RunOutcome.Failed)
-        assertTrue((outcome as RunOutcome.Failed).reason.contains("did not answer within"))
+        // P1-6 taxonomy: a request timeout is TIMED_OUT, not a generic failure.
+        assertTrue(outcome is RunOutcome.TimedOut)
+        assertTrue((outcome as RunOutcome.TimedOut).reason.contains("did not answer within"))
+        assertEquals(RunStatus.TIMED_OUT, loop.state.value.status)
         assertEquals(1, slow.calls)
         assertEquals(1, loop.state.value.metrics.timeouts)
     }
@@ -502,7 +730,7 @@ class AgentLoopTest {
                 maxTokens: Int
             ): ChatCompletionResponse {
                 textCalls += 1
-                textPrompt = messages.last().content
+                textPrompt = messages.last().content ?: ""
                 return ChatCompletionResponse(
                     choices = listOf(
                         ChatCompletionResponse.Choice(

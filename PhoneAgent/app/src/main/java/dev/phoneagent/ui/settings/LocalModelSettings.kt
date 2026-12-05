@@ -134,7 +134,7 @@ fun LocalModelSettings(settings: AppSettings) {
             val steps = TermuxGuide.fullSetup(
                 port = port,
                 modelFile = "/sdcard/Download/model.gguf",
-                contextSize = 4096,
+                contextSize = settings.contextWindow,
                 threads = 4,
                 jinja = !settings.grammarConstrained
             )
@@ -168,7 +168,7 @@ fun LocalModelSettings(settings: AppSettings) {
                     TermuxGuide.startCommand(
                         port = port,
                         modelFile = "/sdcard/Download/model.gguf",
-                        contextSize = 4096,
+                        contextSize = settings.contextWindow,
                         threads = 4,
                         mmproj = "/sdcard/Download/mmproj.gguf",
                         jinja = !settings.grammarConstrained

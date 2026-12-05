@@ -210,6 +210,9 @@ private fun OutcomeCard(outcome: RunOutcome) {
         is RunOutcome.Aborted -> Triple(
             "Stopped", MaterialTheme.colorScheme.error, outcome.reason
         )
+        is RunOutcome.TimedOut -> Triple(
+            "Timed out", MaterialTheme.colorScheme.error, outcome.reason
+        )
         RunOutcome.StoppedByUser -> Triple(
             "Stopped by you", MaterialTheme.colorScheme.tertiary,
             "The model request and any in-flight gesture were cancelled."
@@ -282,4 +285,8 @@ private fun statusLabel(status: RunStatus): String = when (status) {
     RunStatus.DONE -> "Done"
     RunStatus.FAILED -> "Failed"
     RunStatus.STOPPED -> "Stopped"
+    RunStatus.RECOVERING -> "Recovering"
+    RunStatus.TIMED_OUT -> "Timed out"
+    RunStatus.UNVERIFIED -> "Done (unverified)"
+    RunStatus.INTERRUPTED -> "Interrupted"
 }

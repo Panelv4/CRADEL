@@ -29,6 +29,9 @@ SOURCE=""
 SYSTEM_FILE=""
 USER_FILE=""
 
+JSON_OUT=""
+DEVICE="${DEVICE:-unknown — set DEVICE='<phone/model>' when running on the phone}"
+
 while [ $# -gt 0 ]; do
   case "$1" in
     --source) SOURCE="$2"; shift 2 ;;
@@ -37,6 +40,7 @@ while [ $# -gt 0 ]; do
     --quality) QUALITY="$2"; shift 2 ;;
     --system-file) SYSTEM_FILE="$2"; shift 2 ;;
     --user-file) USER_FILE="$2"; shift 2 ;;
+    --json-out) JSON_OUT="$2"; shift 2 ;;
     -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
     *) echo "unknown arg: $1" >&2; exit 2 ;;
   esac
@@ -46,9 +50,9 @@ done
 [ -f "$SOURCE" ] || { echo "no such file: $SOURCE" >&2; exit 2; }
 command -v python3 >/dev/null || { echo "python3 not found" >&2; exit 2; }
 
-export BASE_URL MODEL QUALITY N DIMS SOURCE SYSTEM_FILE USER_FILE
+export BASE_URL MODEL QUALITY N DIMS SOURCE SYSTEM_FILE USER_FILE JSON_OUT DEVICE
 python3 - <<'PYEOF'
-import json, os, re, sys, time, urllib.error, urllib.request
+import datetime, json, os, re, sys, time, urllib.error, urllib.request
 
 try:
     from PIL import Image
@@ -169,8 +173,19 @@ def action_of(content):
                     return None
     return None
 
+def pct(values, p):
+    """Nearest-rank percentile ceil(p/100 * n) over raw samples (same rule as
+    scripts/benchmark_report.py — never invent one for empty input)."""
+    import math
+    s = sorted(values)
+    if not s:
+        return float("nan")
+    k = max(0, min(len(s) - 1, math.ceil(p / 100.0 * len(s)) - 1))
+    return s[k]
+
 print(f"endpoint={base}/chat/completions model={model} quality={quality} n={n} dims={dims}")
 results = []
+raw_samples = {}
 all_ok = True
 for dim in dims:
     jpeg, size = resized(dim)
@@ -218,19 +233,41 @@ for dim in dims:
         else:
             all_ok = False
             print(f"  dim={dim} attempt={attempt + 1} {elapsed:7.2f}s INVALID: {content[:200]}")
+    raw_samples[str(dim)] = list(latencies)
     results.append({
         "dim": dim, "jpeg_bytes": len(jpeg), "payload_chars": payload_chars,
         "avg_s": sum(latencies) / len(latencies) if latencies else float("nan"),
         "min_s": min(latencies) if latencies else float("nan"),
         "max_s": max(latencies) if latencies else float("nan"),
+        "p50_s": pct(latencies, 50),
+        "p90_s": pct(latencies, 90),
         "accuracy": f"{correct}/{n}",
     })
 
-print("\n| longest edge | JPEG bytes | request chars | avg s | min s | max s | action accuracy |")
-print("|---:|---:|---:|---:|---:|---:|---:|")
+print("\n| longest edge | JPEG bytes | request chars | avg s | p50 s | p90 s | min s | max s | action accuracy |")
+print("|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
 for r in results:
     print(f"| {r['dim']} | {r['jpeg_bytes']} | {r['payload_chars']} | "
-          f"{r['avg_s']:.2f} | {r['min_s']:.2f} | {r['max_s']:.2f} | {r['accuracy']} |")
+          f"{r['avg_s']:.2f} | {r['p50_s']:.2f} | {r['p90_s']:.2f} | "
+          f"{r['min_s']:.2f} | {r['max_s']:.2f} | {r['accuracy']} |")
+
+json_out = os.environ.get("JSON_OUT") or ""
+if json_out:
+    payload = {
+        "meta": {
+            "generated": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "base_url": base, "model": model, "quality": quality, "n": n,
+            "device": os.environ.get("DEVICE", "unknown"),
+        },
+        "samples": raw_samples,
+        "results": results,
+    }
+    parent = os.path.dirname(json_out)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    with open(json_out, "w", encoding="utf-8") as fh:
+        json.dump(payload, fh, indent=2)
+    print(f"wrote {json_out}")
 
 sys.exit(0 if all_ok else 1)
 PYEOF

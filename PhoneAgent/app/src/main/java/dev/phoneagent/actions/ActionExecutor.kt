@@ -5,6 +5,8 @@ import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import dev.phoneagent.observation.Rect2
 import dev.phoneagent.observation.UiTreeBuilder
+import dev.phoneagent.shizuku.ShizukuPolicy
+import dev.phoneagent.shizuku.ShizukuSupport
 import kotlinx.coroutines.delay
 
 /**
@@ -118,21 +120,17 @@ class ActionExecutor(
             if (ok) return Result.Ok("scrolled ${a.nodeId} ${a.direction} x${a.amount} via ACTION_SCROLL")
         }
 
-        // Gesture fallback: a drag across the middle of the screen.
+        // Gesture fallback: a drag across the middle of the screen. The direction
+        // semantics live in ScrollGeometry so the contract is JVM-unit-tested (§30).
         val w = screenWidth()
         val h = screenHeight()
         val cx = w / 2
         val cy = h / 2
         val span = (h * 0.28).toInt()
-        val (x1, y1, x2, y2) = when (a.direction) {
-            "down" -> intArrayOf(cx, cy + span, cx, cy - span)
-            "up" -> intArrayOf(cx, cy - span, cx, cy + span)
-            "right" -> intArrayOf(cx - span, cy, cx + span, cy)
-            else -> intArrayOf(cx + span, cy, cx - span, cy)
-        }
+        val gesture = ScrollGeometry.scrollToGesture(a.direction, cx, cy, span)
         var allOk = true
         repeat(a.amount) {
-            if (!gestures.swipe(x1, y1, x2, y2, 260)) allOk = false
+            if (!gestures.swipe(gesture.x1, gesture.y1, gesture.x2, gesture.y2, 260)) allOk = false
             delay(120)
         }
         return if (allOk) Result.Ok("scrolled screen ${a.direction} x${a.amount} by drag gesture")
@@ -154,6 +152,7 @@ class ActionExecutor(
     // ---------------------------------------------------------------- global actions
 
     private fun press(button: String): Result {
+        if (button == "enter") return pressEnter()
         val globalAction = when (button) {
             "back" -> AccessibilityService.GLOBAL_ACTION_BACK
             "home" -> AccessibilityService.GLOBAL_ACTION_HOME
@@ -168,6 +167,33 @@ class ActionExecutor(
         } else {
             Result.Failed("The system refused the $button global action.")
         }
+    }
+
+    /**
+     * Enter has no GLOBAL_ACTION_* equivalent. Two explicit paths, and the result says
+     * which one fired (never a silent no-op):
+     *  1. ACTION_IME_ENTER on the focused field — the normal "type a query, hit enter" flow.
+     *  2. Shizuku `input keyevent 66` — allow-listed by ShizukuPolicy, only when granted.
+     */
+    private fun pressEnter(): Result {
+        val focused = service.rootInActiveWindow
+            ?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        // ACTION_IME_ENTER exists only as an AccessibilityAction (added API 30 = minSdk).
+        val imeEnter = AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id
+        if (focused != null && focused.performAction(imeEnter)) {
+            return Result.Ok("pressed enter (IME action on the focused field)", changedScreen = true)
+        }
+        val validation = ShizukuPolicy.validateKeyEvent("enter")
+        if (validation is ShizukuPolicy.Validation.Ok) {
+            val out = ShizukuSupport.runCommand(validation.command.argv)
+            if (out != null) {
+                return Result.Ok("pressed enter (Shizuku keyevent)", changedScreen = true)
+            }
+        }
+        return Result.Failed(
+            "Enter could not be delivered: no focused field accepted the IME action and " +
+                "Shizuku is not available. Tap the input field first, or set up Shizuku."
+        )
     }
 
     private fun openApp(target: String): Result = when (val r = launcher.resolve(target)) {

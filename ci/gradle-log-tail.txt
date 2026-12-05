@@ -1,18 +1,4 @@
 
-dev.phoneagent.observation.SetOfMarksTest > mark labels are converted into image space PASSED
-
-dev.phoneagent.observation.SetOfMarksTest > describe handles no marks PASSED
-
-dev.phoneagent.observation.SetOfMarksTest > describe maps numbers to node ids and labels PASSED
-
-dev.phoneagent.observation.SetOfMarksTest > clickable nodes are marked before plain labels PASSED
-
-dev.phoneagent.observation.SetOfMarksTest > tiny nodes are skipped PASSED
-
-dev.phoneagent.observation.UiTreeFormatterTest > hash is stable for identical trees PASSED
-
-dev.phoneagent.observation.UiTreeFormatterTest > simple class and short resource id are compact PASSED
-
 dev.phoneagent.observation.UiTreeFormatterTest > uninteresting wrappers do not add indentation PASSED
 
 dev.phoneagent.observation.UiTreeFormatterTest > null root produces an empty result PASSED
@@ -33,6 +19,14 @@ dev.phoneagent.observation.UiTreeFormatterTest > hash changes when the screen ch
 
 dev.phoneagent.observation.UiTreeFormatterTest > a deep chain of wrappers stays shallow PASSED
 
+dev.phoneagent.observation.VisionGateTest > cloud providers attach only with explicit consent PASSED
+
+dev.phoneagent.observation.VisionGateTest > matrix — four combinations, exactly two attach PASSED
+
+dev.phoneagent.observation.VisionGateTest > local providers attach without consent (consent is a cloud-only concept) PASSED
+
+dev.phoneagent.observation.VisionGateTest > blocked cloud capture explains itself and never silently attaches PASSED
+
 dev.phoneagent.policy.AppClassificationTest > ordinary apps are normal PASSED
 
 dev.phoneagent.policy.AppClassificationTest > null and empty packages do not crash PASSED
@@ -48,6 +42,8 @@ dev.phoneagent.policy.AppClassificationTest > app labels are considered too PASS
 dev.phoneagent.policy.AppClassificationTest > a brand-only package id is NOT detected - documented limitation PASSED
 
 dev.phoneagent.policy.AppClassificationTest > password managers and authenticators are caught PASSED
+
+dev.phoneagent.policy.GuardedActionRunnerTest > policy decision labels are exposed for the audit PASSED
 
 dev.phoneagent.policy.GuardedActionRunnerTest > allowed action is executed PASSED
 
@@ -141,10 +137,14 @@ dev.phoneagent.shizuku.ShizukuPolicyTest > radio toggle builds an argv list, nev
 
 dev.phoneagent.shizuku.ShizukuPolicyTest > only open_app maps to a shell command PASSED
 
+dev.phoneagent.shizuku.ShizukuPolicyTest > enter maps to the fixed keyevent argv and nothing else does PASSED
+
 dev.phoneagent.shizuku.ShizukuPolicyTest > unresolved package means no shell command PASSED
 
 dev.phoneagent.shizuku.ShizukuPolicyTest > setting values with shell syntax are rejected PASSED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796371697650.json
 
-BUILD SUCCESSFUL in 57s
-44 actionable tasks: 26 executed, 18 from cache
+> Task :app:coverageReport
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796474407340.json
+
+BUILD SUCCESSFUL in 1m 23s
+45 actionable tasks: 27 executed, 18 from cache

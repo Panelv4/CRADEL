@@ -62,6 +62,29 @@ interface LlmBackend {
     val lastConstraintsSent: Boolean
         get() = false
 
+    /**
+     * Which constraint rung the most recent request actually used (§19.1):
+     * "prompt_only" | "json_schema" | "grammar" | "grammar+json_schema".
+     */
+    val lastRung: String
+        get() = if (lastConstraintsSent) "json_schema" else "prompt_only"
+
+    /** sha-256 prefix (16 hex chars) of the exact request body just sent, when measurable. */
+    val lastRequestHash: String?
+        get() = null
+
+    /** Size in characters of the exact request body just sent (0 when not measurable). */
+    val lastRequestChars: Int
+        get() = 0
+
+    /**
+     * The exact request body just sent, with image data-URLs replaced by a placeholder
+     * and capped in size. NEVER contains credentials (the Authorization header is not
+     * part of the body) — safe to write to the audit log.
+     */
+    val lastRequestBodyRedacted: String?
+        get() = null
+
     /** Client-side JSON serialization time of the most recent request (ms). */
     val lastSerializeMs: Long?
         get() = null
@@ -88,6 +111,17 @@ class OpenAiCompatBackend(
     private val localOnly: Boolean,
     /** Optional GBNF grammar attached to every text request (opt-in; see [ActionGrammar]). */
     private val grammar: String? = null,
+    /**
+     * Send `response_format: json_schema` (AppSettings.schemaConstrained; default on).
+     * Off is the diagnostic split for the grammar-vs-schema matrix (experiment E2).
+     */
+    private val schemaEnabled: Boolean = true,
+    /**
+     * P2-5 experiment (AppSettings.toolCallsExperiment; default OFF): attach the action
+     * function as `tools[]` so the model can answer via native tool_calls. Off keeps the
+     * request byte-identical to before this field existed.
+     */
+    private val toolCallsEnabled: Boolean = false,
     readTimeoutMs: Long = 180_000,
     private val ioClient: OkHttpClient = defaultClient(readTimeoutMs)
 ) : LlmBackend {
@@ -125,8 +159,65 @@ class OpenAiCompatBackend(
         private set
 
     @Volatile
+    override var lastRung: String = "prompt_only"
+        private set
+
+    /** True when the most recent request actually carried `tools[]` (P2-5 experiment). */
+    @Volatile
+    var lastToolCallsSent: Boolean = false
+        private set
+
+    @Volatile
+    override var lastRequestHash: String? = null
+        private set
+
+    @Volatile
+    override var lastRequestChars: Int = 0
+        private set
+
+    @Volatile
+    override var lastRequestBodyRedacted: String? = null
+        private set
+
+    @Volatile
     override var lastSerializeMs: Long? = null
         private set
+
+    /** Records exactly which constraints went onto the wire (updated with constraintsSent). */
+    private fun noteConstraints(grammarActive: Boolean, schemaActive: Boolean) {
+        lastConstraintsSent = grammarActive || schemaActive
+        lastRung = when {
+            // P2-5: when tools[] went out, the request's decisive rung is tool_calls
+            lastToolCallsSent -> "tool_calls"
+            grammarActive && schemaActive -> "grammar+json_schema"
+            schemaActive -> "json_schema"
+            grammarActive -> "grammar"
+            else -> "prompt_only"
+        }
+    }
+
+    /** Identity of the exact bytes we are about to post (audit: hash + size + redacted body). */
+    private fun noteRequestBody(body: String) {
+        lastRequestChars = body.length
+        lastRequestHash = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(body.toByteArray(Charsets.UTF_8))
+            .take(8)
+            .joinToString("") { byte -> "%02x".format(byte) }
+        lastRequestBodyRedacted = redactBody(body)
+    }
+
+    private fun redactBody(body: String): String {
+        // Screenshots are the only bulk payload; their base64 must never be duplicated
+        // into the audit log (the hash already identifies the exact bytes).
+        val redacted = IMAGE_DATA_URL.replace(body) { m ->
+            "<image redacted: ${m.value.length} chars>"
+        }
+        return if (redacted.length > MAX_REDACTED_BODY_CHARS) {
+            redacted.take(MAX_REDACTED_BODY_CHARS) + "...[truncated]"
+        } else {
+            redacted
+        }
+    }
 
     /** Disables exactly the constraint the server complained about (or both if unclear). */
     private fun noteConstraintRejection(message: String) {
@@ -146,7 +237,7 @@ class OpenAiCompatBackend(
     private fun currentGrammar(): String? = if (grammarDisabled) null else grammar
 
     private fun currentSchema(): ResponseFormat? =
-        if (schemaDisabled) null else ActionJsonSchema.responseFormat()
+        if (!schemaEnabled || schemaDisabled) null else ActionJsonSchema.responseFormat()
 
     override suspend fun complete(
         messages: List<ChatMessage>,
@@ -159,13 +250,15 @@ class OpenAiCompatBackend(
             temperature = temperature,
             maxTokens = maxTokens,
             grammar = g,
-            responseFormat = rf
+            responseFormat = rf,
+            tools = if (toolCallsEnabled) listOf(ActionJsonSchema.toolDef()) else null
         )
         // The JSON schema is attached UNCONDITIONALLY (unless the server already proved it
         // cannot take it) — it must not depend on the opt-in GBNF grammar setting.
         var activeGrammar = currentGrammar()
         var activeSchema = currentSchema()
-        lastConstraintsSent = activeGrammar != null || activeSchema != null
+        lastToolCallsSent = toolCallsEnabled
+        noteConstraints(activeGrammar != null, activeSchema != null)
         return try {
             post(serialize(payload(activeGrammar, activeSchema)))
         } catch (h: LlmFailure.Http) {
@@ -180,7 +273,7 @@ class OpenAiCompatBackend(
                 noteConstraintRejection(msg)
                 activeGrammar = currentGrammar()
                 activeSchema = currentSchema()
-                lastConstraintsSent = activeGrammar != null || activeSchema != null
+                noteConstraints(activeGrammar != null, activeSchema != null)
                 post(serialize(payload(activeGrammar, activeSchema)))
             } else {
                 throw h
@@ -193,6 +286,7 @@ class OpenAiCompatBackend(
         val startedAt = System.nanoTime()
         val body = json.encodeToString(ChatCompletionRequest.serializer(), request)
         lastSerializeMs = (System.nanoTime() - startedAt) / 1_000_000
+        noteRequestBody(body)
         return body
     }
 
@@ -200,6 +294,7 @@ class OpenAiCompatBackend(
         val startedAt = System.nanoTime()
         val body = VisionJson.json.encodeToString(VisionChatRequest.serializer(), request)
         lastSerializeMs = (System.nanoTime() - startedAt) / 1_000_000
+        noteRequestBody(body)
         return body
     }
 
@@ -228,11 +323,13 @@ class OpenAiCompatBackend(
             temperature = temperature,
             maxTokens = maxTokens,
             grammar = g,
-            responseFormat = rf
+            responseFormat = rf,
+            tools = if (toolCallsEnabled) listOf(ActionJsonSchema.toolDef()) else null
         )
         var activeGrammar = currentGrammar()
         var activeSchema = currentSchema()
-        lastConstraintsSent = activeGrammar != null || activeSchema != null
+        lastToolCallsSent = toolCallsEnabled
+        noteConstraints(activeGrammar != null, activeSchema != null)
         return try {
             post(serialize(payload(activeGrammar, activeSchema)))
         } catch (h: LlmFailure.Http) {
@@ -244,7 +341,7 @@ class OpenAiCompatBackend(
                 noteConstraintRejection(msg)
                 activeGrammar = currentGrammar()
                 activeSchema = currentSchema()
-                lastConstraintsSent = activeGrammar != null || activeSchema != null
+                noteConstraints(activeGrammar != null, activeSchema != null)
                 post(serialize(payload(activeGrammar, activeSchema)))
             } else {
                 throw h
@@ -376,3 +473,7 @@ class OpenAiCompatBackend(
         }
     }
 }
+
+/** data:image payloads inside a serialized request body (redacted before audit storage). */
+private val IMAGE_DATA_URL = Regex("data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+")
+private const val MAX_REDACTED_BODY_CHARS = 32_000

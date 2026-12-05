@@ -83,7 +83,8 @@ class TermuxGuideTest {
         val without = TermuxGuide.startCommand(8080, "model.gguf", jinja = false)
         assertFalse(without.contains("--jinja"))
         assertTrue(without.contains("--host 127.0.0.1"))
-        assertTrue(without.contains("-c 4096"))
+        // Default context matches AppSettings.DEFAULT_CONTEXT_WINDOW (the pre-flight contract).
+        assertTrue(without.contains("-c 8192"))
 
         val setup = TermuxGuide.fullSetup(8080, "m.gguf", 4096, 4, jinja = false)
         assertTrue(setup.none { it.command.contains("--jinja") })

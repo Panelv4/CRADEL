@@ -112,6 +112,42 @@ class GuardedActionRunnerTest {
     }
 
     @Test
+    fun `policy decision labels are exposed for the audit`() = runTest {
+        val executed = mutableListOf<Action>()
+
+        // allow path
+        val allowed = runner(PolicyGate.Permissive, ApprovalHandler.AllowAll, executed)
+        assertEquals(null, allowed.lastPolicyDecision())
+        allowed.run(Action.Press("back"))
+        assertEquals("allow", allowed.lastPolicyDecision())
+
+        // deny path
+        val denyEverything = object : PolicyGate {
+            override fun checkScreen(observation: Observation) = ScreenDecision.Allow
+            override fun checkAction(action: Action, observation: Observation) =
+                ActionDecision.Deny(RiskClass.AUTH, "no passwords")
+        }
+        val denied = runner(denyEverything, ApprovalHandler.AllowAll, executed)
+        denied.run(Action.TypeText("secret"))
+        assertEquals("deny", denied.lastPolicyDecision())
+
+        // approval declined
+        val needsApproval = object : PolicyGate {
+            override fun checkScreen(observation: Observation) = ScreenDecision.Allow
+            override fun checkAction(action: Action, observation: Observation) =
+                ActionDecision.RequireApproval(RiskClass.FINANCIAL, "payment")
+        }
+        val declined = runner(needsApproval, ApprovalHandler.DenyAll, executed)
+        declined.run(Action.TapNode("n1"))
+        assertEquals("approval:denied", declined.lastPolicyDecision())
+
+        // approval granted
+        val granted = runner(needsApproval, ApprovalHandler.AllowAll, executed)
+        granted.run(Action.TapNode("n1"))
+        assertEquals("approval:granted", granted.lastPolicyDecision())
+    }
+
+    @Test
     fun `stop during approval prevents execution`() = runTest {
         val executed = mutableListOf<Action>()
         val needsApproval = object : PolicyGate {

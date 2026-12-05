@@ -48,11 +48,30 @@ class AppSettingsTest {
     }
 
     @Test
+    fun `context window defaults to 8192 and is clamped to the slider range`() {
+        assertEquals(8192, AppSettings().contextWindow)
+        assertEquals(8192, AppSettings().sanitized().contextWindow)
+        // Below the floor / above the ceiling both snap into range.
+        assertEquals(
+            AppSettings.CONTEXT_WINDOW_RANGE.first,
+            AppSettings(contextWindow = 128).sanitized().contextWindow
+        )
+        assertEquals(
+            AppSettings.CONTEXT_WINDOW_RANGE.last,
+            AppSettings(contextWindow = 999_999).sanitized().contextWindow
+        )
+        // The value is usable as-is after sanitize (no further rounding surprises).
+        assertEquals(4096, AppSettings(contextWindow = 4096).sanitized().contextWindow)
+    }
+
+    @Test
     fun `new inference settings default safely and survive sanitize`() {
         val defaults = AppSettings()
         assertEquals("auto", defaults.modelProfile)
         assertEquals(0, defaults.modelTimeoutSeconds)
         assertFalse(defaults.grammarConstrained)
+        // The F1 fix must stay on unless someone explicitly opts out for the E2 matrix.
+        assertTrue(defaults.schemaConstrained)
         assertEquals(ObservationMode.TEXT_ONLY, defaults.observationMode)
 
         assertEquals("auto", AppSettings(modelProfile = "bogus").sanitized().modelProfile)

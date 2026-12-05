@@ -16,13 +16,45 @@ object ChatRoles {
 @Serializable
 data class ChatMessage(
     val role: String,
-    val content: String
+    /**
+     * Nullable: OpenAI tool-calls responses carry `content: null` with the payload in
+     * [toolCalls] — required so the experiment's response shape deserializes at all.
+     * Readers use [ChatCompletionResponse.actionJsonText] (content first, tool args fallback).
+     */
+    val content: String? = null,
+    /** P2-5 experiment: present when the model answered via a tool call instead of content. */
+    @SerialName("tool_calls") val toolCalls: List<ToolCall>? = null
 ) {
     companion object {
         fun system(text: String) = ChatMessage(ChatRoles.SYSTEM, text)
         fun user(text: String) = ChatMessage(ChatRoles.USER, text)
         fun assistant(text: String) = ChatMessage(ChatRoles.ASSISTANT, text)
     }
+}
+
+/** One `tool_calls[]` entry as the OpenAI protocol defines it. */
+@Serializable
+data class ToolCall(
+    val id: String? = null,
+    val type: String? = null,
+    val function: Function? = null
+) {
+    @Serializable
+    data class Function(val name: String? = null, val arguments: String? = null)
+}
+
+/** A `tools[]` entry (function flavour) for the P2-5 native tool-calls rung. */
+@Serializable
+data class ToolDef(
+    val type: String = "function",
+    val function: FunctionDef
+) {
+    @Serializable
+    data class FunctionDef(
+        val name: String,
+        val description: String? = null,
+        val parameters: kotlinx.serialization.json.JsonObject
+    )
 }
 
 @Serializable
@@ -44,7 +76,12 @@ data class ChatCompletionRequest(
      * server-side (documented in grammars/README); sent together with [grammar] when the
      * user opts into constrained output, dropped together if the server rejects either.
      */
-    @SerialName("response_format") val responseFormat: ResponseFormat? = null
+    @SerialName("response_format") val responseFormat: ResponseFormat? = null,
+    /**
+     * P2-5 experiment (default-OFF flag): function tools for the native tool-calls rung.
+     * Null is omitted entirely, so default requests stay byte-identical.
+     */
+    val tools: List<ToolDef>? = null
 )
 
 /** OpenAI `response_format` object as llama-server documents it for /chat/completions. */
@@ -95,6 +132,18 @@ data class ChatCompletionResponse(
         @SerialName("completion_tokens") val completionTokens: Int = 0,
         @SerialName("total_tokens") val totalTokens: Int = 0
     )
+}
+
+/**
+ * The action JSON the parser should see for this response: plain `content` when the
+ * model answered in-band, else the first tool call's `function.arguments`
+ * (P2-5 experiment). Null when neither carries a payload.
+ */
+fun ChatCompletionResponse.actionJsonText(): String? {
+    val message = choices.firstOrNull()?.message ?: return null
+    val fromContent = message.content?.takeIf { it.isNotBlank() }
+    if (fromContent != null) return fromContent
+    return message.toolCalls?.firstOrNull()?.function?.arguments?.takeIf { it.isNotBlank() }
 }
 
 /** OpenAI-style error envelope, which most compatible servers reuse. */

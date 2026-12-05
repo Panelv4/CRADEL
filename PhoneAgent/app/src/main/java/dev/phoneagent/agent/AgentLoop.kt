@@ -5,6 +5,7 @@ import dev.phoneagent.actions.ActionParser
 import dev.phoneagent.llm.ChatMessage
 import dev.phoneagent.llm.LlmBackend
 import dev.phoneagent.llm.LlmFailure
+import dev.phoneagent.llm.actionJsonText
 import dev.phoneagent.observation.CoordinateMapper
 import dev.phoneagent.observation.NodeResolver
 import dev.phoneagent.policy.UntrustedContent
@@ -53,6 +54,12 @@ class AgentLoop(
 
         val deadline = startedAt + config.maxRuntimeMs
         val guard = LoopGuard(config.loopAbortThreshold)
+        /** First step index per (screen hash, action signature) — feeds StepRecord.retryOf. */
+        val actionFirstIndex = HashMap<String, Int>()
+        // Recovery-ladder state (§14): set when the guard escalates, applied to the NEXT
+        // request/observation, cleared when the screen verifiably changes.
+        var forceShortPrompt = false
+        var forceReobserve = false
         var stepIndex = 0
         var previousPackage: String? = null
         var unchangedStreak = 0
@@ -61,12 +68,12 @@ class AgentLoop(
             while (stepIndex < config.maxSteps) {
                 currentCoroutineContext().ensureActive()
                 if (System.currentTimeMillis() > deadline) {
-                    return finish(RunOutcome.Aborted("Runtime limit of ${config.maxRuntimeMs / 60000} min reached."))
+                    return finish(RunOutcome.TimedOut("Runtime limit of ${config.maxRuntimeMs / 60000} min reached."))
                 }
 
                 // ---- observe
-                update { it.copy(status = RunStatus.RUNNING) }
-                val before = observer.observe()
+                update { it.copy(status = stepStatus(forceShortPrompt || forceReobserve)) }
+                var before = observer.observe()
                     ?: return finish(RunOutcome.Failed("Could not read the screen (accessibility service not connected?)."))
 
                 before.screenshotError?.let { err ->
@@ -82,6 +89,23 @@ class AgentLoop(
                     )
                 }
 
+                // Recovery ladder T2: a fresh settle + snapshot before spending another
+                // request on a screen we keep failing against.
+                if (forceReobserve) {
+                    forceReobserve = false
+                    delay(options.extraSettleMs)
+                    before = observer.observe()
+                        ?: return finish(RunOutcome.Failed("Could not read the screen (accessibility service not connected?)."))
+                    if (before.isEmpty) {
+                        return finish(
+                            RunOutcome.Failed(
+                                "The screen has no readable content after re-observation. " +
+                                    "Handing control back to you."
+                            )
+                        )
+                    }
+                }
+
                 // ---- reason (with up to N retries on malformed output)
                 val injectionReport = UntrustedContent.scan(before.treeText)
                 var parsed: ActionParser.Parsed? = null
@@ -89,6 +113,10 @@ class AgentLoop(
                 var attempts = 0
                 var lastRaw: String? = null
                 var lastCandidate: String? = null
+                // P1-1 audit fields, filled during the attempt loop, read when the record
+                // for this step is built (values are from the final attempt).
+                var stepContractTokens: Int? = null
+                var stepLatencies: Map<String, Long>? = null
 
                 while (parsed == null && attempts <= config.maxRetriesPerStep) {
                     currentCoroutineContext().ensureActive()
@@ -97,8 +125,9 @@ class AgentLoop(
                     // Requirement: never resend the identical expensive image prompt. The
                     // first attempt of a step carries the screenshot; retries (same screen,
                     // same bytes) go text-only with the correction hint — the accessibility
-                    // tree is the primary source of UI state either way.
-                    val sendImage = attempts == 0 && before.hasImage &&
+                    // tree is the primary source of UI state either way. Recovery ladder T1
+                    // (forceShortPrompt) also drops history and the image for the next try.
+                    val sendImage = attempts == 0 && !forceShortPrompt && before.hasImage &&
                         !before.screenshotBase64.isNullOrBlank()
                     val promptObservation = if (sendImage) {
                         before
@@ -109,7 +138,7 @@ class AgentLoop(
                     val prompt = PromptBuilder.userPrompt(
                         task = config.task,
                         observation = promptObservation,
-                        history = historyLines(),
+                        history = if (forceShortPrompt) emptyList() else historyLines(),
                         lastError = lastError,
                         screenBudgetChars = TokenBudget.treeBudgetChars(
                             config.maxPromptChars,
@@ -127,6 +156,24 @@ class AgentLoop(
                     } else {
                         0L
                     }
+
+                    // Context contract (master prompt §13): refuse BEFORE spending a request
+                    // the server cannot hold. Text + attached image + reply reserve must fit
+                    // the configured window — a truncated system prompt (H6) shows up as a
+                    // silent behaviour change, so we fail loudly instead. Retries without the
+                    // screenshot re-check with the smaller payload.
+                    val contract = TokenBudget.contextContract(
+                        system = prompt.system,
+                        user = prompt.user,
+                        imageBytes = imageBytes,
+                        maxOutputTokens = config.maxOutputTokens,
+                        contextWindow = config.contextWindow
+                    )
+                    if (!contract.fits) {
+                        return finish(RunOutcome.Failed(contract.refusal()))
+                    }
+                    stepContractTokens = contract.totalTokens
+
                     val requestStartMs = System.currentTimeMillis()
                     val reply = try {
                         withTimeoutOrNull(options.modelTimeoutMs) {
@@ -167,8 +214,10 @@ class AgentLoop(
                                     )
                                 )
                             }
-                            throw LlmFailure.Unreachable(
-                                "The model did not answer within ${options.modelTimeoutMs / 1000}s."
+                            return finish(
+                                RunOutcome.TimedOut(
+                                    "The model did not answer within ${options.modelTimeoutMs / 1000}s."
+                                )
                             )
                         }
                     } catch (c: CancellationException) {
@@ -180,12 +229,25 @@ class AgentLoop(
                     }
 
                     // Measured per-request metrics (prompt size, wall clock, TTFB, usage,
-                    // image payload — the levers for diagnosing slow requests).
+                    // image payload — the levers for diagnosing slow requests). The same
+                    // numbers are also kept per step for the audit record (P1-1).
+                    val modelMs = System.currentTimeMillis() - requestStartMs
+                    stepLatencies = buildMap {
+                        if (attempts == 0) {
+                            put("capture", before.captureGrabMs)
+                            put("encode", before.captureEncodeMs)
+                        }
+                        backend.lastSerializeMs?.let { put("serialize", it) }
+                        put("model", modelMs)
+                        backend.lastTtfbMs?.let { put("ttfb", it) }
+                        reply.timings?.promptMs?.toLong()?.let { put("prefill", it) }
+                        reply.timings?.predictedMs?.toLong()?.let { put("generation", it) }
+                    }
                     update { s ->
                         s.copy(
                             metrics = s.metrics.plus(
                                 promptChars = prompt.estimatedChars,
-                                modelMs = System.currentTimeMillis() - requestStartMs,
+                                modelMs = modelMs,
                                 ttfbMs = backend.lastTtfbMs,
                                 completionTokens = reply.usage?.completionTokens ?: 0,
                                 promptTokens = reply.usage?.promptTokens ?: 0,
@@ -202,7 +264,8 @@ class AgentLoop(
                     // Capture the EXACT reply before parsing — raw first, extracted JSON
                     // second. Both are exposed in the run view and the audit log whether the
                     // reply parses or not (this is how format drift gets diagnosed).
-                    val content = reply.choices.firstOrNull()?.message?.content
+                    // content first; tool_calls function.arguments as the P2-5 fallback
+                    val content = reply.actionJsonText()
                     lastRaw = content?.take(4000)
                     lastCandidate = content?.let { ActionParser.extractJsonObject(it) }
                     val finishReason = backend.lastFinishReason
@@ -294,6 +357,21 @@ class AgentLoop(
                 // ---- loop detection (before acting, so we never repeat a useless action)
                 when (val verdict = guard.record(before.hash, action.signature())) {
                     is LoopGuard.Verdict.Abort -> return finish(RunOutcome.Aborted(verdict.reason))
+                    is LoopGuard.Verdict.Recover -> when (verdict.tier) {
+                        // T1: next request goes out without history or screenshot.
+                        1 -> {
+                            forceShortPrompt = true
+                            lastError = verdict.reason
+                        }
+                        // T2: next step re-observes first (T1 stays in effect).
+                        2 -> {
+                            forceShortPrompt = true
+                            forceReobserve = true
+                            lastError = verdict.reason
+                        }
+                        // T3: the ladder is exhausted — hand the decision to the human.
+                        else -> return finish(RunOutcome.Failed(verdict.reason))
+                    }
                     is LoopGuard.Verdict.Proceed -> verdict.warning?.let { lastError = it }
                 }
 
@@ -313,6 +391,8 @@ class AgentLoop(
 
                 // ---- verify
                 var changed = false
+                var settledOk = false
+                var changeDetail: String? = null
                 var afterHash = before.hash
                 if (!config.dryRun) {
                     delay(options.delayAfterActionMs)
@@ -328,14 +408,38 @@ class AgentLoop(
                         after = withTimeoutOrNull(VERIFY_TIMEOUT_MS) { observer.observe() }
                     }
                     if (after != null) {
+                        settledOk = true
                         afterHash = after.hash
+                        // P1-4: hash, package AND activity each prove an effect; the line
+                        // diff then says which node changed (node-level feedback).
                         changed = after.hash != before.hash ||
-                            (after.packageName != null && after.packageName != before.packageName)
+                            (after.packageName != null && after.packageName != before.packageName) ||
+                            (after.activityName != null && after.activityName != before.activityName)
+                        changeDetail = if (changed) {
+                            dev.phoneagent.observation.ScreenDiff
+                                .summarize(before.treeText, after.treeText)
+                        } else {
+                            null
+                        }
                     }
                 }
 
-                if (changed) guard.onScreenChanged()
+                if (changed) {
+                    guard.onScreenChanged()
+                    // Progress: the ladder resets with the screen.
+                    forceShortPrompt = false
+                    forceReobserve = false
+                }
 
+                // Retry linkage: same action on the same screen hash as an earlier step.
+                val actionKey = "${before.hash}|${action.signature()}"
+                val priorIndex = actionFirstIndex.putIfAbsent(actionKey, stepIndex)
+
+                val screenNote = if (changed) {
+                    " | screen: ${changeDetail ?: "changed (no text diff)"}"
+                } else {
+                    ""
+                }
                 val record = StepRecord(
                     index = stepIndex,
                     atMillis = System.currentTimeMillis(),
@@ -344,17 +448,30 @@ class AgentLoop(
                     thought = parsedAction.thought,
                     actionName = action.name,
                     actionDetail = action.describe(),
-                    result = if (injectionReport.isSuspicious) {
+                    result = (if (injectionReport.isSuspicious) {
                         "$resultLine [SUSPICIOUS SCREEN TEXT: ${injectionReport.describe()}]"
                     } else {
                         resultLine
-                    },
+                    }) + screenNote,
                     screenChanged = changed,
                     modelError = lastError,
                     rawModelOutput = lastRaw,
                     parsedJson = lastCandidate,
                     finishReason = backend.lastFinishReason,
-                    constraintsSent = backend.lastConstraintsSent
+                    constraintsSent = backend.lastConstraintsSent,
+                    rung = backend.lastRung,
+                    policyDecision = if (config.dryRun) "dry-run" else runner.lastPolicyDecision(),
+                    contextContractTokens = stepContractTokens,
+                    executionStarted = !config.dryRun,
+                    settled = settledOk,
+                    verified = changed,
+                    retryOf = priorIndex,
+                    attemptRetries = attempts,
+                    budgetMs = options.modelTimeoutMs,
+                    latenciesMs = stepLatencies,
+                    requestHash = backend.lastRequestHash,
+                    requestChars = backend.lastRequestChars,
+                    requestBodyRedacted = backend.lastRequestBodyRedacted
                 )
                 appendStep(record)
 
@@ -363,7 +480,7 @@ class AgentLoop(
                         steps = steps.toList(),
                         currentPackage = before.packageName,
                         lastError = null,
-                        status = RunStatus.RUNNING
+                        status = stepStatus(forceShortPrompt || forceReobserve)
                     )
                 }
 
@@ -406,20 +523,19 @@ class AgentLoop(
     }
 
     private fun finish(outcome: RunOutcome): RunOutcome {
-        val status = when (outcome) {
-            is RunOutcome.Success -> RunStatus.DONE
-            is RunOutcome.Failed -> RunStatus.FAILED
-            is RunOutcome.Aborted -> RunStatus.FAILED
-            RunOutcome.StoppedByUser -> RunStatus.STOPPED
-        }
+        val lastVerified = steps.lastOrNull { it.executionStarted }?.verified
+        val status = statusForOutcome(outcome, lastVerified)
         update { it.copy(status = status, outcome = outcome, steps = steps.toList()) }
         return outcome
     }
 
     private fun finishStopped(): RunOutcome {
+        // A cancel with the STOP switch down is the user's decision; anything else is an
+        // external interruption (service teardown) and must say so honestly.
+        val status = if (options.stopRequested()) RunStatus.STOPPED else RunStatus.INTERRUPTED
         update {
             it.copy(
-                status = RunStatus.STOPPED,
+                status = status,
                 outcome = RunOutcome.StoppedByUser,
                 steps = steps.toList()
             )
@@ -476,5 +592,11 @@ data class AgentLoopOptions(
     val screenWidthPx: Int = 0,
     val screenHeightPx: Int = 0,
     /** Extra settle time before the one re-observation of an unchanged text-mode screen. */
-    val extraSettleMs: Long = 400
+    val extraSettleMs: Long = 400,
+    /**
+     * Why the run was cancelled: true = a user STOP (status STOPPED), false = external
+     * cancellation such as service teardown (status INTERRUPTED). Injected so the loop
+     * stays free of UI/store imports and both branches stay testable.
+     */
+    val stopRequested: () -> Boolean = { false }
 )
