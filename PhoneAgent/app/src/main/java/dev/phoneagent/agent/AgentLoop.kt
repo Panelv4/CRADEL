@@ -516,7 +516,7 @@ class AgentLoop(
                 if (!config.dryRun && unchangedStreak == config.unchangedAbortStreak) {
                     return finish(
                         RunOutcome.Failed(
-                            "The screen has not changed for $unchangedAbortStreak consecutive " +
+                            "The screen has not changed for ${config.unchangedAbortStreak} consecutive " +
                                 "steps — the current approach is not working. " +
                                 "This task needs your input."
                         )
