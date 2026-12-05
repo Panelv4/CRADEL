@@ -1,6 +1,21 @@
-e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/llm/EndpointTester.kt:47:33 Argument type mismatch: actual type is 'kotlin.String?', but 'kotlin.String' was expected.
-> Task :app:compileDebugKotlin FAILED
+> Task :app:compileDebugUnitTestKotlin FAILED
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/llm/EndpointTesterTest.kt:3:8 Unresolved reference 'com'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/llm/EndpointTesterTest.kt:21:34 Unresolved reference 'HttpServer'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/llm/EndpointTesterTest.kt:35:18 Unresolved reference 'HttpServer'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/llm/EndpointTesterTest.kt:36:16 Unresolved reference 'createContext'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/llm/EndpointTesterTest.kt:36:37 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/llm/EndpointTesterTest.kt:38:33 Unresolved reference 'requestURI'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/llm/EndpointTesterTest.kt:39:33 Unresolved reference 'requestHeaders'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/llm/EndpointTesterTest.kt:40:33 Unresolved reference 'requestBody'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/llm/EndpointTesterTest.kt:42:22 Unresolved reference 'sendResponseHeaders'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/llm/EndpointTesterTest.kt:43:22 Unresolved reference 'responseBody'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/llm/EndpointTesterTest.kt:43:35 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/llm/EndpointTesterTest.kt:43:39 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/llm/EndpointTesterTest.kt:43:44 Unresolved reference 'write'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/llm/EndpointTesterTest.kt:45:16 Unresolved reference 'start'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/llm/EndpointTesterTest.kt:50:16 Unresolved reference 'stop'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/llm/EndpointTesterTest.kt:53:56 Unresolved reference 'address'.
 * What went wrong:
-Execution failed for task ':app:compileDebugKotlin'.
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugKotlin'.
-BUILD FAILED in 29s
+Execution failed for task ':app:compileDebugUnitTestKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugUnitTestKotlin'.
+BUILD FAILED in 48s
