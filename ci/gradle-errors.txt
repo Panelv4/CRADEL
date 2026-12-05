@@ -1,0 +1,16 @@
+> Task :app:compileDebugUnitTestKotlin FAILED
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/AgentLoopTest.kt:33:60 Argument type mismatch: actual type is 'kotlin.String?', but 'kotlin.CharSequence' was expected.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/AgentLoopTest.kt:733:30 Assignment type mismatch: actual type is 'kotlin.String?', but 'kotlin.String' was expected.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/llm/ToolCallsExperimentTest.kt:99:46 Unresolved reference 'localPort'.
+* What went wrong:
+Execution failed for task ':app:compileDebugUnitTestKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugUnitTestKotlin'.
+BUILD FAILED in 1m 9s
+> Task :app:compileDebugUnitTestKotlin FAILED
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/AgentLoopTest.kt:33:60 Argument type mismatch: actual type is 'kotlin.String?', but 'kotlin.CharSequence' was expected.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/agent/AgentLoopTest.kt:733:30 Assignment type mismatch: actual type is 'kotlin.String?', but 'kotlin.String' was expected.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/llm/ToolCallsExperimentTest.kt:99:46 Unresolved reference 'localPort'.
+* What went wrong:
+Execution failed for task ':app:compileDebugUnitTestKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugUnitTestKotlin'.
+BUILD FAILED in 4s
