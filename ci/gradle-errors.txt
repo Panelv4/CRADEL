@@ -1,11 +1,9 @@
-> Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/ui/settings/SettingsScreen.kt:144:29 Unresolved reference 'TextButton'.
-e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/ui/settings/SettingsScreen.kt:157:33 @Composable invocations can only happen from the context of a @Composable function
-e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/ui/settings/SettingsScreen.kt:158:29 Unresolved reference 'TextButton'.
-e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/ui/settings/SettingsScreen.kt:158:75 @Composable invocations can only happen from the context of a @Composable function
-e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/ui/settings/SettingsScreen.kt:159:29 Unresolved reference 'TextButton'.
-e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/ui/settings/SettingsScreen.kt:164:33 @Composable invocations can only happen from the context of a @Composable function
+dev.phoneagent.data.ProviderTemplatesTest > validate requires label url model and a parseable url FAILED
+dev.phoneagent.data.ProviderTemplatesTest > newId never collides with existing profiles FAILED
+dev.phoneagent.data.ProviderTemplatesTest > kind warning fires only on mismatch (D17a cross-check) FAILED
+347 tests completed, 3 failed
+> Task :app:testDebugUnitTest FAILED
 * What went wrong:
-Execution failed for task ':app:compileDebugKotlin'.
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugKotlin'.
-BUILD FAILED in 36s
+Execution failed for task ':app:testDebugUnitTest'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:testDebugUnitTest'.
+BUILD FAILED in 1m 20s
