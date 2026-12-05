@@ -5,7 +5,7 @@ JPEG sizes: Pillow/LANCZOS on a deterministic synthetic 1080x2400 screen at the 
 | longest edge | quality | scaled | JPEG bytes | base64 chars | base64 ms | assemble ms |
 |---:|---:|---:|---:|---:|---:|---:|
 | 1024 | 80 | 460x1024 | 51140 | 68188 | 2 | 0 |
-| 1024 | 70 | 460x1024 | 38437 | 51252 | 1 | 0 |
+| 1024 | 70 | 460x1024 | 38437 | 51252 | 4 | 0 |
 | 768 | 80 | 345x768 | 30483 | 40644 | 1 | 0 |
 | 768 | 70 | 345x768 | 23834 | 31780 | 1 | 0 |
 | 640 | 80 | 288x640 | 20830 | 27776 | 1 | 0 |
