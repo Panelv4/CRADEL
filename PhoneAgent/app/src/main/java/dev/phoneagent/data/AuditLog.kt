@@ -87,6 +87,15 @@ class AuditLog(private val context: Context) {
         }
     }
 
+    /**
+     * P3-4: enforce retention (age window + size cap) over the audit directory.
+     * Safe to call on every service start; only classifiable files are ever removed.
+     */
+    suspend fun pruneRetention(nowMs: Long = System.currentTimeMillis()) =
+        withContext(Dispatchers.IO) {
+            runCatching { AuditRetention.prune(dir, nowMs) }.getOrDefault(emptyList())
+        }
+
     suspend fun readAll(limitLines: Int = 500): List<Entry> = withContext(Dispatchers.IO) {
         val files = dir.listFiles { f -> f.name.endsWith(".jsonl") }?.sortedBy { it.name }
             ?: return@withContext emptyList()

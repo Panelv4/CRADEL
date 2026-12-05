@@ -62,6 +62,10 @@ class AgentService : Service() {
         super.onCreate()
         createChannels()
         runStore = RunStateStore(this)
+        // P3-4: enforce audit retention once per service life (cheap; only when over cap).
+        scope.launch {
+            runCatching { dev.phoneagent.data.AuditLog(this@AgentService).pruneRetention() }
+        }
         stopJob = scope.launch {
             StopStore.stopEvents.collectLatest {
                 if (StopStore.isStopRequested()) {
