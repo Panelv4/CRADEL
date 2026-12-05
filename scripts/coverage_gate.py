@@ -20,8 +20,10 @@ from pathlib import Path
 
 # Phase-1 §13 groups: parser, policy, loop, backend — matched against JaCoCo
 # class names (slashes), longest-prefix wins so nothing is double counted.
+# Note: ActionParser lives in dev.phoneagent.actions (not ..agent); the file
+# facade class ActionParserKt is covered by the same prefix.
 GROUP_PREFIXES = {
-    "parser": ["dev/phoneagent/agent/ActionParser"],
+    "parser": ["dev/phoneagent/actions/ActionParser"],
     "loop": [
         "dev/phoneagent/agent/AgentLoop",
         "dev/phoneagent/agent/LoopGuard",
