@@ -206,11 +206,6 @@ class OpenAiCompatBackend(
         }
     }
 
-    private companion object {
-        val IMAGE_DATA_URL = Regex("data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+")
-        const val MAX_REDACTED_BODY_CHARS = 32_000
-    }
-
     /** Disables exactly the constraint the server complained about (or both if unclear). */
     private fun noteConstraintRejection(message: String) {
         val m = message.lowercase()
@@ -461,3 +456,7 @@ class OpenAiCompatBackend(
         }
     }
 }
+
+/** data:image payloads inside a serialized request body (redacted before audit storage). */
+private val IMAGE_DATA_URL = Regex("data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+")
+private const val MAX_REDACTED_BODY_CHARS = 32_000
