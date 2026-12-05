@@ -1,3 +1,2 @@
-tests=301 failures=1 errors=0 skipped=0 suites=30
-failed tests:
-  - dev.phoneagent.agent.AgentLoopTest.model timeout fails fast after a single request
+tests=301 failures=0 errors=0 skipped=0 suites=30
+all tests passed

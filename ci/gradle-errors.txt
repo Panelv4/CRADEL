@@ -1,8 +1,0 @@
-e: The daemon has terminated unexpectedly on startup attempt #1 with error code: 0. The daemon process output:
-dev.phoneagent.agent.AgentLoopTest > model timeout fails fast after a single request FAILED
-301 tests completed, 1 failed
-> Task :app:testDebugUnitTest FAILED
-* What went wrong:
-Execution failed for task ':app:testDebugUnitTest'.
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:testDebugUnitTest'.
-BUILD FAILED in 44s
