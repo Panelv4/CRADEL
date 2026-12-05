@@ -1,0 +1,12 @@
+> Task :app:compileDebugUnitTestKotlin FAILED
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/llm/BackendKindTest.kt:45:9 Name contains illegal characters: :.
+* What went wrong:
+Execution failed for task ':app:compileDebugUnitTestKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugUnitTestKotlin'.
+BUILD FAILED in 37s
+> Task :app:compileDebugUnitTestKotlin FAILED
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/test/java/dev/phoneagent/llm/BackendKindTest.kt:45:9 Name contains illegal characters: :.
+* What went wrong:
+Execution failed for task ':app:compileDebugUnitTestKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugUnitTestKotlin'.
+BUILD FAILED in 2s
