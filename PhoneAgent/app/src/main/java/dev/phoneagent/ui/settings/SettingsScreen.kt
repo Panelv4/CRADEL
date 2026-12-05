@@ -35,8 +35,10 @@ import androidx.compose.ui.unit.dp
 import dev.phoneagent.PhoneAgentApp
 import dev.phoneagent.data.AppSettings
 import dev.phoneagent.data.ObservationMode
+import dev.phoneagent.data.ProviderForm
 import dev.phoneagent.data.ProviderMigration
 import dev.phoneagent.data.ProviderProfile
+import dev.phoneagent.data.ProviderTemplates
 import dev.phoneagent.llm.EndpointVerdict
 import dev.phoneagent.llm.LocalOnlyPolicy
 import kotlinx.coroutines.launch
@@ -60,6 +62,28 @@ fun SettingsScreen() {
     var status by remember { mutableStateOf<String?>(null) }
     var loadedKeyMask by remember { mutableStateOf<String?>(null) }
 
+    // Phase 2 (P2-3): provider registry UI state.
+    val profiles by app.settings.providers.collectAsState(initial = emptyList())
+    val activeId by app.settings.activeProviderId.collectAsState(initial = ProviderProfile.DEFAULT_ID)
+    var formOpen by remember { mutableStateOf(false) }
+    var editingId by remember { mutableStateOf<String?>(null) }
+    var formLabel by remember { mutableStateOf("") }
+    var formUrl by remember { mutableStateOf("") }
+    var formModel by remember { mutableStateOf("") }
+    var formKind by remember { mutableStateOf(ProviderProfile.Kind.LOCAL) }
+    var formError by remember { mutableStateOf<String?>(null) }
+    var providerStatus by remember { mutableStateOf<String?>(null) }
+
+    fun openForm(profile: ProviderProfile?) {
+        editingId = profile?.id
+        formLabel = profile?.label ?: ""
+        formUrl = profile?.baseUrl ?: ""
+        formModel = profile?.modelName ?: ""
+        formKind = profile?.kind ?: ProviderProfile.Kind.LOCAL
+        formError = null
+        formOpen = true
+    }
+
     androidx.compose.runtime.LaunchedEffect(activeProfile.id) {
         hasKey = app.keys.hasApiKey(activeProfile.id)
         loadedKeyMask = app.keys.maskedApiKey(activeProfile.id)
@@ -75,6 +99,183 @@ fun SettingsScreen() {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("Settings", style = MaterialTheme.typography.headlineSmall)
+
+        // ---------------------------------------------------------------- providers (P2-3)
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Providers", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Shortlist templates (D3) — kind is preselected, you confirm it (D17a):",
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ProviderTemplates.ALL.forEach { template ->
+                        FilterChip(
+                            selected = false,
+                            onClick = {
+                                openForm(null)
+                                formLabel = template.label
+                                formUrl = template.baseUrl
+                                formModel = template.modelName
+                                formKind = template.kind
+                            },
+                            label = { Text(template.label) },
+                        )
+                    }
+                }
+
+                if (profiles.isEmpty()) {
+                    Text("Loading…", style = MaterialTheme.typography.bodySmall)
+                }
+                profiles.forEach { profile ->
+                    val isActive = profile.id == activeId
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            (if (isActive) "● " else "") + profile.label +
+                                if (isActive) " (active)" else "",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(
+                            "${profile.baseUrl} · ${profile.modelName} · ${profile.kind}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(
+                                enabled = !isActive,
+                                onClick = {
+                                    scope.launch {
+                                        val blocked = ProviderForm.canActivate(profile, settings.localOnly)
+                                        if (blocked != null) {
+                                            providerStatus = blocked
+                                        } else {
+                                            app.settings.setActiveProvider(profile.id)
+                                            providerStatus = null
+                                        }
+                                    }
+                                },
+                            ) { Text(if (isActive) "Active" else "Activate") }
+                            TextButton(onClick = { openForm(profile) }) { Text("Edit") }
+                            TextButton(
+                                enabled = profiles.size > 1,
+                                onClick = {
+                                    scope.launch { app.settings.removeProvider(profile.id) }
+                                },
+                            ) { Text("Delete") }
+                        }
+                        if (profile.kind == ProviderProfile.Kind.CLOUD) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Switch(
+                                    checked = profile.screenshotsConsented,
+                                    onCheckedChange = { on ->
+                                        scope.launch {
+                                            app.settings.upsertProvider(
+                                                profile.copy(screenshotsConsented = on)
+                                            )
+                                        }
+                                    },
+                                )
+                                Text(
+                                    " Send image screenshots to ${profile.label} (off by default)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                        } else {
+                            Text(
+                                "On-device endpoint — screenshots never leave the phone.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
+                providerStatus?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+
+                if (formOpen) {
+                    HorizontalDivider()
+                    OutlinedTextField(
+                        value = formLabel,
+                        onValueChange = { formLabel = it },
+                        label = { Text("Label") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = formUrl,
+                        onValueChange = { formUrl = it },
+                        label = { Text("Base URL") },
+                        placeholder = { Text("http://127.0.0.1:8080/v1") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = formModel,
+                        onValueChange = { formModel = it },
+                        label = { Text("Model name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ProviderProfile.Kind.entries.forEach { kind ->
+                            FilterChip(
+                                selected = formKind == kind,
+                                onClick = { formKind = kind },
+                                label = { Text(kind.name) },
+                            )
+                        }
+                    }
+                    ProviderForm.kindWarning(formKind, formUrl)?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+                    }
+                    formError?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                val error = ProviderForm.validate(formLabel, formUrl, formModel)
+                                if (error != null) {
+                                    formError = error
+                                    return@Button
+                                }
+                                scope.launch {
+                                    app.settings.ensureProviders()
+                                    val id = editingId ?: ProviderForm.newId(profiles)
+                                    val previous = profiles.firstOrNull { it.id == id }
+                                    app.settings.upsertProvider(
+                                        ProviderProfile(
+                                            id = id,
+                                            label = formLabel.trim(),
+                                            baseUrl = formUrl.trim().trimEnd('/'),
+                                            modelName = formModel.trim(),
+                                            kind = formKind,
+                                            screenshotsConsented =
+                                                ProviderForm.consentAfterEdit(previous, formKind),
+                                        )
+                                    )
+                                    formOpen = false
+                                    editingId = null
+                                    formError = null
+                                    providerStatus = null
+                                }
+                            },
+                        ) { Text(if (editingId == null) "Add provider" else "Save provider") }
+                        OutlinedButton(
+                            onClick = {
+                                formOpen = false
+                                editingId = null
+                                formError = null
+                            },
+                        ) { Text("Cancel") }
+                    }
+                } else {
+                    OutlinedButton(onClick = { openForm(null) }) { Text("Add provider") }
+                }
+            }
+        }
 
         // ---------------------------------------------------------------- endpoint
         Card(Modifier.fillMaxWidth()) {
