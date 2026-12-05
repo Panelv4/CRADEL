@@ -144,7 +144,7 @@ dev.phoneagent.shizuku.ShizukuPolicyTest > enter maps to the fixed keyevent argv
 dev.phoneagent.shizuku.ShizukuPolicyTest > unresolved package means no shell command PASSED
 
 dev.phoneagent.shizuku.ShizukuPolicyTest > setting values with shell syntax are rejected PASSED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796460540248.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796460948615.json
 
-BUILD SUCCESSFUL in 53s
+BUILD SUCCESSFUL in 59s
 44 actionable tasks: 26 executed, 18 from cache
