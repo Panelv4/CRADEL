@@ -73,6 +73,36 @@ class ObservationStrategyTest {
     }
 
     @Test
+    fun `forceRequested captures even in text-only mode (D26)`() {
+        assertTrue(
+            ObservationStrategy.shouldCaptureScreenshot(
+                ObservationMode.TEXT_ONLY, nodeCount = 50, treeText = richTree,
+                passwordFieldsPresent = false, forceRequested = true,
+            )
+        )
+        // and it does not change the unforced decision
+        assertFalse(
+            ObservationStrategy.shouldCaptureScreenshot(
+                ObservationMode.TEXT_ONLY, nodeCount = 50, treeText = richTree,
+                passwordFieldsPresent = false, forceRequested = false,
+            )
+        )
+    }
+
+    @Test
+    fun `password screen wins over forceRequested — never a capture`() {
+        for (mode in ObservationMode.entries) {
+            assertFalse(
+                "mode=$mode must not capture even when forced",
+                ObservationStrategy.shouldCaptureScreenshot(
+                    mode, nodeCount = 0, treeText = "",
+                    passwordFieldsPresent = true, forceRequested = true,
+                )
+            )
+        }
+    }
+
+    @Test
     fun `tree insufficiency thresholds are the documented ones`() {
         assertFalse(
             ObservationStrategy.treeInsufficient(

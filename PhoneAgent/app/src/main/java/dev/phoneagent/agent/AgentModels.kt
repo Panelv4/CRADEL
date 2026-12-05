@@ -306,6 +306,7 @@ fun Action.signature(): String = when (this) {
     is Action.AskUser -> "ask_user"
     is Action.Done -> "done"
     is Action.Fail -> "fail"
+    is Action.RequestScreenshot -> "request_screenshot"
 }
 
 /** Short human description of an action, for logs and the run view. */
@@ -322,4 +323,5 @@ fun Action.describe(): String = when (this) {
     is Action.AskUser -> "ask_user"
     is Action.Done -> "done"
     is Action.Fail -> "fail"
+    is Action.RequestScreenshot -> "request screenshot"
 }

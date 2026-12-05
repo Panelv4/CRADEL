@@ -40,6 +40,7 @@ object PromptBuilder {
           ask_user  {"question":"..."}                    when you need the human
           done      {"summary":"..."}                     when the task is complete
           fail      {"reason":"..."}                      when it cannot be done
+          request_screenshot {}                           ask for a fresh screenshot (next step)
 
         RULES
         1. One action per reply. "action" is a plain string. Never use Python-style calls or

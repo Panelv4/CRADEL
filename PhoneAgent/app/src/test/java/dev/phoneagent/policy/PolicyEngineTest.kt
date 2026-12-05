@@ -105,6 +105,14 @@ class PolicyEngineTest {
     }
 
     @Test
+    fun `request_screenshot needs no approval — no device effect (D26)`() {
+        assertEquals(
+            ActionDecision.Allow,
+            engine().checkAction(Action.RequestScreenshot, obs()),
+        )
+    }
+
+    @Test
     fun `typing into a password field is denied outright`() {
         val decision = engine().checkAction(
             Action.TypeText("hunter2"),

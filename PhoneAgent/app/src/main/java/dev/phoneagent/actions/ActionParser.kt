@@ -50,7 +50,8 @@ object ActionParser {
 
     val ACTION_NAMES = listOf(
         "tap", "tap_node", "swipe", "scroll", "type_text", "press",
-        "open_app", "open_url", "wait", "ask_user", "done", "fail"
+        "open_app", "open_url", "wait", "ask_user", "done", "fail",
+        "request_screenshot",
     )
 
     fun parse(raw: String?): Result {
@@ -173,6 +174,7 @@ object ActionParser {
             "fail", "abort" -> Action.Fail(
                 params.str("reason", "error", "message") ?: "The agent reported failure."
             )
+            "request_screenshot" -> Action.RequestScreenshot
             else -> null
         }
 

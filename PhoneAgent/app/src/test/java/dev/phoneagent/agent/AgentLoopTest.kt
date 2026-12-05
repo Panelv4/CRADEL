@@ -93,6 +93,31 @@ class AgentLoopTest {
     }
 
     @Test
+    fun `request_screenshot fires the capture hook and the run continues (D26)`() = runTest {
+        var requested = 0
+        val backend = ScriptedBackend(
+            listOf(
+                """{"action":"request_screenshot","params":{}}""",
+                """{"action":"done","params":{"summary":"seen"}}""",
+            )
+        )
+        val runner = RecordingRunner()
+        val loop = AgentLoop(
+            backend,
+            FakeScreen(listOf("h1", "h2")),
+            runner,
+            config(),
+            options = AgentLoopOptions(onRequestScreenshot = { requested++ }),
+        )
+        val outcome = loop.run()
+        assertTrue(outcome is RunOutcome.Success)
+        assertEquals("capture hook must fire exactly once", 1, requested)
+        // the request flows through the normal step path as a recorded no-op action
+        assertTrue(runner.actions.any { it is Action.RequestScreenshot })
+        assertEquals(2, backend.calls)
+    }
+
+    @Test
     fun `refuses before calling the model when the context cannot fit`() = runTest {
         val backend = ScriptedBackend(listOf("""{"action":"done","params":{"summary":"x"}}"""))
         val tinyWindow = config().copy(contextWindow = 16)

@@ -92,6 +92,15 @@ class ActionParserTest {
     }
 
     @Test
+    fun `request_screenshot parses with empty params (D16)`() {
+        assertEquals(
+            Action.RequestScreenshot,
+            ok("""{"action":"request_screenshot","params":{}}""").action,
+        )
+        assertTrue(ActionParser.ACTION_NAMES.contains("request_screenshot"))
+    }
+
+    @Test
     fun `open_url rejects non-http schemes`() {
         assertTrue(err("""{"action":"open_url","params":{"url":"file:///etc/passwd"}}""")
             .contains("http(s)"))
