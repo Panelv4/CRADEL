@@ -53,7 +53,7 @@ jobs:
       - name: Build and test (log captured)
         run: |
           set -o pipefail
-          ./gradlew --stacktrace assembleDebug testDebugUnitTest 2>&1 | tee gradle-run.log
+          ./gradlew --stacktrace assembleDebug testDebugUnitTest coverageReport 2>&1 | tee gradle-run.log
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
@@ -94,6 +94,16 @@ jobs:
 
       # Convenience for this session: commit results/APK to the branch so they can be
       # pulled locally. Runs on failure too (test summary + error tail matter most then).
+      # P1-10: CI-enforced >=80% line coverage on parser/policy/loop/backend
+      # (JaCoCo from the coverageReport task). Fails the run below threshold.
+      - name: Coverage gate (P1-10)
+        if: always() && github.ref == 'refs/heads/arena/c81ef63b-phone-agent'
+        run: |
+          cd ..
+          python3 scripts/coverage_gate.py \
+            --xml PhoneAgent/app/build/reports/jacoco/coverageReport/coverageReport.xml \
+            --threshold 80 --enforce
+
       # P1-8: aggregate every registered suite into docs/BENCHMARKS.md with
       # device/server/model labels and honest p50/p90 (stdlib python, R5 policy
       # printed in the report header). Runs on failure too so the report shows
