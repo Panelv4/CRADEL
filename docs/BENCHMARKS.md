@@ -67,3 +67,11 @@ P2-5 G10: content-JSON vs native tool-calls arms (latency + valid-action rate) f
 Labels — device: from report meta · server: from report meta · model: from report meta
 
 **unmeasured** — report missing (`benchmark/toolcall-benchmark.md`); run the gradle benchmark tests to generate it.
+
+### on-device-gate
+
+D4 engine benchmark gate: candidates vs Termux-loopback baseline (speed, TTFT, RSS, action parity). Spec in docs/ON_DEVICE_GATE.md. Unmeasured until a device run exists.
+
+Labels — device: from report meta · server: in-process engine · model: from report meta
+
+**unmeasured** — report missing (`benchmark/on-device-gate.md`); run the gradle benchmark tests to generate it.

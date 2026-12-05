@@ -60,6 +60,18 @@
         "server": "from report meta",
         "model": "from report meta"
       }
+    },
+    {
+      "id": "on-device-gate",
+      "kind": "markdown",
+      "report": "benchmark/on-device-gate.md",
+      "unit": "tok/s",
+      "description": "D4 engine benchmark gate: candidates vs Termux-loopback baseline (speed, TTFT, RSS, action parity). Spec in docs/ON_DEVICE_GATE.md. Unmeasured until a device run exists.",
+      "labels": {
+        "device": "from report meta",
+        "server": "in-process engine",
+        "model": "from report meta"
+      }
     }
   ]
 }
