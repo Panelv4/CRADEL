@@ -39,7 +39,7 @@ class AuditJsonTest {
         latenciesMs = linkedMapOf("capture" to 12L, "model" to 345L),
         requestHash = "deadbeefcafe0001",
         requestChars = 2_048,
-        requestBodyRedacted = """{"model":"m","messages":[{"role":"user","content":"hi"}]}"""
+        requestBodyRedacted = "model=m messages=hi"
     )
 
     @Test
@@ -73,7 +73,7 @@ class AuditJsonTest {
         assertTrue(json.contains("\"budget_ms\":120000"))
         assertTrue(json.contains("\"req_hash\":\"deadbeefcafe0001\""))
         assertTrue(json.contains("\"req_chars\":2048"))
-        assertTrue(json.contains("\"request_body\":{\"model\":\"m\""))
+        assertTrue(json.contains("\"request_body\":\"model=m messages=hi\""))
     }
 
     @Test
