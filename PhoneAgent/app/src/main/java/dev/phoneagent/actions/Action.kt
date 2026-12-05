@@ -61,6 +61,15 @@ sealed interface Action {
     data class Fail(val reason: String) : Action {
         override val name = "fail"
     }
+
+    /**
+     * P5-3 (D16/D26): ask for a fresh screenshot in the NEXT observation — the
+     * TEXT_ONLY escape hatch. Not a device action: nothing is tapped or changed;
+     * capture still obeys the password-screen gate and the P2-4 consent gate.
+     */
+    data object RequestScreenshot : Action {
+        override val name = "request_screenshot"
+    }
 }
 
 /** Bounds-checked text for a node's on-screen box. */

@@ -50,7 +50,14 @@ class AgentLoop(
 
     suspend fun run(): RunOutcome {
         startedAt = System.currentTimeMillis()
-        update { it.copy(status = RunStatus.RUNNING, startedAtMillis = startedAt, task = config.task) }
+        update {
+            it.copy(
+                status = RunStatus.RUNNING,
+                startedAtMillis = startedAt,
+                task = config.task,
+                maxSteps = config.maxSteps,
+            )
+        }
 
         val deadline = startedAt + config.maxRuntimeMs
         val guard = LoopGuard(config.loopAbortThreshold)
@@ -351,6 +358,9 @@ class AgentLoop(
                     is Action.AskUser -> return finish(
                         RunOutcome.Failed("The agent needs input: ${action.question}")
                     )
+                    // P5-3: not terminal — ask for a forced capture, then flow through
+                    // guard/act/verify like any other step (executor is a no-op).
+                    is Action.RequestScreenshot -> options.onRequestScreenshot()
                     else -> Unit
                 }
 
@@ -598,5 +608,11 @@ data class AgentLoopOptions(
      * cancellation such as service teardown (status INTERRUPTED). Injected so the loop
      * stays free of UI/store imports and both branches stay testable.
      */
-    val stopRequested: () -> Boolean = { false }
+    val stopRequested: () -> Boolean = { false },
+    /**
+     * P5-3 (D26): the model asked for a fresh screenshot — the runtime force-captures
+     * once (password gate + VisionGate still apply). Injected so the loop stays free
+     * of Android imports and the hook stays testable.
+     */
+    val onRequestScreenshot: () -> Unit = {}
 )

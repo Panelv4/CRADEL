@@ -273,6 +273,8 @@ data class RunSnapshot(
     val metrics: RunMetrics = RunMetrics(),
     /** Most recent raw model reply (pre-parse), exposed for diagnosis in the run view. */
     val lastRawModelOutput: String? = null,
+    /** P5-1 (G8): step budget for this run, filled from LoopConfig — drives the ETA projection. */
+    val maxSteps: Int = 0,
     /** Most recent JSON object extracted from the reply, when one existed. */
     val lastParsedJson: String? = null,
     /** finish_reason of the most recent reply — "stop" proves the model ended on its own. */
@@ -304,6 +306,7 @@ fun Action.signature(): String = when (this) {
     is Action.AskUser -> "ask_user"
     is Action.Done -> "done"
     is Action.Fail -> "fail"
+    is Action.RequestScreenshot -> "request_screenshot"
 }
 
 /** Short human description of an action, for logs and the run view. */
@@ -320,4 +323,5 @@ fun Action.describe(): String = when (this) {
     is Action.AskUser -> "ask_user"
     is Action.Done -> "done"
     is Action.Fail -> "fail"
+    is Action.RequestScreenshot -> "request screenshot"
 }

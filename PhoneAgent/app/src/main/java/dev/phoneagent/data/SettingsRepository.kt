@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import dev.phoneagent.llm.BackendKind
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -45,7 +46,10 @@ class SettingsRepository(private val context: Context) {
             grammarConstrained = prefs[KEY_GRAMMAR] ?: false,
             schemaConstrained = prefs[KEY_SCHEMA] ?: true,
             contextWindow = prefs[KEY_CONTEXT_WINDOW] ?: AppSettings.DEFAULT_CONTEXT_WINDOW,
-            toolCallsExperiment = prefs[KEY_TOOL_CALLS_EXPERIMENT] ?: false
+            toolCallsExperiment = prefs[KEY_TOOL_CALLS_EXPERIMENT] ?: false,
+            backendKind = prefs[KEY_BACKEND_KIND]
+                ?.let { name -> BackendKind.entries.firstOrNull { it.name == name } }
+                ?: BackendKind.LLAMA_SERVER
         )
     }
 
@@ -159,7 +163,10 @@ class SettingsRepository(private val context: Context) {
                 grammarConstrained = prefs[KEY_GRAMMAR] ?: false,
                 schemaConstrained = prefs[KEY_SCHEMA] ?: true,
                 contextWindow = prefs[KEY_CONTEXT_WINDOW] ?: AppSettings.DEFAULT_CONTEXT_WINDOW,
-                toolCallsExperiment = prefs[KEY_TOOL_CALLS_EXPERIMENT] ?: false
+                toolCallsExperiment = prefs[KEY_TOOL_CALLS_EXPERIMENT] ?: false,
+                backendKind = prefs[KEY_BACKEND_KIND]
+                    ?.let { name -> BackendKind.entries.firstOrNull { it.name == name } }
+                    ?: BackendKind.LLAMA_SERVER
             )
             val next = transform(current).sanitized()
             prefs[KEY_BASE_URL] = next.baseUrl
@@ -183,6 +190,7 @@ class SettingsRepository(private val context: Context) {
             prefs[KEY_SCHEMA] = next.schemaConstrained
             prefs[KEY_CONTEXT_WINDOW] = next.contextWindow
             prefs[KEY_TOOL_CALLS_EXPERIMENT] = next.toolCallsExperiment
+            prefs[KEY_BACKEND_KIND] = next.backendKind.name
         }
     }
 
@@ -208,6 +216,7 @@ class SettingsRepository(private val context: Context) {
         val KEY_SCHEMA = booleanPreferencesKey("schema_constrained")
         val KEY_CONTEXT_WINDOW = intPreferencesKey("context_window")
         val KEY_TOOL_CALLS_EXPERIMENT = booleanPreferencesKey("tool_calls_experiment")
+        val KEY_BACKEND_KIND = stringPreferencesKey("backend_kind")
         val KEY_PROVIDERS = stringPreferencesKey("providers_json")
         val KEY_ACTIVE_PROVIDER = stringPreferencesKey("active_provider_id")
     }

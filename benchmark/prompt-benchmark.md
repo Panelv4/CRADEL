@@ -8,10 +8,10 @@ on-device per run via RunMetrics and the audit log.
 
 | Scenario | System chars | User chars | Total chars | Est. tokens |
 |---|---:|---:|---:|---:|
-| first-step-small-screen | 2170 | 592 | 2762 | 691 |
-| mid-run-medium-screen | 2170 | 2631 | 4801 | 1201 |
-| late-run-large-screen | 2170 | 4521 | 6691 | 1674 |
-| vision-annotated | 2170 | 806 | 2976 | 745 |
-| retry-after-rejection | 2170 | 1434 | 3604 | 902 |
+| first-step-small-screen | 2259 | 592 | 2851 | 714 |
+| mid-run-medium-screen | 2259 | 2631 | 4890 | 1223 |
+| late-run-large-screen | 2259 | 4521 | 6780 | 1696 |
+| vision-annotated | 2259 | 806 | 3065 | 767 |
+| retry-after-rejection | 2259 | 1434 | 3693 | 924 |
 
-Fixed overhead: system prompt = 2170 chars.
+Fixed overhead: system prompt = 2259 chars.

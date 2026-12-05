@@ -25,9 +25,16 @@ object ObservationStrategy {
         mode: ObservationMode,
         nodeCount: Int,
         treeText: String,
-        passwordFieldsPresent: Boolean
+        passwordFieldsPresent: Boolean,
+        /**
+         * P5-3 (D26): the model asked via `request_screenshot`. Forces a capture in
+         * ANY mode — except a password screen, which stays an absolute no (checked
+         * first, before this flag can matter).
+         */
+        forceRequested: Boolean = false,
     ): Boolean {
         if (passwordFieldsPresent) return false
+        if (forceRequested) return true
         return when (mode) {
             ObservationMode.TEXT_ONLY -> false
             ObservationMode.VISION -> true

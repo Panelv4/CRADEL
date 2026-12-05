@@ -49,6 +49,13 @@ object AgentRuntime {
     @Volatile
     var policy: dev.phoneagent.policy.PolicyGate = dev.phoneagent.policy.PolicyGate.Permissive
 
+    /**
+     * P5-3: set by the loop's request_screenshot hook, consumed once by the next
+     * observation (password gate + VisionGate still apply to the actual capture).
+     */
+    @Volatile
+    private var forceCaptureOnce: Boolean = false
+
     private var job: Job? = null
     private var activeSettings: AppSettings? = null
 
@@ -101,11 +108,19 @@ object AgentRuntime {
 
                 // Capture per ObservationStrategy: NEVER on a password screen (hard rule),
                 // always in VISION, and in ADAPTIVE only when the tree is too thin to act on.
+                // P5-3: a request_screenshot hook force-captures ONCE — the password gate
+                // still wins (strategy), and VisionGate (R4) still gates the bytes.
+                val forceRequested = forceCaptureOnce
+                if (forceRequested) forceCaptureOnce = false
+                if (forceRequested && snapshot.passwordFieldsPresent) {
+                    shotError = "Screenshot request skipped: password screen."
+                }
                 val capture = dev.phoneagent.observation.ObservationStrategy.shouldCaptureScreenshot(
                     mode = settings.observationMode,
                     nodeCount = snapshot.nodeCount,
                     treeText = snapshot.flat.text,
-                    passwordFieldsPresent = snapshot.passwordFieldsPresent
+                    passwordFieldsPresent = snapshot.passwordFieldsPresent,
+                    forceRequested = forceRequested,
                 )
                 if (capture) {
                     // P2-4: consent gate BEFORE capture — a blocked screenshot is never
@@ -247,7 +262,8 @@ object AgentRuntime {
                 screenWidthPx = metrics.widthPixels,
                 screenHeightPx = metrics.heightPixels,
                 modelTimeoutMs = modelTimeoutMs,
-                stopRequested = { StopStore.isStopRequested() }
+                stopRequested = { StopStore.isStopRequested() },
+                onRequestScreenshot = { forceCaptureOnce = true },
             )
         )
 

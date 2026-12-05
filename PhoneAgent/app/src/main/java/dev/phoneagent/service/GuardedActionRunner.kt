@@ -99,6 +99,7 @@ class GuardedActionRunner(
         is Action.AskUser -> "ask you a question"
         is Action.Done -> "finish"
         is Action.Fail -> "give up"
+        is Action.RequestScreenshot -> "request a screenshot"
     }
 
     /** Risk shown to the user when the dialog opens; used for the heads-up notification text. */

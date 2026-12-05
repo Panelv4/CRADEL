@@ -45,6 +45,9 @@ class ActionExecutor(
         is Action.AskUser -> Result.Ok("Awaiting user input: ${action.question}")
         is Action.Done -> Result.Ok("Task finished: ${action.summary}")
         is Action.Fail -> Result.Ok("Task failed: ${action.reason}")
+        // P5-3: not a device action — the loop handles the capture via its hook;
+        // reaching the executor means the hook already fired (no gesture to run).
+        is Action.RequestScreenshot -> Result.Ok("Screenshot will be captured for the next observation")
     }
 
     // ---------------------------------------------------------------- taps and gestures

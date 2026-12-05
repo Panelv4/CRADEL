@@ -158,7 +158,10 @@ class PolicyEngine(private val config: PolicyConfig) {
             }
 
             is Action.Swipe, is Action.Scroll, is Action.Wait,
-            is Action.AskUser, is Action.Done, is Action.Fail -> Unit
+            is Action.AskUser, is Action.Done, is Action.Fail,
+            // P5-3: no device effect — BENIGN default stands; denylist/password
+            // hard denials above still apply to the screen it would capture.
+            is Action.RequestScreenshot -> Unit
         }
 
         // ---------------------------------------------------------------- decision
