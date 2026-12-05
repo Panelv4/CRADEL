@@ -217,11 +217,12 @@ class GuardedActionRunnerTest {
         val executed = mutableListOf<Action>()
         // A hostile/buggy authority says the grant does not match this action:
         // execution must not happen despite a positive human response.
+        val shared = ApprovalLedger()
         val mismatching = object : ApprovalAuthority {
             override fun begin(taskId: String, fingerprint: String, nowMs: Long) =
-                ApprovalLedger().begin(taskId, fingerprint, nowMs)
+                shared.begin(taskId, fingerprint, nowMs)
             override fun decide(approvalId: Long, granted: Boolean, source: String, nowMs: Long) =
-                ApprovalLedger().decide(approvalId, granted, source, nowMs)
+                shared.decide(approvalId, granted, source, nowMs)
             override fun claim(approvalId: Long, fingerprint: String, nowMs: Long): ClaimResult =
                 ClaimResult.Mismatched
         }
@@ -236,9 +237,10 @@ class GuardedActionRunnerTest {
     @Test
     fun `null decision from the authority is treated as denied, never as granted`() = runTest {
         val executed = mutableListOf<Action>()
+        val shared = ApprovalLedger()
         val broken = object : ApprovalAuthority {
             override fun begin(taskId: String, fingerprint: String, nowMs: Long) =
-                ApprovalLedger().begin(taskId, fingerprint, nowMs)
+                shared.begin(taskId, fingerprint, nowMs)
             override fun decide(approvalId: Long, granted: Boolean, source: String, nowMs: Long) = null
             override fun claim(approvalId: Long, fingerprint: String, nowMs: Long): ClaimResult =
                 ClaimResult.Missing
