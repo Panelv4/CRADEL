@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import dev.phoneagent.agent.AgentRuntime
+import dev.phoneagent.agent.PerfStats
 import dev.phoneagent.agent.RunOutcome
 import dev.phoneagent.agent.RunSnapshot
 import dev.phoneagent.agent.RunStatus
@@ -35,6 +36,23 @@ import dev.phoneagent.agent.StepRecord
  * Live run view: current status, the model's thoughts, every step with its verified result,
  * and a STOP that cancels the model request and any in-flight gesture.
  */
+/** D23: one honest stats line — "unmeasured" when n = 0, real ranks when n = 1+. */
+private fun perfLine(label: String, stats: PerfStats.Stats): String =
+    if (stats.n == 0) {
+        "$label: unmeasured"
+    } else {
+        "$label: n=${stats.n} p50=${stats.p50}ms p90=${stats.p90}ms avg=${stats.avg}ms"
+    }
+
+private fun formatDuration(ms: Long): String {
+    val totalSeconds = ms / 1000
+    return when {
+        totalSeconds < 60 -> "${totalSeconds}s"
+        totalSeconds < 3600 -> "${totalSeconds / 60}m ${totalSeconds % 60}s"
+        else -> "${totalSeconds / 3600}h ${(totalSeconds % 3600) / 60}m"
+    }
+}
+
 @Composable
 fun RunScreen(onBack: () -> Unit) {
     val snapshot by AgentRuntime.state.collectAsState()
@@ -100,6 +118,39 @@ fun RunScreen(onBack: () -> Unit) {
                             "   waiting for the model…"
                         } else {
                             "   performing the action…"
+                        },
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        }
+
+        // P5-1/P5-2 (G8): percentiles follow the §29 policy (D23) — unmeasured is
+        // printed as "unmeasured", never as a zero; ETA is a labeled projection (D24).
+        item {
+            val stepStats = PerfStats.of(PerfStats.stepDurationsMs(snapshot.steps))
+            val modelStats = PerfStats.of(PerfStats.modelLatenciesMs(snapshot.steps))
+            val remaining = if (snapshot.maxSteps > 0) {
+                (snapshot.maxSteps - snapshot.stepCount).coerceAtLeast(0)
+            } else {
+                0
+            }
+            val eta = if (snapshot.maxSteps > 0) {
+                PerfStats.etaMs(stepStats.p50, remaining)
+            } else {
+                null
+            }
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Performance", style = MaterialTheme.typography.labelMedium)
+                    Text(perfLine("Step duration", stepStats), style = MaterialTheme.typography.bodySmall)
+                    Text(perfLine("Model request", modelStats), style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        when {
+                            snapshot.maxSteps <= 0 -> "ETA: unmeasured (no step budget)"
+                            eta != null -> "ETA: ${formatDuration(eta)} left " +
+                                "($remaining × p50 — projection, not a measurement)"
+                            else -> "ETA: unmeasured (needs n ≥ 1 step)"
                         },
                         style = MaterialTheme.typography.bodySmall
                     )
