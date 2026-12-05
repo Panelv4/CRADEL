@@ -210,7 +210,8 @@ object AgentRuntime {
                 maxPromptChars = profile.promptBudgetChars,
                 historyKeepVerbatim = profile.historyKeepVerbatim,
                 temperature = profile.temperature,
-                maxOutputTokens = profile.outputTokenBudget
+                maxOutputTokens = profile.outputTokenBudget,
+                contextWindow = settings.contextWindow
             ),
             screenBudgetChars = profile.treeBudgetChars,
             options = AgentLoopOptions(

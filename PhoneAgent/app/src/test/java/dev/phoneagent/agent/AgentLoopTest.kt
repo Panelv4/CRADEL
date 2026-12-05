@@ -89,6 +89,18 @@ class AgentLoopTest {
     }
 
     @Test
+    fun `refuses before calling the model when the context cannot fit`() = runTest {
+        val backend = ScriptedBackend(listOf("""{"action":"done","params":{"summary":"x"}}"""))
+        val tinyWindow = config().copy(contextWindow = 16)
+        val outcome = AgentLoop(backend, FakeScreen(listOf("h1")), RecordingRunner(), tinyWindow).run()
+        assertTrue(outcome is RunOutcome.Failed)
+        val reason = (outcome as RunOutcome.Failed).reason
+        assertTrue(reason, reason.contains("INSUFFICIENT_CONTEXT"))
+        // The whole point of the pre-flight: no request goes out.
+        assertEquals(0, backend.calls)
+    }
+
+    @Test
     fun `stops on fail and explains why`() = runTest {
         val backend = ScriptedBackend(listOf("""{"action":"fail","params":{"reason":"no wifi toggle"}}"""))
         val outcome = AgentLoop(backend, FakeScreen(listOf("h1")), RecordingRunner(), config()).run()

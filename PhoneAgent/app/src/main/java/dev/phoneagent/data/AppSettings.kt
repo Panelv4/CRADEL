@@ -41,7 +41,13 @@ data class AppSettings(
      * Requires the server to run WITHOUT --jinja (llama.cpp ignores `grammar` under --jinja);
      * the Termux start command adapts automatically.
      */
-    val grammarConstrained: Boolean = false
+    val grammarConstrained: Boolean = false,
+    /**
+     * Server context window (llama.cpp `-c`) the loop's pre-flight contract checks against.
+     * Default 8192 matches the generated Termux command; if you change it in Termux, change
+     * it here too. Requests that would overflow are refused with INSUFFICIENT_CONTEXT.
+     */
+    val contextWindow: Int = DEFAULT_CONTEXT_WINDOW
 ) {
     companion object {
         /**
@@ -61,6 +67,11 @@ data class AppSettings(
         val MODEL_TIMEOUT_SECONDS_RANGE: IntRange = 0..900
         const val MIN_MODEL_TIMEOUT_SECONDS: Int = 15
 
+        /** Default context window: matches the generated Termux `-c` and the docs. */
+        const val DEFAULT_CONTEXT_WINDOW: Int = 8192
+        /** Slider bounds for the context window (llama.cpp accepts 512..32768). */
+        val CONTEXT_WINDOW_RANGE: IntRange = 2_048..32_768
+
         /** Profile ids accepted by [AppSettings.modelProfile]. */
         val MODEL_PROFILE_IDS: Set<String> = setOf("auto", "small_local", "medium_local", "hosted")
     }
@@ -75,6 +86,7 @@ data class AppSettings(
         jpegQuality = jpegQuality.coerceIn(JPEG_QUALITY_RANGE),
         modelProfile = if (modelProfile in MODEL_PROFILE_IDS) modelProfile else "auto",
         modelTimeoutSeconds = modelTimeoutSeconds.coerceIn(MODEL_TIMEOUT_SECONDS_RANGE)
-            .let { if (it in 1 until MIN_MODEL_TIMEOUT_SECONDS) MIN_MODEL_TIMEOUT_SECONDS else it }
+            .let { if (it in 1 until MIN_MODEL_TIMEOUT_SECONDS) MIN_MODEL_TIMEOUT_SECONDS else it },
+        contextWindow = contextWindow.coerceIn(CONTEXT_WINDOW_RANGE)
     )
 }

@@ -53,7 +53,13 @@ data class LoopConfig(
     /** Sampling temperature; profiles lower it for small models. */
     val temperature: Double = 0.2,
     /** Output token budget for one JSON action (thought + action + params). */
-    val maxOutputTokens: Int = 400
+    val maxOutputTokens: Int = 400,
+    /**
+     * Server context window the requests must fit into (llama.cpp `-c`, kept in sync by
+     * [dev.phoneagent.data.AppSettings.contextWindow]). Requests that would overflow it are
+     * refused with INSUFFICIENT_CONTEXT before they are sent.
+     */
+    val contextWindow: Int = 8192
 )
 
 enum class RunStatus { IDLE, RUNNING, AWAITING_MODEL, ACTING, PAUSED, DONE, FAILED, STOPPED }

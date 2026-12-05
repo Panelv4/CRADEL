@@ -355,6 +355,26 @@ fun SettingsScreen() {
                     steps = 58
                 )
 
+                Text("Context window: ${settings.contextWindow} tokens")
+                Slider(
+                    value = settings.contextWindow.toFloat(),
+                    onValueChange = { v ->
+                        scope.launch {
+                            app.settings.update { it.copy(contextWindow = v.toInt()) }
+                        }
+                    },
+                    valueRange = AppSettings.CONTEXT_WINDOW_RANGE.first.toFloat()..
+                        AppSettings.CONTEXT_WINDOW_RANGE.last.toFloat(),
+                    steps = 14
+                )
+                Text(
+                    "Must match the server's -c flag (the Termux command below uses the same " +
+                        "value). Requests that would overflow are refused instead of silently " +
+                        "truncating.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
                 HorizontalDivider()
 
                 ToggleRow(

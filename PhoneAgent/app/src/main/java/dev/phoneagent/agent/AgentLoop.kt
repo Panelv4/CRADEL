@@ -127,6 +127,23 @@ class AgentLoop(
                     } else {
                         0L
                     }
+
+                    // Context contract (master prompt §13): refuse BEFORE spending a request
+                    // the server cannot hold. Text + attached image + reply reserve must fit
+                    // the configured window — a truncated system prompt (H6) shows up as a
+                    // silent behaviour change, so we fail loudly instead. Retries without the
+                    // screenshot re-check with the smaller payload.
+                    val contract = TokenBudget.contextContract(
+                        system = prompt.system,
+                        user = prompt.user,
+                        imageBytes = imageBytes,
+                        maxOutputTokens = config.maxOutputTokens,
+                        contextWindow = config.contextWindow
+                    )
+                    if (!contract.fits) {
+                        return finish(RunOutcome.Failed(contract.refusal()))
+                    }
+
                     val requestStartMs = System.currentTimeMillis()
                     val reply = try {
                         withTimeoutOrNull(options.modelTimeoutMs) {

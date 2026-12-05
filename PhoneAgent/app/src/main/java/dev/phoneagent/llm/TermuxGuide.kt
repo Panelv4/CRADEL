@@ -46,7 +46,7 @@ object TermuxGuide {
     fun startCommand(
         port: Int,
         modelFile: String,
-        contextSize: Int = 4096,
+        contextSize: Int = 8192,
         threads: Int = 4,
         mmproj: String? = null,
         /**
