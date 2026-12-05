@@ -485,8 +485,10 @@ class AgentLoopTest {
             options = AgentLoopOptions(modelTimeoutMs = 100)
         )
         val outcome = loop.run()
-        assertTrue(outcome is RunOutcome.Failed)
-        assertTrue((outcome as RunOutcome.Failed).reason.contains("did not answer within"))
+        // P1-6 taxonomy: a request timeout is TIMED_OUT, not a generic failure.
+        assertTrue(outcome is RunOutcome.TimedOut)
+        assertTrue((outcome as RunOutcome.TimedOut).reason.contains("did not answer within"))
+        assertEquals(RunStatus.TIMED_OUT, loop.state.value.status)
         assertEquals(1, slow.calls)
         assertEquals(1, loop.state.value.metrics.timeouts)
     }
