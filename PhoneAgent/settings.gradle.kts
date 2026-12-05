@@ -22,3 +22,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "PhoneAgent"
 include(":app")
+// Phase 9 (G9): first of the :core:* library modules — pure Kotlin, no Android
+// dependencies, packages unchanged so every existing import keeps resolving.
+include(":core:geometry")
