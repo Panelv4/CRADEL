@@ -886,4 +886,40 @@ class AgentLoopTest {
         assertTrue(m.summary().contains("server prefill=150ms"))
         assertTrue(m.summary().contains("serialize=7ms"))
     }
+
+    @Test
+    fun `run gives up after the configured no-change streak (P3)`() = runTest {
+        // Three DIFFERENT actions (so the per-screen repeat ladder stays quiet)
+        // against a screen that never changes must end the run deterministically
+        // instead of burning the remaining budget.
+        val replies = listOf(
+            """{"thought":"a","action":"tap_node","params":{"node_id":"n1"}}""",
+            """{"thought":"b","action":"scroll","params":{"direction":"down"}}""",
+            """{"thought":"c","action":"press","params":{"button":"back"}}"""
+        )
+        val backend = ScriptedBackend(replies)
+        val loop = AgentLoop(
+            backend,
+            FakeScreen(listOf("same")),
+            RecordingRunner(),
+            config(steps = 10).copy(unchangedAbortStreak = 3)
+        )
+        val outcome = loop.run()
+        assertTrue("outcome=$outcome", outcome is RunOutcome.Failed)
+        val reason = (outcome as RunOutcome.Failed).reason
+        assertTrue(reason, reason.contains("not changed for 3"))
+        // It stopped at the ceiling — not at the step limit.
+        assertEquals(3, backend.calls)
+    }
+
+    @Test
+    fun `dry-run never trips the no-change ceiling (P3)`() = runTest {
+        // Dry-run skips verification, so every step looks "unchanged"; the ceiling
+        // must not fire — the run ends at the step limit like any other dry-run.
+        val backend = ScriptedBackend(listOf(tapWifi))
+        val cfg = config(steps = 4).copy(unchangedAbortStreak = 2, dryRun = true)
+        val outcome = AgentLoop(backend, FakeScreen(listOf("same")), RecordingRunner(), cfg).run()
+        assertTrue("outcome=$outcome", outcome is RunOutcome.Aborted)
+        assertTrue((outcome as RunOutcome.Aborted).reason.contains("step limit"))
+    }
 }

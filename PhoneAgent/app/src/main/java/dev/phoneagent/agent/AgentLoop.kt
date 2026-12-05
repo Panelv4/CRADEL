@@ -509,6 +509,19 @@ class AgentLoop(
                 previousPackage = before.packageName
                 if (changed) unchangedStreak = 0 else unchangedStreak += 1
                 stepIndex += 1
+                // P3: a screen that never changes is a dead end. The prompt note at
+                // >=2 steps is advisory; at the configured streak the run ends and
+                // asks the human instead of burning the rest of the budget. Dry-run
+                // never verifies, so "unchanged" carries no signal there.
+                if (!config.dryRun && unchangedStreak == config.unchangedAbortStreak) {
+                    return finish(
+                        RunOutcome.Failed(
+                            "The screen has not changed for $unchangedAbortStreak consecutive " +
+                                "steps — the current approach is not working. " +
+                                "This task needs your input."
+                        )
+                    )
+                }
                 // If nothing changed, the next prompt carries that fact (see historyLines).
             }
 

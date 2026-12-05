@@ -64,6 +64,12 @@ data class LoopConfig(
     val historyKeepVerbatim: Int = 3,
     val maxPromptChars: Int = 7000,
     val loopAbortThreshold: Int = 3,
+    /**
+     * P3: consecutive post-verify steps with no screen change (different actions
+     * allowed) before the run ends and asks the human. Skipped in dry-run, where
+     * nothing is executed so "unchanged" carries no signal.
+     */
+    val unchangedAbortStreak: Int = 8,
     /** Sampling temperature; profiles lower it for small models. */
     val temperature: Double = 0.2,
     /** Output token budget for one JSON action (thought + action + params). */

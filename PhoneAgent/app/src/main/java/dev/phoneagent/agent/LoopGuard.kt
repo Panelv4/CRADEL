@@ -20,6 +20,16 @@ class LoopGuard(private val abortThreshold: Int = 3) {
     private var lastSignature: String? = null
     private var sameSignatureRepeats = 0
 
+    /**
+     * P3: recent screen hashes in step order. Deliberately NOT cleared by
+     * [onScreenChanged] — an A→B→A→B oscillation changes the screen every step
+     * (which resets the per-screen ladder) and would otherwise be invisible.
+     */
+    private val recentScreens = ArrayDeque<String>()
+
+    /** Consecutive oscillation detections; one clean step ends the episode. */
+    private var oscillationDetections = 0
+
     sealed interface Verdict {
         /** Proceed. [warning] is fed back to the model when present. */
         data class Proceed(val warning: String? = null) : Verdict
@@ -37,6 +47,32 @@ class LoopGuard(private val abortThreshold: Int = 3) {
     }
 
     fun record(screenHash: String, signature: String): Verdict {
+        // P3 oscillation check runs FIRST: the per-screen ladder below cannot see
+        // cross-screen cycles because onScreenChanged() clears it every step.
+        recentScreens.addLast(screenHash)
+        while (recentScreens.size > OSCILLATION_WINDOW) recentScreens.removeFirst()
+        if (detectOscillation()) {
+            oscillationDetections += 1
+            return when (oscillationDetections) {
+                1 -> Verdict.Recover(
+                    2,
+                    "The screen keeps flipping between the same states. Stop repeating " +
+                        "this back-and-forth — take a different path or ask the user."
+                )
+                2 -> Verdict.Recover(
+                    3,
+                    "The oscillation persisted after re-observation. This task needs your input."
+                )
+                else -> Verdict.Abort(
+                    "Loop detected: screen oscillation persisted past the recovery ladder."
+                )
+            }
+        } else {
+            // A non-oscillating step ends the episode — stale window history must
+            // never count as consecutive evidence.
+            oscillationDetections = 0
+        }
+
         val key = "$screenHash|$signature"
         val count = (attempts[key] ?: 0) + 1
         attempts[key] = count
@@ -91,9 +127,40 @@ class LoopGuard(private val abortThreshold: Int = 3) {
         attempts.clear()
         lastSignature = null
         sameSignatureRepeats = 0
+        recentScreens.clear()
+        oscillationDetections = 0
     }
 
     /** Exposed for tests and diagnostics. */
     fun attemptCount(screenHash: String, signature: String): Int =
         attempts["$screenHash|$signature"] ?: 0
+
+    /**
+     * True when the tail of [recentScreens] repeats a period-2 or period-3
+     * pattern three full times (ABABAB… / ABCABCABC…). The period must contain
+     * all-distinct states so a single screen repeating forever is NOT flagged
+     * here (that shape belongs to the per-screen ladder / unchanged-streak
+     * ceiling). Periods ≥4 are out of scope by design — flagged honestly in
+     * the P3 report.
+     */
+    private fun detectOscillation(): Boolean {
+        val w = recentScreens
+        if (w.size < 6) return false
+        for (p in 2..3) {
+            if (w.size < 3 * p) continue
+            val tail = w.toList().takeLast(3 * p)
+            val period = tail.subList(0, p)
+            if (period.toSet().size != p) continue // degenerate (e.g. all-same)
+            val repeated = (1 until 3).all { r ->
+                (0 until p).all { i -> tail[r * p + i] == period[i] }
+            }
+            if (repeated) return true
+        }
+        return false
+    }
+
+    private companion object {
+        /** 3 periods × max period 3. */
+        const val OSCILLATION_WINDOW = 9
+    }
 }
