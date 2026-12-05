@@ -390,6 +390,7 @@ class AgentLoop(
                 // ---- verify
                 var changed = false
                 var settledOk = false
+                var changeDetail: String? = null
                 var afterHash = before.hash
                 if (!config.dryRun) {
                     delay(options.delayAfterActionMs)
@@ -407,8 +408,17 @@ class AgentLoop(
                     if (after != null) {
                         settledOk = true
                         afterHash = after.hash
+                        // P1-4: hash, package AND activity each prove an effect; the line
+                        // diff then says which node changed (node-level feedback).
                         changed = after.hash != before.hash ||
-                            (after.packageName != null && after.packageName != before.packageName)
+                            (after.packageName != null && after.packageName != before.packageName) ||
+                            (after.activityName != null && after.activityName != before.activityName)
+                        changeDetail = if (changed) {
+                            dev.phoneagent.observation.ScreenDiff
+                                .summarize(before.treeText, after.treeText)
+                        } else {
+                            null
+                        }
                     }
                 }
 
@@ -423,6 +433,11 @@ class AgentLoop(
                 val actionKey = "${before.hash}|${action.signature()}"
                 val priorIndex = actionFirstIndex.putIfAbsent(actionKey, stepIndex)
 
+                val screenNote = if (changed) {
+                    " | screen: ${changeDetail ?: "changed (no text diff)"}"
+                } else {
+                    ""
+                }
                 val record = StepRecord(
                     index = stepIndex,
                     atMillis = System.currentTimeMillis(),
@@ -431,11 +446,11 @@ class AgentLoop(
                     thought = parsedAction.thought,
                     actionName = action.name,
                     actionDetail = action.describe(),
-                    result = if (injectionReport.isSuspicious) {
+                    result = (if (injectionReport.isSuspicious) {
                         "$resultLine [SUSPICIOUS SCREEN TEXT: ${injectionReport.describe()}]"
                     } else {
                         resultLine
-                    },
+                    }) + screenNote,
                     screenChanged = changed,
                     modelError = lastError,
                     rawModelOutput = lastRaw,

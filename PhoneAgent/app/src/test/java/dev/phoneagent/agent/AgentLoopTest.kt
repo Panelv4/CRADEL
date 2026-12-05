@@ -278,6 +278,64 @@ class AgentLoopTest {
     }
 
     @Test
+    fun `package or activity change alone counts as a verified effect`() = runTest {
+        // Same tree text and hash; only the package/activity moves (e.g. a drill-down
+        // whose text happens to collide) — the verify step must still see the effect.
+        var reads = 0
+        val observer = ScreenObserver {
+            reads += 1
+            Observation(
+                packageName = if (reads == 1) "com.android.settings" else "com.android.network",
+                activityName = if (reads == 1) "Settings" else "WifiSettings",
+                treeText = "n0 Screen \"Settings\"",
+                hash = "same-hash",
+                nodeCount = 1,
+                truncated = false
+            )
+        }
+        val backend = ScriptedBackend(
+            listOf(tapWifi, """{"action":"done","params":{"summary":"opened wifi"}}""")
+        )
+        val loop = AgentLoop(backend, observer, RecordingRunner(), config())
+        val outcome = loop.run()
+        assertTrue(outcome is RunOutcome.Success)
+        val step = loop.state.value.steps.single()
+        assertTrue("step=$step", step.verified)
+        // Verified final step => plain DONE, not UNVERIFIED.
+        assertEquals(RunStatus.DONE, loop.state.value.status)
+        // The result line names the change for the audit and the model's history.
+        assertTrue(step.result, step.result.contains("| screen:"))
+        assertTrue(step.result, step.result.contains("layout reordered") || step.result.contains("no text diff"))
+    }
+
+    @Test
+    fun `node-level text diff lands in the step result`() = runTest {
+        val treeBefore = "n0 Screen \"Settings\"\nn1 Toggle \"Wi-Fi\" off"
+        val treeAfter = "n0 Screen \"Settings\"\nn1 Toggle \"Wi-Fi\" on"
+        var reads = 0
+        val observer = ScreenObserver {
+            reads += 1
+            Observation(
+                packageName = "com.android.settings",
+                activityName = "Settings",
+                treeText = if (reads == 1) treeBefore else treeAfter,
+                hash = if (reads == 1) "h-before" else "h-after",
+                nodeCount = 2,
+                truncated = false
+            )
+        }
+        val backend = ScriptedBackend(
+            listOf(tapWifi, """{"action":"done","params":{"summary":"wifi toggled"}}""")
+        )
+        val loop = AgentLoop(backend, observer, RecordingRunner(), config())
+        assertTrue(loop.run() is RunOutcome.Success)
+        val step = loop.state.value.steps.single()
+        assertTrue(step.verified)
+        assertTrue("result=${step.result}", step.result.contains("new:"))
+        assertTrue("result=${step.result}", step.result.contains("Wi-Fi"))
+    }
+
+    @Test
     fun `external cancellation is INTERRUPTED while a user stop is STOPPED`() = runTest {
         fun hangingLoop(stopRequested: () -> Boolean) = AgentLoop(
             object : LlmBackend {
