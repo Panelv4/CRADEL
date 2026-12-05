@@ -178,7 +178,9 @@ class ActionExecutor(
     private fun pressEnter(): Result {
         val focused = service.rootInActiveWindow
             ?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-        if (focused != null && focused.performAction(AccessibilityNodeInfo.ACTION_IME_ENTER)) {
+        // ACTION_IME_ENTER exists only as an AccessibilityAction (added API 30 = minSdk).
+        val imeEnter = AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id
+        if (focused != null && focused.performAction(imeEnter)) {
             return Result.Ok("pressed enter (IME action on the focused field)", changedScreen = true)
         }
         val validation = ShizukuPolicy.validateKeyEvent("enter")
