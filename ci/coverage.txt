@@ -3,7 +3,7 @@ group       covered   missed    total     pct
 parser          375        5      380   98.7% OK
 loop            445       30      475   93.7% OK
 policy          220       39      259   84.9% OK
-backend         580       84      664   87.3% OK
-core           1620      158     1778   91.1% OK
-app            2722     3824     6546   41.6% (informational)
+backend         621       84      705   88.1% OK
+core           1661      158     1819   91.3% OK
+app            2763     3824     6587   41.9% (informational)
 PASS: every core group and the combined core coverage >= 80.0%
