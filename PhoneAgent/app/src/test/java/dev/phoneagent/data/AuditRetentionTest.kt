@@ -25,7 +25,7 @@ class AuditRetentionTest {
             .minusDays(offsetDays.toLong()).toString()
 
     private fun file(dir: File, name: String, bytes: Int = 10): File =
-        File(dir, name).apply { writeBytes(ByteArray(bytes)) { 1 } }
+        File(dir, name).apply { writeBytes(ByteArray(bytes) { 1 }) }
 
     @Test
     fun `files older than the age window are deleted, recent ones kept`() {
