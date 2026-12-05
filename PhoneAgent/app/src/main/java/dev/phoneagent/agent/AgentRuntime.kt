@@ -54,7 +54,15 @@ object AgentRuntime {
 
     val isRunning: Boolean get() = job?.isActive == true
 
-    fun start(context: Context, task: String, settings: AppSettings, apiKey: String?): Boolean {
+    fun start(
+        context: Context,
+        task: String,
+        settings: AppSettings,
+        apiKey: String?,
+        /** P2-4: the provider profile this run executes against (consent + audit fields). */
+        provider: dev.phoneagent.data.ProviderProfile =
+            dev.phoneagent.data.ProviderMigration.initialProfile(settings.baseUrl, settings.modelName),
+    ): Boolean {
         if (isRunning) return false
         val service = PhoneAgentAccessibilityService.instance ?: return false
 
@@ -100,26 +108,37 @@ object AgentRuntime {
                     passwordFieldsPresent = snapshot.passwordFieldsPresent
                 )
                 if (capture) {
-                    when (val shot = capturer.capture(
-                        maxDimension = settings.imageMaxDimension,
-                        marks = snapshot.flat.nodes,
-                        drawMarks = settings.setOfMarks,
-                        jpegQuality = settings.jpegQuality
-                    )) {
-                        is dev.phoneagent.observation.ScreenshotCapturer.Result.Ok -> {
-                            imageBase64 = shot.shot.base64
-                            imageW = shot.shot.imageWidth
-                            imageH = shot.shot.imageHeight
-                            shotGrabMs = shot.shot.grabMs
-                            shotEncodeMs = shot.shot.encodeMs
-                            if (settings.setOfMarks) {
-                                marksText = dev.phoneagent.observation.SetOfMarks.describe(
-                                    shot.shot.marks
-                                )
-                            }
+                    // P2-4: consent gate BEFORE capture — a blocked screenshot is never
+                    // even taken (R4). The reason flows into Observation.screenshotError
+                    // → loop lastError → UI + audit, so the run degrades to text-only
+                    // observation with an explicit note instead of failing silently.
+                    when (val gate = dev.phoneagent.observation.VisionGate.decide(provider)) {
+                        is dev.phoneagent.observation.VisionGate.Decision.Block -> {
+                            shotError = gate.reason
                         }
-                        is dev.phoneagent.observation.ScreenshotCapturer.Result.Failed -> {
-                            shotError = shot.reason
+                        dev.phoneagent.observation.VisionGate.Decision.Attach -> {
+                            when (val shot = capturer.capture(
+                                maxDimension = settings.imageMaxDimension,
+                                marks = snapshot.flat.nodes,
+                                drawMarks = settings.setOfMarks,
+                                jpegQuality = settings.jpegQuality
+                            )) {
+                                is dev.phoneagent.observation.ScreenshotCapturer.Result.Ok -> {
+                                    imageBase64 = shot.shot.base64
+                                    imageW = shot.shot.imageWidth
+                                    imageH = shot.shot.imageHeight
+                                    shotGrabMs = shot.shot.grabMs
+                                    shotEncodeMs = shot.shot.encodeMs
+                                    if (settings.setOfMarks) {
+                                        marksText = dev.phoneagent.observation.SetOfMarks.describe(
+                                            shot.shot.marks
+                                        )
+                                    }
+                                }
+                                is dev.phoneagent.observation.ScreenshotCapturer.Result.Failed -> {
+                                    shotError = shot.reason
+                                }
+                            }
                         }
                     }
                 }
@@ -162,7 +181,10 @@ object AgentRuntime {
                                 screenChanged = false,
                                 decision = "deny-screen",
                                 risk = null,
-                                approval = null
+                                approval = null,
+                                providerId = provider.id,
+                                providerKind = provider.kind.name,
+                                visionConsent = provider.screenshotsConsented
                             )
                         )
                         null
@@ -298,7 +320,10 @@ object AgentRuntime {
                                 latenciesMs = step.latenciesMs,
                                 requestHash = step.requestHash,
                                 requestChars = step.requestChars,
-                                requestBodyRedacted = step.requestBodyRedacted
+                                requestBodyRedacted = step.requestBodyRedacted,
+                                providerId = provider.id,
+                                providerKind = provider.kind.name,
+                                visionConsent = provider.screenshotsConsented
                             )
                         )
                     }
@@ -318,7 +343,10 @@ object AgentRuntime {
                             rawModelOutput = loop.state.value.lastRawModelOutput,
                             parsedJson = loop.state.value.lastParsedJson,
                             finishReason = loop.state.value.lastFinishReason,
-                            constraintsSent = loop.state.value.lastConstraintsSent
+                            constraintsSent = loop.state.value.lastConstraintsSent,
+                            providerId = provider.id,
+                            providerKind = provider.kind.name,
+                            visionConsent = provider.screenshotsConsented
                         )
                     )
                 }

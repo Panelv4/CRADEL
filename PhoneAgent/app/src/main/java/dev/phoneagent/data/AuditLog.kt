@@ -64,7 +64,13 @@ class AuditLog(private val context: Context) {
         /** Size in characters of the exact request body. */
         val requestChars: Int? = null,
         /** Exact request body, image data-URLs redacted, size-capped, never credentials. */
-        val requestBodyRedacted: String? = null
+        val requestBodyRedacted: String? = null,
+        /** P2-4: provider profile id the run executed against. */
+        val providerId: String? = null,
+        /** P2-4: provider kind at run time (LOCAL/CLOUD) — R4 evidence. */
+        val providerKind: String? = null,
+        /** P2-4: per-provider screenshot consent at run time (D7/R4 evidence). */
+        val visionConsent: Boolean? = null
     )
 
     private val dir: File
@@ -181,7 +187,10 @@ class AuditLog(private val context: Context) {
             budgetMs = field("budget_ms")?.toLongOrNull(),
             requestHash = field("req_hash"),
             requestChars = field("req_chars")?.toIntOrNull(),
-            requestBodyRedacted = field("request_body")
+            requestBodyRedacted = field("request_body"),
+            providerId = field("provider"),
+            providerKind = field("provider_kind"),
+            visionConsent = field("vision_consent")?.toBooleanStrictOrNull()
             // latencies_ms stays raw-only: the export (exportText) keeps every byte, while the
             // in-app viewer reads the scalar fields above.
         )
@@ -223,7 +232,10 @@ object AuditJson {
         append("\"latencies_ms\":").append(latencies(e.latenciesMs)).append(',')
         append("\"req_hash\":").append(q(e.requestHash)).append(',')
         append("\"req_chars\":").append(num(e.requestChars)).append(',')
-        append("\"request_body\":").append(q(e.requestBodyRedacted))
+        append("\"request_body\":").append(q(e.requestBodyRedacted)).append(',')
+        append("\"provider\":").append(q(e.providerId)).append(',')
+        append("\"provider_kind\":").append(q(e.providerKind)).append(',')
+        append("\"vision_consent\":").append(bool(e.visionConsent))
         append('}')
     }
 

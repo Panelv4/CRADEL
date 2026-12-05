@@ -39,7 +39,10 @@ class AuditJsonTest {
         latenciesMs = linkedMapOf("capture" to 12L, "model" to 345L),
         requestHash = "deadbeefcafe0001",
         requestChars = 2_048,
-        requestBodyRedacted = "model=m messages=hi"
+        requestBodyRedacted = "model=m messages=hi",
+        providerId = "default",
+        providerKind = "LOCAL",
+        visionConsent = false
     )
 
     @Test
@@ -52,7 +55,9 @@ class AuditJsonTest {
             // P1-1 additions
             "\"rung\":", "\"policy\":", "\"ctx_tokens\":", "\"executed\":", "\"settled\":",
             "\"verified\":", "\"retry_of\":", "\"retries\":", "\"budget_ms\":",
-            "\"latencies_ms\":", "\"req_hash\":", "\"req_chars\":", "\"request_body\":"
+            "\"latencies_ms\":", "\"req_hash\":", "\"req_chars\":", "\"request_body\":",
+            // P2-4 additions (R4 evidence)
+            "\"provider\":", "\"provider_kind\":", "\"vision_consent\":"
         )
         for (key in keys) {
             assertTrue("missing $key in $json", json.contains(key))
@@ -74,6 +79,10 @@ class AuditJsonTest {
         assertTrue(json.contains("\"req_hash\":\"deadbeefcafe0001\""))
         assertTrue(json.contains("\"req_chars\":2048"))
         assertTrue(json.contains("\"request_body\":\"model=m messages=hi\""))
+        // P2-4: provider identity + consent are part of the line (R4)
+        assertTrue(json.contains("\"provider\":\"default\""))
+        assertTrue(json.contains("\"provider_kind\":\"LOCAL\""))
+        assertTrue(json.contains("\"vision_consent\":false"))
     }
 
     @Test
@@ -105,6 +114,7 @@ class AuditJsonTest {
             "\"retry_of\":null", "\"retries\":null", "\"budget_ms\":null",
             "\"latencies_ms\":null", "\"req_hash\":null", "\"req_chars\":null",
             "\"request_body\":null",
+            "\"provider\":null", "\"provider_kind\":null", "\"vision_consent\":null",
             "\"raw\":null", "\"schema\":null"
         )) {
             assertTrue("missing $key in $json", json.contains(key))

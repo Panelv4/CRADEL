@@ -133,7 +133,7 @@ class AgentService : Service() {
                 AppPolicyEngine.configFrom(effective)
             )
             AgentRuntime.policy = AppPolicyEngine
-            AgentRuntime.start(this@AgentService, task, effective, key)
+            AgentRuntime.start(this@AgentService, task, effective, key, provider = active)
         }
     }
 
