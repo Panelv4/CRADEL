@@ -50,7 +50,14 @@ class AgentLoop(
 
     suspend fun run(): RunOutcome {
         startedAt = System.currentTimeMillis()
-        update { it.copy(status = RunStatus.RUNNING, startedAtMillis = startedAt, task = config.task) }
+        update {
+            it.copy(
+                status = RunStatus.RUNNING,
+                startedAtMillis = startedAt,
+                task = config.task,
+                maxSteps = config.maxSteps,
+            )
+        }
 
         val deadline = startedAt + config.maxRuntimeMs
         val guard = LoopGuard(config.loopAbortThreshold)
