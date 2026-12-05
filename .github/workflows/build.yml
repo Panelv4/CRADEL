@@ -100,9 +100,10 @@ jobs:
         if: always() && github.ref == 'refs/heads/arena/c81ef63b-phone-agent'
         run: |
           cd ..
+          set -o pipefail
           python3 scripts/coverage_gate.py \
             --xml PhoneAgent/app/build/reports/jacoco/coverageReport/coverageReport.xml \
-            --threshold 80 --enforce
+            --threshold 80 --enforce 2>&1 | tee ci/coverage.txt
 
       # P1-8: aggregate every registered suite into docs/BENCHMARKS.md with
       # device/server/model labels and honest p50/p90 (stdlib python, R5 policy
