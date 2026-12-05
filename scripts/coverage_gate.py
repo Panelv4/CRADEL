@@ -70,6 +70,47 @@ def pct(covered: int, missed: int) -> float:
     return 100.0 * covered / total if total else 0.0
 
 
+def compress_ranges(nums) -> str:
+    nums = sorted(set(nums))
+    if not nums:
+        return ""
+    parts, start, prev = [], nums[0], nums[0]
+    for n in nums[1:]:
+        if n == prev + 1:
+            prev = n
+            continue
+        parts.append(f"{start}-{prev}" if start != prev else str(start))
+        start = prev = n
+    parts.append(f"{start}-{prev}" if start != prev else str(start))
+    return ", ".join(parts)
+
+
+def missed_lines_for_group(root, group):
+    """Missed source lines for the source files behind a group's classes."""
+    wanted = set()  # (package, sourcefile name)
+    for pkg in root.findall("package"):
+        for cls in pkg.findall("class"):
+            if classify(cls.get("name", "")) != group:
+                continue
+            simple = cls.get("name", "").rsplit("/", 1)[-1]
+            names = {simple + ".kt"}
+            if simple.endswith("Kt"):
+                names.add(simple[:-2] + ".kt")
+            for n in names:
+                wanted.add((pkg.get("name"), n))
+    out = {}
+    for pkg in root.findall("package"):
+        for sf in pkg.findall("sourcefile"):
+            key = (pkg.get("name"), sf.get("name"))
+            if key not in wanted:
+                continue
+            lines = [int(ln.get("nr")) for ln in sf.findall("line")
+                     if int(ln.get("mi", 0)) > 0]
+            if lines:
+                out[sf.get("name")] = lines
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--xml", required=True, help="JaCoCo XML report path")
@@ -100,6 +141,14 @@ def main() -> int:
     print(f"{'core':<10} {total_c:>8} {total_m:>8} {total_c + total_m:>8} {overall:>6.1f}% "
           f"{'OK' if overall >= args.threshold else 'BELOW'}")
     print(f"{'app':<10} {app[0]:>8} {app[1]:>8} {app[0] + app[1]:>8} {pct(*app):>6.1f}% (informational)")
+
+    # Missed-line detail for groups below the threshold (which lines to test).
+    if failed:
+        root = ET.parse(path).getroot()
+        for group in failed:
+            detail = missed_lines_for_group(root, group)
+            for name, lines in sorted(detail.items()):
+                print(f"missed in {group}/{name}: {compress_ranges(lines)}")
 
     if not args.enforce:
         print("report-only (baseline measurement) — not enforcing")
