@@ -55,10 +55,13 @@ jobs:
           set -o pipefail
           # Maven Central has been rate-limiting the JaCoCo agent download (HTTP 429).
           # One retry of the SAME command after a pause — no flags change, no tests skipped.
-          ./gradlew --stacktrace assembleDebug testDebugUnitTest coverageReport 2>&1 | tee gradle-run.log \
+          # assembleDebugAndroidTest (P9-1): the instrumented suite must compile on
+          # every push so it can never rot silently; running it needs the emulator
+          # workflow (P9-2).
+          ./gradlew --stacktrace assembleDebug testDebugUnitTest coverageReport assembleDebugAndroidTest 2>&1 | tee gradle-run.log \
             || { echo "::warning::build failed once (often transient dependency resolution); retrying in 45s"; \
                  sleep 45; \
-                 ./gradlew --stacktrace assembleDebug testDebugUnitTest coverageReport 2>&1 | tee -a gradle-run.log; }
+                 ./gradlew --stacktrace assembleDebug testDebugUnitTest coverageReport assembleDebugAndroidTest 2>&1 | tee -a gradle-run.log; }
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
