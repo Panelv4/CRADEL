@@ -181,6 +181,12 @@ object ShizukuPolicy {
         override val description: String get() = "read Wi-Fi state"
     }
 
+    data class SendKey(val key: String) : Command {
+        override val argv: List<String>
+            get() = listOf("input", "keyevent", ALLOWED_KEY_EVENTS.getValue(key))
+        override val description: String get() = "press $key"
+    }
+
     /** Whitelists. Anything not listed is rejected before a process is ever created. */
     val ALLOWED_RADIOS = setOf("wifi", "data")
     val ALLOWED_SETTING_NAMESPACES = setOf("global", "secure", "system")
@@ -188,6 +194,8 @@ object ShizukuPolicy {
         "wifi_on", "airplane_mode_on", "screen_brightness", "screen_off_timeout",
         "auto_time", "stay_on_while_plugged_in", "location_mode"
     )
+    /** Key names the agent may inject — fixed names mapped to fixed Android keycodes. */
+    val ALLOWED_KEY_EVENTS: Map<String, String> = mapOf("enter" to "66")
 
     private val PACKAGE_PATTERN = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$")
     private val ACTIVITY_PATTERN = Regex("^[A-Za-z0-9_.$]+$")
@@ -224,6 +232,16 @@ object ShizukuPolicy {
             return Validation.Rejected("Setting value \"$value\" contains disallowed characters.")
         }
         return Validation.Ok(SetSetting(ns, k, value))
+    }
+
+    fun validateKeyEvent(key: String): Validation {
+        val k = key.trim().lowercase()
+        if (k !in ALLOWED_KEY_EVENTS) {
+            return Validation.Rejected(
+                "Key \"$key\" is not allowed. Allowed: ${ALLOWED_KEY_EVENTS.keys.joinToString(", ")}."
+            )
+        }
+        return Validation.Ok(SendKey(k))
     }
 
     fun validateStartActivity(packageName: String, activity: String? = null): Validation {

@@ -33,7 +33,7 @@ object PromptBuilder {
           swipe     {"x1":540,"y1":1600,"x2":540,"y2":600,"duration":300}
           scroll    {"direction":"down","node_id":"n2"}   node_id optional
           type_text {"text":"hello","node_id":"n5"}       node_id optional (focused field)
-          press     {"button":"back|home|recents|notifications|quick_settings"}
+          press     {"button":"back|home|recents|notifications|quick_settings|enter"}
           open_app  {"app":"Settings"}                    name or package id
           open_url  {"url":"https://example.com"}
           wait      {"ms":800}

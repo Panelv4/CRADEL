@@ -589,6 +589,7 @@ object ActionParser {
             "notifications", "notification_shade", "shade" -> "notifications"
             "quick_settings", "quicksettings", "qs" -> "quick_settings"
             "lock", "lock_screen", "sleep" -> "lock"
+            "enter", "return", "ime_enter" -> "enter"
             else -> null
         }
     }
