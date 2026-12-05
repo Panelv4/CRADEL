@@ -1,0 +1,5 @@
+> Task :app:testDebugUnitTest FAILED
+* What went wrong:
+Execution failed for task ':app:testDebugUnitTest'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:testDebugUnitTest'.
+BUILD FAILED in 50s

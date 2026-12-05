@@ -1,2 +1,1 @@
-tests=347 failures=0 errors=0 skipped=0 suites=36
-all tests passed
+NO TEST RESULTS FOUND (the build likely failed before tests ran).
