@@ -1,6 +1,4 @@
 
-dev.phoneagent.observation.SetOfMarksTest > mark labels are converted into image space PASSED
-
 dev.phoneagent.observation.SetOfMarksTest > describe handles no marks PASSED
 
 dev.phoneagent.observation.SetOfMarksTest > describe maps numbers to node ids and labels PASSED
@@ -48,6 +46,8 @@ dev.phoneagent.policy.AppClassificationTest > app labels are considered too PASS
 dev.phoneagent.policy.AppClassificationTest > a brand-only package id is NOT detected - documented limitation PASSED
 
 dev.phoneagent.policy.AppClassificationTest > password managers and authenticators are caught PASSED
+
+dev.phoneagent.policy.GuardedActionRunnerTest > policy decision labels are exposed for the audit PASSED
 
 dev.phoneagent.policy.GuardedActionRunnerTest > allowed action is executed PASSED
 
@@ -144,7 +144,7 @@ dev.phoneagent.shizuku.ShizukuPolicyTest > only open_app maps to a shell command
 dev.phoneagent.shizuku.ShizukuPolicyTest > unresolved package means no shell command PASSED
 
 dev.phoneagent.shizuku.ShizukuPolicyTest > setting values with shell syntax are rejected PASSED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796456091882.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796456886964.json
 
-BUILD SUCCESSFUL in 1m 7s
+BUILD SUCCESSFUL in 48s
 44 actionable tasks: 26 executed, 18 from cache
