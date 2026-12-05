@@ -1,9 +1,14 @@
 # Phase 2 proposal — provider registry & cloud-screenshot consent
 
-Date: 2026-12-05 · **Nothing below has been started.** Per master prompt §29.5 this
-proposal is presented for human approval before any production code changes. Estimates
-are expert-hours (reference only). Branch: `arena/c81ef63b-phone-agent`, inherits
-Phase-1 state (tests=326, coverage gate ≥80 enforced, CI green at run `47504801785`).
+Date: 2026-12-05 · **Approved 2026-12-05 ("approve Phase 2", D17=a user-picks,
+D18=a per-provider toggle default-off)** — implementation started (P2-1).
+Estimates are expert-hours (reference only). Branch: `arena/c81ef63b-phone-agent`,
+inherits Phase-1 state (tests=326, coverage gate ≥80 enforced, CI green at run
+`47504801785`).
+
+> **Bug reported alongside approval (open):** app crashes 3–4 s after starting a
+> task on device. Triage blocked on device logcat (`adb logcat -b crash`); takes
+> priority over feature work per the reliability pillar.
 
 ## Scope (from Phase-0 audit — the Phase-2 items already identified there)
 
