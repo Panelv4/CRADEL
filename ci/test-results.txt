@@ -1,5 +1,2 @@
-tests=347 failures=3 errors=0 skipped=0 suites=36
-failed tests:
-  - dev.phoneagent.data.ProviderTemplatesTest.validate requires label url model and a parseable url
-  - dev.phoneagent.data.ProviderTemplatesTest.newId never collides with existing profiles
-  - dev.phoneagent.data.ProviderTemplatesTest.kind warning fires only on mismatch (D17a cross-check)
+tests=347 failures=0 errors=0 skipped=0 suites=36
+all tests passed

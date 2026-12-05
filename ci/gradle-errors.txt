@@ -1,9 +1,0 @@
-dev.phoneagent.data.ProviderTemplatesTest > validate requires label url model and a parseable url FAILED
-dev.phoneagent.data.ProviderTemplatesTest > newId never collides with existing profiles FAILED
-dev.phoneagent.data.ProviderTemplatesTest > kind warning fires only on mismatch (D17a cross-check) FAILED
-347 tests completed, 3 failed
-> Task :app:testDebugUnitTest FAILED
-* What went wrong:
-Execution failed for task ':app:testDebugUnitTest'.
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:testDebugUnitTest'.
-BUILD FAILED in 1m 20s
