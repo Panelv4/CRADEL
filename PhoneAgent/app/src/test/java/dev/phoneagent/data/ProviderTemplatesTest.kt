@@ -32,7 +32,10 @@ class ProviderTemplatesTest {
     fun `validate requires label url model and a parseable url`() {
         assertNotNull(ProviderForm.validate("", "http://127.0.0.1:1/v1", "m"))
         assertNotNull(ProviderForm.validate("x", "   ", "m"))
-        assertNotNull(ProviderForm.validate("x", "not a url", "m"))
+        // EndpointClassifier is lenient (anything parses as a host with a default
+        // scheme) — genuinely rejected forms: wrong scheme and no authority.
+        assertNotNull(ProviderForm.validate("x", "ftp://example.com/v1", "m"))
+        assertNotNull(ProviderForm.validate("x", "http://", "m"))
         assertNotNull(ProviderForm.validate("x", "http://127.0.0.1:1/v1", "  "))
         assertNull(ProviderForm.validate("x", " http://127.0.0.1:1/v1 ", " m "))
     }
@@ -46,11 +49,13 @@ class ProviderTemplatesTest {
                 listOf(
                     ProviderProfile("p1", "a", "u", "m", ProviderProfile.Kind.LOCAL),
                     ProviderProfile("p2", "b", "u", "m", ProviderProfile.Kind.LOCAL),
+                    ProviderProfile("default", "d", "u", "m", ProviderProfile.Kind.LOCAL),
                 )
             )
         )
+        // p2 exists but p1 is free
         assertEquals(
-            "p3",
+            "p1",
             ProviderForm.newId(
                 listOf(
                     ProviderProfile("default", "d", "u", "m", ProviderProfile.Kind.LOCAL),
@@ -80,8 +85,8 @@ class ProviderTemplatesTest {
         )
         assertNotNull(cloudButLocal)
         assertTrue(cloudButLocal!!.contains("LOCAL"))
-        // Unparseable URL: no kind warning (validate() rejects it first)
-        assertNull(ProviderForm.kindWarning(ProviderProfile.Kind.LOCAL, "garbage"))
+        // Unparseable URL (rejected scheme): no kind warning (validate() rejects it first)
+        assertNull(ProviderForm.kindWarning(ProviderProfile.Kind.LOCAL, "ftp://example.com"))
     }
 
     @Test
