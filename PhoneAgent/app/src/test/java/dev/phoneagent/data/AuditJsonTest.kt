@@ -38,7 +38,8 @@ class AuditJsonTest {
         budgetMs = 120_000,
         latenciesMs = linkedMapOf("capture" to 12L, "model" to 345L),
         requestHash = "deadbeefcafe0001",
-        requestChars = 2_048
+        requestChars = 2_048,
+        requestBodyRedacted = """{"model":"m","messages":[{"role":"user","content":"hi"}]}"""
     )
 
     @Test
@@ -51,7 +52,7 @@ class AuditJsonTest {
             // P1-1 additions
             "\"rung\":", "\"policy\":", "\"ctx_tokens\":", "\"executed\":", "\"settled\":",
             "\"verified\":", "\"retry_of\":", "\"retries\":", "\"budget_ms\":",
-            "\"latencies_ms\":", "\"req_hash\":", "\"req_chars\":"
+            "\"latencies_ms\":", "\"req_hash\":", "\"req_chars\":", "\"request_body\":"
         )
         for (key in keys) {
             assertTrue("missing $key in $json", json.contains(key))
@@ -72,6 +73,7 @@ class AuditJsonTest {
         assertTrue(json.contains("\"budget_ms\":120000"))
         assertTrue(json.contains("\"req_hash\":\"deadbeefcafe0001\""))
         assertTrue(json.contains("\"req_chars\":2048"))
+        assertTrue(json.contains("\"request_body\":{\"model\":\"m\""))
     }
 
     @Test
@@ -102,6 +104,7 @@ class AuditJsonTest {
             "\"executed\":null", "\"settled\":null", "\"verified\":null",
             "\"retry_of\":null", "\"retries\":null", "\"budget_ms\":null",
             "\"latencies_ms\":null", "\"req_hash\":null", "\"req_chars\":null",
+            "\"request_body\":null",
             "\"raw\":null", "\"schema\":null"
         )) {
             assertTrue("missing $key in $json", json.contains(key))

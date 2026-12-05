@@ -186,6 +186,8 @@ object AgentRuntime {
             } else {
                 null
             },
+            // json_schema rung (the F1 fix) — default on; off only for the E2 matrix.
+            schemaEnabled = settings.schemaConstrained,
             readTimeoutMs = modelTimeoutMs
         )
 
@@ -294,7 +296,8 @@ object AgentRuntime {
                                 budgetMs = step.budgetMs,
                                 latenciesMs = step.latenciesMs,
                                 requestHash = step.requestHash,
-                                requestChars = step.requestChars
+                                requestChars = step.requestChars,
+                                requestBodyRedacted = step.requestBodyRedacted
                             )
                         )
                     }

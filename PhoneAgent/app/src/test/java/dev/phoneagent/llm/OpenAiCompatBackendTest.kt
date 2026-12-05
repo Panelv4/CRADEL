@@ -92,12 +92,17 @@ class OpenAiCompatBackendTest {
         return server
     }
 
-    private fun backendTo(server: ServerSocket, grammar: String? = null) = OpenAiCompatBackend(
+    private fun backendTo(
+        server: ServerSocket,
+        grammar: String? = null,
+        schemaEnabled: Boolean = true
+    ) = OpenAiCompatBackend(
         baseUrl = "http://127.0.0.1:${server.localPort}/v1",
         apiKey = null,
         modelName = "test-model",
         localOnly = true,
         grammar = grammar,
+        schemaEnabled = schemaEnabled,
         readTimeoutMs = 30_000
     )
 
@@ -336,6 +341,66 @@ class OpenAiCompatBackendTest {
             assertFalse("grammar stays off when not opted in", body.contains("\"grammar\""))
             assertTrue(backend.lastConstraintsSent)
             assertEquals("stop", backend.lastFinishReason)
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test
+    fun `schema rung can be disabled for the constraint matrix without touching grammar`() {
+        // E2 matrix: grammar-only requests must not smuggle a response_format along.
+        val bodies = mutableListOf<String>()
+        val server = startServer { _, sock ->
+            val body = readRequestBody(sock)
+            synchronized(bodies) { bodies.add(body) }
+            respond(sock, 200, jsonReply("""{"action":"done","params":{"summary":"x"}}"""))
+        }
+        try {
+            val backend = backendTo(server, grammar = ActionGrammar.GBNF, schemaEnabled = false)
+            runBlocking { backend.complete(listOf(ChatMessage.user("hi"))) }
+            val body = bodies.single()
+            assertTrue("grammar stays when it is the chosen rung", body.contains("\"grammar\""))
+            assertFalse("schema must be off when schemaEnabled=false", body.contains("response_format"))
+            assertEquals("grammar", backend.lastRung)
+            assertTrue(backend.lastConstraintsSent) // the grammar rung counts as constrained
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test
+    fun `request body is stored redacted with a hash and size`() {
+        val bodies = mutableListOf<String>()
+        val server = startServer { _, sock ->
+            val body = readRequestBody(sock)
+            synchronized(bodies) { bodies.add(body) }
+            respond(sock, 200, jsonReply("ok"))
+        }
+        try {
+            val backend = backendTo(server)
+            runBlocking {
+                backend.completeVision(
+                    systemPrompt = "system rules",
+                    userPrompt = "look at the screen",
+                    jpegBase64 = "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNk",
+                    temperature = 0.1,
+                    maxTokens = 64
+                )
+            }
+            val redacted = backend.lastRequestBodyRedacted
+            assertTrue("body captured", redacted != null)
+            // Messages stay verbatim for diagnosis…
+            assertTrue(redacted!!.contains("system rules"))
+            assertTrue(redacted.contains("look at the screen"))
+            // …the bulk image payload does not.
+            assertFalse(redacted.contains("QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNk"))
+            assertTrue(redacted.contains("<image redacted:"))
+            // Identity of the exact bytes (including the image) + size.
+            assertEquals(16, backend.lastRequestHash!!.length)
+            assertTrue(backend.lastRequestChars > redacted.length)
+            // And no credentials ever appear (Authorization is a header, not body content).
+            assertFalse(redacted.contains("Authorization"))
+            assertFalse(redacted.contains("Bearer"))
         } finally {
             server.close()
         }

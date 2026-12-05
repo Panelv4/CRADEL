@@ -42,6 +42,7 @@ class SettingsRepository(private val context: Context) {
             modelProfile = prefs[KEY_MODEL_PROFILE] ?: "auto",
             modelTimeoutSeconds = prefs[KEY_MODEL_TIMEOUT] ?: 0,
             grammarConstrained = prefs[KEY_GRAMMAR] ?: false,
+            schemaConstrained = prefs[KEY_SCHEMA] ?: true,
             contextWindow = prefs[KEY_CONTEXT_WINDOW] ?: AppSettings.DEFAULT_CONTEXT_WINDOW
         )
     }
@@ -69,6 +70,7 @@ class SettingsRepository(private val context: Context) {
                 modelProfile = prefs[KEY_MODEL_PROFILE] ?: "auto",
                 modelTimeoutSeconds = prefs[KEY_MODEL_TIMEOUT] ?: 0,
                 grammarConstrained = prefs[KEY_GRAMMAR] ?: false,
+                schemaConstrained = prefs[KEY_SCHEMA] ?: true,
                 contextWindow = prefs[KEY_CONTEXT_WINDOW] ?: AppSettings.DEFAULT_CONTEXT_WINDOW
             )
             val next = transform(current).sanitized()
@@ -90,6 +92,7 @@ class SettingsRepository(private val context: Context) {
             prefs[KEY_MODEL_PROFILE] = next.modelProfile
             prefs[KEY_MODEL_TIMEOUT] = next.modelTimeoutSeconds
             prefs[KEY_GRAMMAR] = next.grammarConstrained
+            prefs[KEY_SCHEMA] = next.schemaConstrained
             prefs[KEY_CONTEXT_WINDOW] = next.contextWindow
         }
     }
@@ -113,6 +116,7 @@ class SettingsRepository(private val context: Context) {
         val KEY_MODEL_PROFILE = stringPreferencesKey("model_profile")
         val KEY_MODEL_TIMEOUT = intPreferencesKey("model_timeout_seconds")
         val KEY_GRAMMAR = booleanPreferencesKey("grammar_constrained")
+        val KEY_SCHEMA = booleanPreferencesKey("schema_constrained")
         val KEY_CONTEXT_WINDOW = intPreferencesKey("context_window")
     }
 }

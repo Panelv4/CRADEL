@@ -324,6 +324,20 @@ fun SettingsScreen() {
                         }
                     }
                 )
+
+                ToggleRow(
+                    title = "Constrain JSON output (json_schema)",
+                    description = "Sends response_format json_schema on every request — the " +
+                        "fix for the missing-action incident. Keep this on. Turning it off " +
+                        "is for constraint experiments (grammar-only vs schema-only) and " +
+                        "reintroduces unconstrained replies.",
+                    checked = settings.schemaConstrained,
+                    onCheckedChange = { on ->
+                        scope.launch {
+                            app.settings.update { it.copy(schemaConstrained = on) }
+                        }
+                    }
+                )
             }
         }
 

@@ -121,6 +121,11 @@ data class StepRecord(
     val requestHash: String? = null,
     /** Size in characters of the exact request body sent for this step. */
     val requestChars: Int? = null,
+    /**
+     * Exact request body with image data-URLs redacted and a size cap — messages, params
+     * and constraints verbatim; no credentials (they travel in the Authorization header).
+     */
+    val requestBodyRedacted: String? = null,
     /** Whether grammar/response_format constraints were actually attached to this request. */
     val constraintsSent: Boolean? = null
 )

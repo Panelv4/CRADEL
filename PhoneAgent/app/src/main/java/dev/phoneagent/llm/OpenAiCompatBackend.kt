@@ -77,6 +77,14 @@ interface LlmBackend {
     val lastRequestChars: Int
         get() = 0
 
+    /**
+     * The exact request body just sent, with image data-URLs replaced by a placeholder
+     * and capped in size. NEVER contains credentials (the Authorization header is not
+     * part of the body) — safe to write to the audit log.
+     */
+    val lastRequestBodyRedacted: String?
+        get() = null
+
     /** Client-side JSON serialization time of the most recent request (ms). */
     val lastSerializeMs: Long?
         get() = null
@@ -103,6 +111,11 @@ class OpenAiCompatBackend(
     private val localOnly: Boolean,
     /** Optional GBNF grammar attached to every text request (opt-in; see [ActionGrammar]). */
     private val grammar: String? = null,
+    /**
+     * Send `response_format: json_schema` (AppSettings.schemaConstrained; default on).
+     * Off is the diagnostic split for the grammar-vs-schema matrix (experiment E2).
+     */
+    private val schemaEnabled: Boolean = true,
     readTimeoutMs: Long = 180_000,
     private val ioClient: OkHttpClient = defaultClient(readTimeoutMs)
 ) : LlmBackend {
@@ -152,6 +165,10 @@ class OpenAiCompatBackend(
         private set
 
     @Volatile
+    override var lastRequestBodyRedacted: String? = null
+        private set
+
+    @Volatile
     override var lastSerializeMs: Long? = null
         private set
 
@@ -166,13 +183,32 @@ class OpenAiCompatBackend(
         }
     }
 
-    /** Identity of the exact bytes we are about to post (audit: request hash + size). */
+    /** Identity of the exact bytes we are about to post (audit: hash + size + redacted body). */
     private fun noteRequestBody(body: String) {
         lastRequestChars = body.length
         lastRequestHash = java.security.MessageDigest.getInstance("SHA-256")
             .digest(body.toByteArray(Charsets.UTF_8))
             .take(8)
             .joinToString("") { byte -> "%02x".format(byte) }
+        lastRequestBodyRedacted = redactBody(body)
+    }
+
+    private fun redactBody(body: String): String {
+        // Screenshots are the only bulk payload; their base64 must never be duplicated
+        // into the audit log (the hash already identifies the exact bytes).
+        val redacted = IMAGE_DATA_URL.replace(body) { m ->
+            "<image redacted: ${m.value.length} chars>"
+        }
+        return if (redacted.length > MAX_REDACTED_BODY_CHARS) {
+            redacted.take(MAX_REDACTED_BODY_CHARS) + "...[truncated]"
+        } else {
+            redacted
+        }
+    }
+
+    private companion object {
+        val IMAGE_DATA_URL = Regex("data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+")
+        const val MAX_REDACTED_BODY_CHARS = 32_000
     }
 
     /** Disables exactly the constraint the server complained about (or both if unclear). */
@@ -193,7 +229,7 @@ class OpenAiCompatBackend(
     private fun currentGrammar(): String? = if (grammarDisabled) null else grammar
 
     private fun currentSchema(): ResponseFormat? =
-        if (schemaDisabled) null else ActionJsonSchema.responseFormat()
+        if (!schemaEnabled || schemaDisabled) null else ActionJsonSchema.responseFormat()
 
     override suspend fun complete(
         messages: List<ChatMessage>,

@@ -43,6 +43,13 @@ data class AppSettings(
      */
     val grammarConstrained: Boolean = false,
     /**
+     * Send `response_format: json_schema` on every request (the F1 fix — default ON).
+     * Turning it off is a DIAGNOSTIC switch for the constraint matrix (grammar-only vs
+     * schema-only vs both, experiment E2); never ship a default that reintroduces the
+     * unconstrained-reply failure mode.
+     */
+    val schemaConstrained: Boolean = true,
+    /**
      * Server context window (llama.cpp `-c`) the loop's pre-flight contract checks against.
      * Default 8192 matches the generated Termux command; if you change it in Termux, change
      * it here too. Requests that would overflow are refused with INSUFFICIENT_CONTEXT.

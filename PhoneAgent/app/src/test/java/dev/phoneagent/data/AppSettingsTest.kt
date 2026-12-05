@@ -70,6 +70,8 @@ class AppSettingsTest {
         assertEquals("auto", defaults.modelProfile)
         assertEquals(0, defaults.modelTimeoutSeconds)
         assertFalse(defaults.grammarConstrained)
+        // The F1 fix must stay on unless someone explicitly opts out for the E2 matrix.
+        assertTrue(defaults.schemaConstrained)
         assertEquals(ObservationMode.TEXT_ONLY, defaults.observationMode)
 
         assertEquals("auto", AppSettings(modelProfile = "bogus").sanitized().modelProfile)

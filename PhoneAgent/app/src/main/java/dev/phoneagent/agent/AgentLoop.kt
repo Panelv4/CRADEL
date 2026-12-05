@@ -409,7 +409,8 @@ class AgentLoop(
                     budgetMs = options.modelTimeoutMs,
                     latenciesMs = stepLatencies,
                     requestHash = backend.lastRequestHash,
-                    requestChars = backend.lastRequestChars
+                    requestChars = backend.lastRequestChars,
+                    requestBodyRedacted = backend.lastRequestBodyRedacted
                 )
                 appendStep(record)
 

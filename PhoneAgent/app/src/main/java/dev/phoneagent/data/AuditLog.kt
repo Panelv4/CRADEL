@@ -62,7 +62,9 @@ class AuditLog(private val context: Context) {
         /** sha-256 prefix (16 hex) of the exact request body — never the body itself. */
         val requestHash: String? = null,
         /** Size in characters of the exact request body. */
-        val requestChars: Int? = null
+        val requestChars: Int? = null,
+        /** Exact request body, image data-URLs redacted, size-capped, never credentials. */
+        val requestBodyRedacted: String? = null
     )
 
     private val dir: File
@@ -178,7 +180,8 @@ class AuditLog(private val context: Context) {
             attemptRetries = field("retries")?.toIntOrNull(),
             budgetMs = field("budget_ms")?.toLongOrNull(),
             requestHash = field("req_hash"),
-            requestChars = field("req_chars")?.toIntOrNull()
+            requestChars = field("req_chars")?.toIntOrNull(),
+            requestBodyRedacted = field("request_body")
             // latencies_ms stays raw-only: the export (exportText) keeps every byte, while the
             // in-app viewer reads the scalar fields above.
         )
@@ -219,7 +222,8 @@ object AuditJson {
         append("\"budget_ms\":").append(num(e.budgetMs)).append(',')
         append("\"latencies_ms\":").append(latencies(e.latenciesMs)).append(',')
         append("\"req_hash\":").append(q(e.requestHash)).append(',')
-        append("\"req_chars\":").append(num(e.requestChars))
+        append("\"req_chars\":").append(num(e.requestChars)).append(',')
+        append("\"request_body\":").append(q(e.requestBodyRedacted))
         append('}')
     }
 
