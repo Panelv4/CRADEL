@@ -1,6 +1,10 @@
 # Phase 0 — Proposed Phase 1 task list & open decisions (for approval)
 
-Date: 2026-12-03 · **Nothing below has been started.** Per master prompt §29.5 this proposal is presented for
+Date: 2026-12-03 · ~~Nothing below has been started.~~ **Superseded 2026-12-05: approved
+("approve Phase 1") and executed — see `04-phase1-report.md` for per-task CI evidence.**
+Open: P1-9 device run + P1-1/P1-7 device audit file (need a phone; R6).
+
+Per master prompt §29.5 this proposal was presented for
 human approval before any production code changes. Estimates are expert-hours (reference only, not commitments).
 
 ## Phase 1 goal (from master prompt §1–2)
