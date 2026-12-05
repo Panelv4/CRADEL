@@ -1,0 +1,11 @@
+> Task :app:compileDebugKotlin FAILED
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/ui/settings/SettingsScreen.kt:144:29 Unresolved reference 'TextButton'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/ui/settings/SettingsScreen.kt:157:33 @Composable invocations can only happen from the context of a @Composable function
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/ui/settings/SettingsScreen.kt:158:29 Unresolved reference 'TextButton'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/ui/settings/SettingsScreen.kt:158:75 @Composable invocations can only happen from the context of a @Composable function
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/ui/settings/SettingsScreen.kt:159:29 Unresolved reference 'TextButton'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/ui/settings/SettingsScreen.kt:164:33 @Composable invocations can only happen from the context of a @Composable function
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugKotlin'.
+BUILD FAILED in 36s
