@@ -104,6 +104,8 @@ jobs:
           cd ..
           python3 scripts/benchmark_report.py --self-test
           python3 scripts/benchmark_report.py
+          python3 scripts/smoke_ui.py self-test
+          bash -n scripts/device_smoke.sh
 
       - name: Publish results to branch
         if: always() && github.ref == 'refs/heads/arena/c81ef63b-phone-agent'
