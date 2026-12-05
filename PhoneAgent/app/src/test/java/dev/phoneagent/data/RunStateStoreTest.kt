@@ -189,4 +189,55 @@ class RunStateStoreTest {
         assertEquals(RunStatus.FAILED.name, next.status)
         assertEquals(6_000L, next.endedAtMs)
     }
+
+    // ------------------------------------- P3-3: hardened resume + lifecycle chain
+
+    @Test
+    fun `forResume is a no-op for every non-INTERRUPTED status`() {
+        for (status in RunStatus.entries) {
+            if (status == RunStatus.INTERRUPTED) continue
+            val original = run(status, resumeCount = 2, endedAt = 1L)
+            assertEquals(
+                "forResume($status) must not change the record",
+                original,
+                RunTransitions.forResume(original, nowMs = 99L),
+            )
+        }
+    }
+
+    @Test
+    fun `resumeCount survives snapshot updates after a resume`() {
+        val resumed = RunTransitions.forResume(run(RunStatus.INTERRUPTED, resumeCount = 1), 5_000L)
+        val next = RunTransitions.updateFromSnapshot(
+            resumed, RunStatus.RUNNING, step = 1, lastError = null, nowMs = 6_000L,
+        )
+        assertNotNull(next)
+        assertEquals(2, next!!.resumeCount)
+        assertEquals(RunStatus.RUNNING.name, next.status)
+    }
+
+    @Test
+    fun `full lifecycle — live run, process death, resume, terminal, no resurrection`() {
+        var record = run(RunStatus.RUNNING)
+        // live updates
+        record = RunTransitions.updateFromSnapshot(record, RunStatus.AWAITING_MODEL, 1, null, 3_000L)!!
+        // process death → sticky restart detection
+        record = RunTransitions.interruptIfActive(record, 4_000L)
+        assertEquals(RunStatus.INTERRUPTED.name, record.status)
+        assertTrue(RunTransitions.canResume(record))
+        // user taps Resume
+        record = RunTransitions.forResume(record, 5_000L)
+        assertEquals(1, record.resumeCount)
+        assertEquals(0, record.step)
+        assertTrue(RunTransitions.isActive(record))
+        // run finishes
+        record = RunTransitions.updateFromSnapshot(record, RunStatus.DONE, 7, null, 8_000L)!!
+        assertEquals(RunStatus.DONE.name, record.status)
+        assertNotNull(record.endedAtMs)
+        // a later sticky restart must NOT resurrect or re-offer resume
+        assertFalse(RunTransitions.isActive(record))
+        assertFalse(RunTransitions.canResume(record))
+        assertEquals(record, RunTransitions.interruptIfActive(record, 9_000L))
+        assertEquals(record, RunTransitions.forResume(record, 9_000L))
+    }
 }

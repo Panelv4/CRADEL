@@ -98,16 +98,23 @@ object RunTransitions {
     fun canResume(run: PersistedRun): Boolean =
         statusOf(run) == RunStatus.INTERRUPTED
 
-    /** D20: resume re-issues the same task from step 0 and counts the attempt. */
-    fun forResume(run: PersistedRun, nowMs: Long): PersistedRun = run.copy(
-        status = RunStatus.RUNNING.name,
-        step = 0,
-        startedAtMs = nowMs,
-        updatedAtMs = nowMs,
-        endedAtMs = null,
-        lastError = null,
-        resumeCount = run.resumeCount + 1,
-    )
+    /**
+     * D20: resume re-issues the same task from step 0 and counts the attempt.
+     * Guarded (D22): only an INTERRUPTED record resumes — anything else is a no-op,
+     * so a stale RESUME intent can never restart a terminal or live run.
+     */
+    fun forResume(run: PersistedRun, nowMs: Long): PersistedRun {
+        if (!canResume(run)) return run
+        return run.copy(
+            status = RunStatus.RUNNING.name,
+            step = 0,
+            startedAtMs = nowMs,
+            updatedAtMs = nowMs,
+            endedAtMs = null,
+            lastError = null,
+            resumeCount = run.resumeCount + 1,
+        )
+    }
 
     /**
      * Equality-guarded snapshot → record update: returns null when nothing that matters

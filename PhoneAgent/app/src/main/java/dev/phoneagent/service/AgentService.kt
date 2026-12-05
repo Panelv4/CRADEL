@@ -145,6 +145,7 @@ class AgentService : Service() {
             }
             val resumed = RunTransitions.forResume(record, System.currentTimeMillis())
             store.save(resumed)
+            updateNotification("Resuming (try ${resumed.resumeCount})…")
             startRun(
                 Intent(this@AgentService, AgentService::class.java)
                     .setAction(ACTION_START)
@@ -169,7 +170,13 @@ class AgentService : Service() {
                 overlay?.setStatus("Paused — you touched the screen")
                 StopStore.requestPause()
             }
-            controller.show("Starting: ${task.take(40)}")
+            controller.show(
+                if (base != null && base.resumeCount > 0) {
+                    "Resumed (try ${base.resumeCount}): ${task.take(30)}"
+                } else {
+                    "Starting: ${task.take(40)}"
+                }
+            )
         }
 
         observeJob = scope.launch {
