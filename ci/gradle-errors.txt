@@ -1,0 +1,6 @@
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/llm/EndpointTester.kt:47:33 Argument type mismatch: actual type is 'kotlin.String?', but 'kotlin.String' was expected.
+> Task :app:compileDebugKotlin FAILED
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugKotlin'.
+BUILD FAILED in 29s
