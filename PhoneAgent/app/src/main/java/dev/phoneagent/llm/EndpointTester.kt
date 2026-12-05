@@ -44,7 +44,7 @@ object EndpointTester {
                 Outcome.Unreachable("Reached the server, but it returned no choices.")
             }
         } catch (e: LlmFailure) {
-            Outcome.Unreachable(e.message)
+            Outcome.Unreachable(e.message ?: "The endpoint rejected the request.")
         } catch (e: Exception) {
             Outcome.Unreachable("Unexpected error: ${e.message}")
         }
