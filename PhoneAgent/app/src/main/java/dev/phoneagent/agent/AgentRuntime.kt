@@ -330,6 +330,7 @@ object AgentRuntime {
                                 constraintsSent = step.constraintsSent,
                                 rung = step.rung,
                                 policyDecision = step.policyDecision,
+                                relevance = step.relevance,
                                 contextContractTokens = step.contextContractTokens,
                                 executionStarted = step.executionStarted,
                                 settled = step.settled,

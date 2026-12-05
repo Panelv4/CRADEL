@@ -88,7 +88,9 @@ object PromptBuilder {
         stepIndex: Int = 0,
         maxSteps: Int = 30,
         previousPackage: String? = null,
-        unchangedStreak: Int = 0
+        unchangedStreak: Int = 0,
+        /** Deterministic task-state line (anchors/engaged/visited + off-task warning). */
+        taskStateLine: String? = null
     ): Prompt {
         val treeSource = if (observation.isEmpty) {
             "(no readable nodes — the screen may be secure, blank, or still loading)"
@@ -122,6 +124,9 @@ object PromptBuilder {
             observation.activityName?.let { builder.append(" / ").append(it.substringAfterLast('.')) }
         }
         builder.append('\n')
+        taskStateLine?.takeIf { it.isNotBlank() }?.let {
+            builder.append(TokenBudget.truncateToChars(it, 300)).append('\n')
+        }
         if (observation.truncated) {
             builder.append("NOTE: the screen list is truncated; scroll if what you need is missing.\n")
         }

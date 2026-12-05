@@ -43,6 +43,8 @@ class AuditLog(private val context: Context) {
         val rung: String? = null,
         /** Policy decision label for the executed action (allow/deny/approval:granted/…). */
         val policyDecision: String? = null,
+        /** Action-relevance label vs task anchors (on_task/off_task/neutral; null = no signal). */
+        val relevance: String? = null,
         /** Estimated total request tokens from the context pre-flight (text+image+reply). */
         val contextContractTokens: Int? = null,
         /** True when the step reached execution (false = dry-run or refused pre-flight). */
@@ -187,6 +189,7 @@ class AuditLog(private val context: Context) {
             constraintsSent = field("schema")?.toBooleanStrictOrNull(),
             rung = field("rung"),
             policyDecision = field("policy"),
+            relevance = field("relevance"),
             contextContractTokens = field("ctx_tokens")?.toIntOrNull(),
             executionStarted = field("executed")?.toBooleanStrictOrNull(),
             settled = field("settled")?.toBooleanStrictOrNull(),
@@ -231,6 +234,7 @@ object AuditJson {
         append("\"schema\":").append(e.constraintsSent?.toString() ?: "null").append(',')
         append("\"rung\":").append(q(e.rung)).append(',')
         append("\"policy\":").append(q(e.policyDecision)).append(',')
+        append("\"relevance\":").append(q(e.relevance)).append(',')
         append("\"ctx_tokens\":").append(num(e.contextContractTokens)).append(',')
         append("\"executed\":").append(bool(e.executionStarted)).append(',')
         append("\"settled\":").append(bool(e.settled)).append(',')

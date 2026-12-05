@@ -178,4 +178,20 @@ class PromptBuilderTest {
         assertTrue(line.contains("...") || line.length < 120)
     }
 
+    @Test
+    fun `task state line appears only when provided and sits before the screen dump`() {
+        val without = PromptBuilder.userPrompt("turn on wifi", observation())
+        assertFalse(without.user.contains("TASK STATE"))
+
+        val with = PromptBuilder.userPrompt(
+            "turn on wifi",
+            observation(),
+            taskStateLine = "TASK STATE: anchors=WhatsApp; engaged=WhatsApp"
+        )
+        assertTrue(with.user.contains("TASK STATE: anchors=WhatsApp"))
+        assertTrue(
+            with.user.indexOf("TASK STATE") < with.user.indexOf(PromptBuilder.SCREEN_OPEN)
+        )
+    }
+
 }

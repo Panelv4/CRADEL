@@ -140,6 +140,8 @@ data class StepRecord(
     val rung: String? = null,
     /** Policy decision label for the executed action (allow/deny/approval:granted/…). */
     val policyDecision: String? = null,
+    /** Action-relevance label vs task anchors (on_task/off_task/neutral; null = no signal). */
+    val relevance: String? = null,
     /** Estimated total request tokens from the context pre-flight (text+image+reply). */
     val contextContractTokens: Int? = null,
     /** True when this step reached execution (false = dry-run). */

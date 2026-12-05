@@ -459,6 +459,36 @@ class AgentLoopTest {
     }
 
     @Test
+    fun `off-task drift is labeled on the step and reaches the next prompt (P2)`() = runTest {
+        // The task anchors on WhatsApp; the fake screen never leaves Settings, so the
+        // second step (a plain tap with no anchor match) is OFF TASK and must be both
+        // labeled on the StepRecord (audit) and warned about in the NEXT prompt.
+        val openWa =
+            """{"thought":"open whatsapp","action":"open_app","params":{"app":"WhatsApp"}}"""
+        val tap = """{"thought":"tap","action":"tap_node","params":{"node_id":"n1"}}"""
+        val done = """{"action":"done","params":{"summary":"hi sent"}}"""
+        val backend = ScriptedBackend(listOf(openWa, tap, done))
+        val loop = AgentLoop(
+            backend,
+            FakeScreen(listOf("s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8")),
+            RecordingRunner(),
+            config(task = "Open the WhatsApp app and send a hi", steps = 4)
+        )
+        val outcome = loop.run()
+        assertTrue("outcome=$outcome", outcome is RunOutcome.Success)
+
+        val steps = loop.state.value.steps
+        assertEquals("on_task", steps[0].relevance)
+        assertEquals("off_task", steps[1].relevance)
+
+        // No task-state before any step ran; engaged after step 0; warning after step 1.
+        assertFalse(backend.prompts[0].contains("TASK STATE"))
+        assertTrue(backend.prompts[1].contains("TASK STATE"))
+        assertFalse(backend.prompts[1].contains("OFF TASK"))
+        assertTrue(backend.prompts[2].contains("OFF TASK"))
+    }
+
+    @Test
     fun `respects the step limit`() = runTest {
         val backend = ScriptedBackend(listOf(tapWifi))
         val outcome = AgentLoop(

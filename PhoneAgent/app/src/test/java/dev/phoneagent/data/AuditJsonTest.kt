@@ -29,6 +29,7 @@ class AuditJsonTest {
         constraintsSent = true,
         rung = "json_schema",
         policyDecision = "approval:granted",
+        relevance = "off_task",
         contextContractTokens = 4_321,
         executionStarted = true,
         settled = true,
@@ -57,7 +58,9 @@ class AuditJsonTest {
             "\"verified\":", "\"retry_of\":", "\"retries\":", "\"budget_ms\":",
             "\"latencies_ms\":", "\"req_hash\":", "\"req_chars\":", "\"request_body\":",
             // P2-4 additions (R4 evidence)
-            "\"provider\":", "\"provider_kind\":", "\"vision_consent\":"
+            "\"provider\":", "\"provider_kind\":", "\"vision_consent\":",
+            // P2 (task-state) addition
+            "\"relevance\":"
         )
         for (key in keys) {
             assertTrue("missing $key in $json", json.contains(key))
@@ -83,6 +86,8 @@ class AuditJsonTest {
         assertTrue(json.contains("\"provider\":\"default\""))
         assertTrue(json.contains("\"provider_kind\":\"LOCAL\""))
         assertTrue(json.contains("\"vision_consent\":false"))
+        // P2: task-state relevance is on the line
+        assertTrue(json.contains("\"relevance\":\"off_task\""))
     }
 
     @Test
@@ -115,6 +120,7 @@ class AuditJsonTest {
             "\"latencies_ms\":null", "\"req_hash\":null", "\"req_chars\":null",
             "\"request_body\":null",
             "\"provider\":null", "\"provider_kind\":null", "\"vision_consent\":null",
+            "\"relevance\":null",
             "\"raw\":null", "\"schema\":null"
         )) {
             assertTrue("missing $key in $json", json.contains(key))

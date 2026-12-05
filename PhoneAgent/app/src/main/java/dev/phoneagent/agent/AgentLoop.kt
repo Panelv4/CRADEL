@@ -61,6 +61,8 @@ class AgentLoop(
 
         val deadline = startedAt + config.maxRuntimeMs
         val guard = LoopGuard(config.loopAbortThreshold)
+        /** P2: deterministic task-state + action relevance (anchors from the task text). */
+        val taskState = TaskStateTracker(config.task)
         /** First step index per (screen hash, action signature) — feeds StepRecord.retryOf. */
         val actionFirstIndex = HashMap<String, Int>()
         // Recovery-ladder state (§14): set when the guard escalates, applied to the NEXT
@@ -155,7 +157,8 @@ class AgentLoop(
                         stepIndex = stepIndex,
                         maxSteps = config.maxSteps,
                         previousPackage = previousPackage,
-                        unchangedStreak = unchangedStreak
+                        unchangedStreak = unchangedStreak,
+                        taskStateLine = taskState.promptLine()
                     )
 
                     val imageBytes = if (sendImage) {
@@ -404,6 +407,7 @@ class AgentLoop(
                 var settledOk = false
                 var changeDetail: String? = null
                 var afterHash = before.hash
+                var afterPackage: String? = null
                 if (!config.dryRun) {
                     delay(options.delayAfterActionMs)
                     var after = withTimeoutOrNull(VERIFY_TIMEOUT_MS) { observer.observe() }
@@ -420,6 +424,7 @@ class AgentLoop(
                     if (after != null) {
                         settledOk = true
                         afterHash = after.hash
+                        afterPackage = after.packageName
                         // P1-4: hash, package AND activity each prove an effect; the line
                         // diff then says which node changed (node-level feedback).
                         changed = after.hash != before.hash ||
@@ -450,6 +455,12 @@ class AgentLoop(
                 } else {
                     ""
                 }
+                // P2: record task-state relevance of this step (deterministic; feeds the
+                // next prompt's TASK STATE line and the audit `relevance` field).
+                val stepRelevance = taskState.recordStep(
+                    action.describe(),
+                    afterPackage ?: before.packageName
+                ).label()
                 val record = StepRecord(
                     index = stepIndex,
                     atMillis = System.currentTimeMillis(),
@@ -471,6 +482,7 @@ class AgentLoop(
                     constraintsSent = backend.lastConstraintsSent,
                     rung = backend.lastRung,
                     policyDecision = if (config.dryRun) "dry-run" else runner.lastPolicyDecision(),
+                    relevance = stepRelevance,
                     contextContractTokens = stepContractTokens,
                     executionStarted = !config.dryRun,
                     settled = settledOk,
