@@ -42,7 +42,7 @@ class BackendKindTest {
     }
 
     @Test
-    fun `local-only semantics unchanged: ON_DEVICE counts as local`() {
+    fun `local-only semantics unchanged — ON_DEVICE counts as local`() {
         assertTrue(BackendKind.ON_DEVICE.isLocal)
         assertTrue(BackendKind.LLAMA_SERVER.isLocal)
         assertEquals(false, BackendKind.HOSTED.isLocal)
