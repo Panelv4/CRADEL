@@ -8,8 +8,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -65,14 +65,26 @@ fun LocalModelSettings(settings: AppSettings) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Backend", style = MaterialTheme.typography.titleMedium)
 
+            // P6-1: selectable backends; ON_DEVICE is selectable on purpose — it
+            // refuses to run with an honest message instead of pretending (runRefusal).
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BackendKind.entries.forEach { kind ->
-                    AssistChip(
-                        onClick = { },
+                    FilterChip(
+                        selected = settings.backendKind == kind,
+                        onClick = {
+                            scope.launch {
+                                app.settings.update { it.copy(backendKind = kind) }
+                            }
+                        },
                         label = { Text(kind.label, maxLines = 1) }
                     )
                 }
             }
+            Text(
+                settings.backendKind.explain(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Text(
                 settings.baseUrl,
                 style = MaterialTheme.typography.bodySmall,

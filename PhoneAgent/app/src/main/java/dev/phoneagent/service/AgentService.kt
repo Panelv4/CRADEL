@@ -20,6 +20,7 @@ import dev.phoneagent.data.AppSettings
 import dev.phoneagent.data.PersistedRun
 import dev.phoneagent.data.RunStateStore
 import dev.phoneagent.data.RunTransitions
+import dev.phoneagent.llm.runRefusal
 import java.util.UUID
 import kotlinx.coroutines.flow.first
 import dev.phoneagent.llm.LocalOnlyPolicy
@@ -193,6 +194,16 @@ class AgentService : Service() {
             // single slot seeds it on first run (migration is behavior-preserving).
             repo.ensureProviders()
             val settings: AppSettings = repo.settings.first()
+
+            // P6-1 (G1/D4): honest refusal — the in-process engine is not in this build,
+            // so a run must not start and pretend otherwise (mirrors the blocked-endpoint
+            // pattern below: notify, stop, never reach the loop).
+            val engineRefusal = settings.backendKind.runRefusal()
+            if (engineRefusal != null) {
+                updateNotification("On-device engine: not in this build")
+                stopSelf()
+                return@launch
+            }
             val active = repo.activeProvider.first()
             val effective = settings.copy(baseUrl = active.baseUrl, modelName = active.modelName)
             val key = PhoneAgentApp.instance.keys.loadApiKey(active.id)

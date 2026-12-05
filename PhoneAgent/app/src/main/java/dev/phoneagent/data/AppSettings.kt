@@ -1,5 +1,7 @@
 package dev.phoneagent.data
 
+import dev.phoneagent.llm.BackendKind
+
 /**
  * How the agent observes the screen. TEXT_ONLY is the default because it works with small
  * local models (Termux llama.cpp) and costs a fraction of the tokens.
@@ -60,7 +62,12 @@ data class AppSettings(
      * answer via native tool_calls instead of content-JSON. Benchmark-gated — see
      * docs/BENCHMARKS.md before enabling; enablement is a separate decision.
      */
-    val toolCallsExperiment: Boolean = false
+    val toolCallsExperiment: Boolean = false,
+    /**
+     * P6-1 (G1): which backend family runs inference. Default keeps the Termux
+     * sidecar path; ON_DEVICE honestly refuses to start a run (runRefusal()).
+     */
+    val backendKind: BackendKind = BackendKind.LLAMA_SERVER
 ) {
     companion object {
         /**

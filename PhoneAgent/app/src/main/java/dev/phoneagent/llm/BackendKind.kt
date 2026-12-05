@@ -27,6 +27,19 @@ enum class BackendKind(val label: String, val needsApiKey: Boolean) {
     val isLocal: Boolean get() = this != HOSTED
 }
 
+/**
+ * P6-1 (G1): run-path refusal for backends that are honestly not available.
+ * Returns a user-facing reason when a run must NOT start, null when the backend is usable.
+ * This makes the ON_DEVICE copy ("refusing to run rather than pretending") true.
+ */
+fun BackendKind.runRefusal(): String? = when (this) {
+    BackendKind.ON_DEVICE ->
+        "The on-device engine is not in this build: it needs native libraries " +
+            "(NDK build, per-ABI .so) and a verified model file that this project does " +
+            "not ship yet. Use llama.cpp in Termux for now (see Settings → Backend)."
+    BackendKind.LLAMA_SERVER, BackendKind.HOSTED -> null
+}
+
 /** One line explaining the trade-off, shown in Settings. */
 fun BackendKind.explain(): String = when (this) {
     BackendKind.LLAMA_SERVER ->
