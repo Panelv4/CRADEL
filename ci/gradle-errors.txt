@@ -1,0 +1,8 @@
+dev.phoneagent.actions.ActionParserCoverageTest > minijson accepts empty containers trailing commas and escapes FAILED
+dev.phoneagent.actions.ActionParserCoverageTest > open_app and open_url missing params fail and https passes FAILED
+326 tests completed, 2 failed
+> Task :app:testDebugUnitTest FAILED
+* What went wrong:
+Execution failed for task ':app:testDebugUnitTest'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:testDebugUnitTest'.
+BUILD FAILED in 1m 14s
