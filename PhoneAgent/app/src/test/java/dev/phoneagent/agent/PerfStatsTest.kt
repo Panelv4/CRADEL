@@ -19,7 +19,7 @@ class PerfStatsTest {
         assertEquals(0, stats.n)
         assertNull(stats.p50)
         assertNull(stats.p90)
-        assertEquals(PerfStats.UNMEASURED, stats)
+        assertEquals(PerfStats.Stats.UNMEASURED, stats)
     }
 
     @Test
