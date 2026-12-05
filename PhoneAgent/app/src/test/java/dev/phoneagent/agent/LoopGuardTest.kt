@@ -7,13 +7,29 @@ import org.junit.Test
 class LoopGuardTest {
 
     @Test
-    fun `first two attempts proceed, third aborts`() {
+    fun `ladder escalates warn then recover tiers then abort safety net`() {
         val guard = LoopGuard(abortThreshold = 3)
         assertTrue(guard.record("screen1", "tap_node:n4") is LoopGuard.Verdict.Proceed)
+
         val second = guard.record("screen1", "tap_node:n4")
         assertTrue(second is LoopGuard.Verdict.Proceed)
         assertTrue((second as LoopGuard.Verdict.Proceed).warning != null)
-        assertTrue(guard.record("screen1", "tap_node:n4") is LoopGuard.Verdict.Abort)
+
+        val third = guard.record("screen1", "tap_node:n4")
+        assertTrue("expected Recover, got $third", third is LoopGuard.Verdict.Recover)
+        assertEquals(1, (third as LoopGuard.Verdict.Recover).tier)
+
+        val fourth = guard.record("screen1", "tap_node:n4")
+        assertTrue(fourth is LoopGuard.Verdict.Recover)
+        assertEquals(2, (fourth as LoopGuard.Verdict.Recover).tier)
+
+        val fifth = guard.record("screen1", "tap_node:n4")
+        assertTrue(fifth is LoopGuard.Verdict.Recover)
+        assertEquals(3, (fifth as LoopGuard.Verdict.Recover).tier)
+
+        // Safety net for callers that ignore Recover: the ladder can never loop forever.
+        val sixth = guard.record("screen1", "tap_node:n4")
+        assertTrue("expected Abort, got $sixth", sixth is LoopGuard.Verdict.Abort)
     }
 
     @Test

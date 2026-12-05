@@ -250,19 +250,37 @@ class AgentLoopTest {
     }
 
     @Test
-    fun `aborts on the same action against the same screen`() = runTest {
-        val backend = ScriptedBackend(listOf(tapWifi))
+    fun `repeated_action_triggers_recovery_not_infinite_loop`() = runTest {
+        // Master prompt §30: the same action on the same screen must climb the recovery
+        // ladder (shorter prompt -> re-observe -> ask the human) and END — never loop.
+        val backend = ScriptedBackend(listOf(tapWifi)) // replays the same tap forever
         val runner = RecordingRunner()
-        val outcome = AgentLoop(
+        val loop = AgentLoop(
             backend,
             FakeScreen(listOf("stuck", "stuck")),
             runner,
-            config(steps = 20)
-        ).run()
-        assertTrue(outcome is RunOutcome.Aborted)
-        assertTrue((outcome as RunOutcome.Aborted).reason.contains("Loop detected"))
-        // Aborted on the 3rd attempt, before executing it.
-        assertEquals(2, runner.actions.size)
+            config(steps = 50)
+        )
+        val outcome = loop.run()
+
+        // T3 stops the run by handing it to the human (not an abort, not a loop).
+        assertTrue("outcome=$outcome", outcome is RunOutcome.Failed)
+        val reason = (outcome as RunOutcome.Failed).reason
+        assertTrue(reason, reason.contains("needs your input"))
+
+        // Executions are bounded: counts 1..4 run, the 5th proposal triggers T3.
+        assertEquals(4, runner.actions.size)
+        // One request per step — five steps, then the ladder ends it.
+        assertEquals(5, backend.calls)
+
+        // T1 is visible on the record of the step where the ladder escalated.
+        val records = loop.state.value.steps
+        assertEquals(4, records.size)
+        val t1 = records[2].modelError
+        assertTrue("modelError=$t1", t1 != null && t1.contains("shorter prompt"))
+        // retry_of links the repeats for the audit.
+        assertEquals(null, records[0].retryOf)
+        assertEquals(0, records[1].retryOf)
     }
 
     @Test

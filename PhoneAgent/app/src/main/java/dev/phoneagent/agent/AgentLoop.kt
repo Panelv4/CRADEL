@@ -55,6 +55,10 @@ class AgentLoop(
         val guard = LoopGuard(config.loopAbortThreshold)
         /** First step index per (screen hash, action signature) — feeds StepRecord.retryOf. */
         val actionFirstIndex = HashMap<String, Int>()
+        // Recovery-ladder state (§14): set when the guard escalates, applied to the NEXT
+        // request/observation, cleared when the screen verifiably changes.
+        var forceShortPrompt = false
+        var forceReobserve = false
         var stepIndex = 0
         var previousPackage: String? = null
         var unchangedStreak = 0
@@ -68,7 +72,7 @@ class AgentLoop(
 
                 // ---- observe
                 update { it.copy(status = RunStatus.RUNNING) }
-                val before = observer.observe()
+                var before = observer.observe()
                     ?: return finish(RunOutcome.Failed("Could not read the screen (accessibility service not connected?)."))
 
                 before.screenshotError?.let { err ->
@@ -82,6 +86,23 @@ class AgentLoop(
                                 "a blank window, or the app is still loading. Handing control back to you."
                         )
                     )
+                }
+
+                // Recovery ladder T2: a fresh settle + snapshot before spending another
+                // request on a screen we keep failing against.
+                if (forceReobserve) {
+                    forceReobserve = false
+                    delay(options.extraSettleMs)
+                    before = observer.observe()
+                        ?: return finish(RunOutcome.Failed("Could not read the screen (accessibility service not connected?)."))
+                    if (before.isEmpty) {
+                        return finish(
+                            RunOutcome.Failed(
+                                "The screen has no readable content after re-observation. " +
+                                    "Handing control back to you."
+                            )
+                        )
+                    }
                 }
 
                 // ---- reason (with up to N retries on malformed output)
@@ -103,8 +124,9 @@ class AgentLoop(
                     // Requirement: never resend the identical expensive image prompt. The
                     // first attempt of a step carries the screenshot; retries (same screen,
                     // same bytes) go text-only with the correction hint — the accessibility
-                    // tree is the primary source of UI state either way.
-                    val sendImage = attempts == 0 && before.hasImage &&
+                    // tree is the primary source of UI state either way. Recovery ladder T1
+                    // (forceShortPrompt) also drops history and the image for the next try.
+                    val sendImage = attempts == 0 && !forceShortPrompt && before.hasImage &&
                         !before.screenshotBase64.isNullOrBlank()
                     val promptObservation = if (sendImage) {
                         before
@@ -115,7 +137,7 @@ class AgentLoop(
                     val prompt = PromptBuilder.userPrompt(
                         task = config.task,
                         observation = promptObservation,
-                        history = historyLines(),
+                        history = if (forceShortPrompt) emptyList() else historyLines(),
                         lastError = lastError,
                         screenBudgetChars = TokenBudget.treeBudgetChars(
                             config.maxPromptChars,
@@ -331,6 +353,21 @@ class AgentLoop(
                 // ---- loop detection (before acting, so we never repeat a useless action)
                 when (val verdict = guard.record(before.hash, action.signature())) {
                     is LoopGuard.Verdict.Abort -> return finish(RunOutcome.Aborted(verdict.reason))
+                    is LoopGuard.Verdict.Recover -> when (verdict.tier) {
+                        // T1: next request goes out without history or screenshot.
+                        1 -> {
+                            forceShortPrompt = true
+                            lastError = verdict.reason
+                        }
+                        // T2: next step re-observes first (T1 stays in effect).
+                        2 -> {
+                            forceShortPrompt = true
+                            forceReobserve = true
+                            lastError = verdict.reason
+                        }
+                        // T3: the ladder is exhausted — hand the decision to the human.
+                        else -> return finish(RunOutcome.Failed(verdict.reason))
+                    }
                     is LoopGuard.Verdict.Proceed -> verdict.warning?.let { lastError = it }
                 }
 
@@ -373,7 +410,12 @@ class AgentLoop(
                     }
                 }
 
-                if (changed) guard.onScreenChanged()
+                if (changed) {
+                    guard.onScreenChanged()
+                    // Progress: the ladder resets with the screen.
+                    forceShortPrompt = false
+                    forceReobserve = false
+                }
 
                 // Retry linkage: same action on the same screen hash as an earlier step.
                 val actionKey = "${before.hash}|${action.signature()}"
