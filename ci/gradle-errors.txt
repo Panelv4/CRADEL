@@ -1,1 +1,41 @@
 e: The daemon has terminated unexpectedly on startup attempt #1 with error code: 0. The daemon process output:
+> Task :app:compileDebugKotlin FAILED
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/actions/ActionExecutor.kt:133:23 Unresolved reference 'ScrollGeometry'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/agent/AgentLoop.kt:9:35 Unresolved reference 'CoordinateMapper'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/agent/AgentLoop.kt:328:42 Unresolved reference 'CoordinateMapper'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/agent/AgentLoop.kt:334:44 Function 'component1()' is ambiguous for this expression: 
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/agent/AgentLoop.kt:334:44 Function 'component2()' is ambiguous for this expression: 
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/observation/ScreenshotCapturer.kt:43:21 Unresolved reference 'CoordinateMapper'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/observation/ScreenshotCapturer.kt:44:21 Unresolved reference 'CoordinateMapper'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/observation/ScreenshotCapturer.kt:82:42 Unresolved reference 'CoordinateMapper'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/observation/ScreenshotCapturer.kt:82:42 Function 'component1()' is ambiguous for this expression: 
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/observation/ScreenshotCapturer.kt:82:42 Function 'component2()' is ambiguous for this expression: 
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/observation/ScreenshotCapturer.kt:93:30 Unresolved reference 'CoordinateMapper'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/observation/SetOfMarks.kt:34:17 Unresolved reference 'CoordinateMapper'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/observation/SetOfMarks.kt:53:38 Unresolved reference 'toImage'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/observation/SetOfMarks.kt:55:57 Unresolved reference 'imageWidth'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/observation/SetOfMarks.kt:56:62 Unresolved reference 'imageHeight'.
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugKotlin'.
+BUILD FAILED in 2m 19s
+> Task :app:compileDebugKotlin FAILED
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/actions/ActionExecutor.kt:133:23 Unresolved reference 'ScrollGeometry'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/agent/AgentLoop.kt:9:35 Unresolved reference 'CoordinateMapper'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/agent/AgentLoop.kt:328:42 Unresolved reference 'CoordinateMapper'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/agent/AgentLoop.kt:334:44 Function 'component1()' is ambiguous for this expression: 
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/agent/AgentLoop.kt:334:44 Function 'component2()' is ambiguous for this expression: 
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/observation/ScreenshotCapturer.kt:43:21 Unresolved reference 'CoordinateMapper'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/observation/ScreenshotCapturer.kt:44:21 Unresolved reference 'CoordinateMapper'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/observation/ScreenshotCapturer.kt:82:42 Unresolved reference 'CoordinateMapper'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/observation/ScreenshotCapturer.kt:82:42 Function 'component1()' is ambiguous for this expression: 
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/observation/ScreenshotCapturer.kt:82:42 Function 'component2()' is ambiguous for this expression: 
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/observation/ScreenshotCapturer.kt:93:30 Unresolved reference 'CoordinateMapper'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/observation/SetOfMarks.kt:34:17 Unresolved reference 'CoordinateMapper'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/observation/SetOfMarks.kt:53:38 Unresolved reference 'toImage'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/observation/SetOfMarks.kt:55:57 Unresolved reference 'imageWidth'.
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/observation/SetOfMarks.kt:56:62 Unresolved reference 'imageHeight'.
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugKotlin'.
+BUILD FAILED in 11s
