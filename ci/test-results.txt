@@ -1,4 +1,1 @@
-tests=326 failures=2 errors=0 skipped=0 suites=32
-failed tests:
-  - dev.phoneagent.actions.ActionParserCoverageTest.minijson accepts empty containers trailing commas and escapes
-  - dev.phoneagent.actions.ActionParserCoverageTest.open_app and open_url missing params fail and https passes
+NO TEST RESULTS FOUND (the build likely failed before tests ran).
