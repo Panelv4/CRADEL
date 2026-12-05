@@ -108,6 +108,32 @@ object RunTransitions {
         lastError = null,
         resumeCount = run.resumeCount + 1,
     )
+
+    /**
+     * Equality-guarded snapshot → record update: returns null when nothing that matters
+     * (status / step / lastError / first terminal transition) changed — so the service
+     * never writes per recomposition frame, only on real transitions.
+     */
+    fun updateFromSnapshot(
+        base: PersistedRun,
+        status: RunStatus,
+        step: Int,
+        lastError: String?,
+        nowMs: Long,
+    ): PersistedRun? {
+        val statusChanged = base.status != status.name
+        val stepChanged = base.step != step
+        val errorChanged = base.lastError != lastError
+        val firstTerminal = base.endedAtMs == null && status !in ACTIVE_STATUSES
+        if (!statusChanged && !stepChanged && !errorChanged && !firstTerminal) return null
+        return base.copy(
+            status = status.name,
+            step = step,
+            lastError = lastError,
+            updatedAtMs = nowMs,
+            endedAtMs = if (firstTerminal) nowMs else base.endedAtMs,
+        )
+    }
 }
 
 /**

@@ -14,8 +14,13 @@ import dev.phoneagent.MainActivity
 import dev.phoneagent.R
 import dev.phoneagent.agent.AgentRuntime
 import dev.phoneagent.agent.RunSnapshot
+import dev.phoneagent.agent.RunStatus
 import dev.phoneagent.PhoneAgentApp
 import dev.phoneagent.data.AppSettings
+import dev.phoneagent.data.PersistedRun
+import dev.phoneagent.data.RunStateStore
+import dev.phoneagent.data.RunTransitions
+import java.util.UUID
 import kotlinx.coroutines.flow.first
 import dev.phoneagent.llm.LocalOnlyPolicy
 import dev.phoneagent.policy.AppPolicyEngine
@@ -47,11 +52,16 @@ class AgentService : Service() {
     private var observeJob: Job? = null
     private var stopJob: Job? = null
 
+    /** P3-2: persisted active-run record (G6/R5); null until a run starts. */
+    private var runStore: RunStateStore? = null
+    private var activeRun: PersistedRun? = null
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
         createChannels()
+        runStore = RunStateStore(this)
         stopJob = scope.launch {
             StopStore.stopEvents.collectLatest {
                 if (StopStore.isStopRequested()) {
@@ -76,19 +86,75 @@ class AgentService : Service() {
                 StopStore.requestPause()
                 return START_STICKY
             }
+            ACTION_RESUME -> {
+                startForeground(NOTIFICATION_ID, buildNotification("Resuming…"))
+                resumePersistedRun()
+            }
             ACTION_START -> {
                 startForeground(NOTIFICATION_ID, buildNotification("Starting…"))
                 startRun(intent)
             }
             else -> {
+                // Sticky restart (process death): a null/blank task is NOT a fresh "Idle" —
+                // it is the moment R5/G5 apply: check for a record that was live when we died.
                 startForeground(NOTIFICATION_ID, buildNotification("Running"))
-                startRun(intent)
+                if (intent?.getStringExtra(EXTRA_TASK).isNullOrBlank()) {
+                    handleStickyRestart()
+                } else {
+                    startRun(intent)
+                }
             }
         }
         return START_STICKY
     }
 
-    private fun startRun(intent: Intent?) {
+    /**
+     * P3-2 (D21/D22): the service restarted without a task — if the persisted record
+     * claims a live run, transition it to INTERRUPTED and surface a Resume affordance.
+     * Resume never happens automatically; the user taps it (D22).
+     */
+    private fun handleStickyRestart() {
+        val store = runStore ?: return
+        scope.launch {
+            val record = store.load()
+            if (record == null) {
+                updateNotification("Idle")
+                return@launch
+            }
+            val interrupted = RunTransitions.interruptIfActive(record, System.currentTimeMillis())
+            if (interrupted != record) {
+                store.save(interrupted)
+            }
+            if (RunTransitions.canResume(interrupted)) {
+                val line = "Interrupted: ${interrupted.task.take(40)}"
+                updateNotification(line, resumable = interrupted)
+            } else {
+                updateNotification("Idle")
+            }
+        }
+    }
+
+    /** P3-2 (D20/D22): user tapped Resume — re-issue the persisted task from step 0. */
+    private fun resumePersistedRun() {
+        val store = runStore ?: return
+        scope.launch {
+            val record = store.load()
+            if (record == null || !RunTransitions.canResume(record)) {
+                updateNotification("Idle")
+                return@launch
+            }
+            val resumed = RunTransitions.forResume(record, System.currentTimeMillis())
+            store.save(resumed)
+            startRun(
+                Intent(this@AgentService, AgentService::class.java)
+                    .setAction(ACTION_START)
+                    .putExtra(EXTRA_TASK, resumed.task),
+                base = resumed,
+            )
+        }
+    }
+
+    private fun startRun(intent: Intent?, base: PersistedRun? = null) {
         val task = intent?.getStringExtra(EXTRA_TASK).orEmpty()
         if (task.isBlank()) {
             updateNotification("Idle")
@@ -133,8 +199,51 @@ class AgentService : Service() {
                 AppPolicyEngine.configFrom(effective)
             )
             AgentRuntime.policy = AppPolicyEngine
-            AgentRuntime.start(this@AgentService, task, effective, key, provider = active)
+
+            // P3-2: persist the run BEFORE it can die with the process (R5). `base`
+            // carries resumeCount when this start is a Resume (D20).
+            val now = System.currentTimeMillis()
+            activeRun = base ?: PersistedRun(
+                taskId = UUID.randomUUID().toString(),
+                task = task,
+                status = RunStatus.RUNNING.name,
+                startedAtMs = now,
+                updatedAtMs = now,
+                providerId = active.id,
+            )
+            val started = AgentRuntime.start(
+                this@AgentService, task, effective, key, provider = active
+            )
+            val record = if (started) {
+                activeRun
+            } else {
+                activeRun?.copy(
+                    status = RunStatus.FAILED.name,
+                    lastError = "Could not start the run (service not ready).",
+                    updatedAtMs = System.currentTimeMillis(),
+                    endedAtMs = System.currentTimeMillis(),
+                )
+            }
+            if (record != null) {
+                activeRun = record
+                runStore?.save(record)
+            }
         }
+    }
+
+    /** P3-2: status/step/error transitions only — equality-guarded, never per frame. */
+    private fun persistIfChanged(snapshot: RunSnapshot) {
+        val base = activeRun ?: return
+        val store = runStore ?: return
+        val next = RunTransitions.updateFromSnapshot(
+            base = base,
+            status = snapshot.status,
+            step = snapshot.stepCount,
+            lastError = snapshot.lastError,
+            nowMs = System.currentTimeMillis(),
+        ) ?: return
+        activeRun = next
+        store.save(next)
     }
 
     private fun render(snapshot: RunSnapshot) {
@@ -157,6 +266,7 @@ class AgentService : Service() {
                 else -> "Step ${snapshot.stepCount}: $line"
             }
         )
+        persistIfChanged(snapshot)
         if (!snapshot.isActive) teardownShortly()
     }
 
@@ -222,7 +332,7 @@ class AgentService : Service() {
         }
     }
 
-    private fun buildNotification(status: String): Notification {
+    private fun buildNotification(status: String, resumable: PersistedRun? = null): Notification {
         val openApp = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
@@ -232,21 +342,31 @@ class AgentService : Service() {
             Intent(this, AgentService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        return Notification.Builder(this, CHANNEL_ID)
+        val builder = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(getString(R.string.app_name))
             .setContentText(status)
             .setContentIntent(openApp)
             .addAction(Notification.Action.Builder(null, "STOP", stop).build())
+        if (resumable != null && RunTransitions.canResume(resumable)) {
+            // D22: explicit user affordance only — Resume is never fired automatically.
+            val resume = PendingIntent.getService(
+                this, 2,
+                Intent(this, AgentService::class.java).setAction(ACTION_RESUME),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            builder.addAction(Notification.Action.Builder(null, "RESUME", resume).build())
+        }
+        return builder
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_SERVICE)
             .build()
     }
 
-    private fun updateNotification(status: String) {
+    private fun updateNotification(status: String, resumable: PersistedRun? = null) {
         val manager = getSystemService(NotificationManager::class.java) ?: return
-        runCatching { manager.notify(NOTIFICATION_ID, buildNotification(status)) }
+        runCatching { manager.notify(NOTIFICATION_ID, buildNotification(status, resumable)) }
     }
 
     companion object {
@@ -256,6 +376,7 @@ class AgentService : Service() {
         const val ACTION_START = "dev.phoneagent.action.START"
         const val ACTION_STOP = "dev.phoneagent.action.STOP"
         const val ACTION_PAUSE = "dev.phoneagent.action.PAUSE"
+        const val ACTION_RESUME = "dev.phoneagent.action.RESUME"
         const val EXTRA_TASK = "dev.phoneagent.extra.TASK"
         private const val MAX_RUN_MS = 60 * 60 * 1000L
 

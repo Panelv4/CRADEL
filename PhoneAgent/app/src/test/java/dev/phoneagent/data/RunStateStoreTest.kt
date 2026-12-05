@@ -131,4 +131,62 @@ class RunStateStoreTest {
         val interrupted = run(RunStatus.INTERRUPTED, task = "Open WiFi settings")
         assertEquals("Open WiFi settings", RunTransitions.forResume(interrupted, 1L).task)
     }
+
+    // ------------------------------------------------- updateFromSnapshot (P3-2)
+
+    @Test
+    fun `snapshot with no relevant change returns null — no write per frame`() {
+        val base = run(RunStatus.RUNNING)
+        assertNull(
+            RunTransitions.updateFromSnapshot(
+                base, RunStatus.RUNNING, step = 3, lastError = null, nowMs = 4_000L,
+            )
+        )
+    }
+
+    @Test
+    fun `step advance is persisted`() {
+        val base = run(RunStatus.RUNNING)
+        val next = RunTransitions.updateFromSnapshot(
+            base, RunStatus.RUNNING, step = 4, lastError = null, nowMs = 4_000L,
+        )
+        assertNotNull(next)
+        assertEquals(4, next!!.step)
+        assertEquals(4_000L, next.updatedAtMs)
+        assertEquals(RunStatus.RUNNING.name, next.status)
+        assertNull(next.endedAtMs)
+    }
+
+    @Test
+    fun `first terminal transition stamps endedAt`() {
+        val base = run(RunStatus.ACTING)
+        val next = RunTransitions.updateFromSnapshot(
+            base, RunStatus.DONE, step = 5, lastError = null, nowMs = 9_000L,
+        )
+        assertNotNull(next)
+        assertEquals(RunStatus.DONE.name, next!!.status)
+        assertEquals(9_000L, next.endedAtMs)
+    }
+
+    @Test
+    fun `re-delivered terminal snapshot does not rewrite`() {
+        val base = run(RunStatus.DONE, endedAt = 9_000L)
+        assertNull(
+            RunTransitions.updateFromSnapshot(
+                base, RunStatus.DONE, step = 3, lastError = null, nowMs = 10_000L,
+            )
+        )
+    }
+
+    @Test
+    fun `lastError changes are persisted`() {
+        val base = run(RunStatus.RUNNING)
+        val next = RunTransitions.updateFromSnapshot(
+            base, RunStatus.FAILED, step = 3, lastError = "endpoint died", nowMs = 6_000L,
+        )
+        assertNotNull(next)
+        assertEquals("endpoint died", next!!.lastError)
+        assertEquals(RunStatus.FAILED.name, next.status)
+        assertEquals(6_000L, next.endedAtMs)
+    }
 }
