@@ -1,2 +1,3 @@
-tests=410 failures=0 errors=0 skipped=0 suites=43
-all tests passed
+tests=429 failures=1 errors=0 skipped=0 suites=44
+failed tests:
+  - dev.phoneagent.policy.GuardedActionRunnerTest.claim mismatch blocks execution even when the human approved
