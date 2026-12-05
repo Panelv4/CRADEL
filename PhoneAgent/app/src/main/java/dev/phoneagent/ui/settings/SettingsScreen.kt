@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import dev.phoneagent.PhoneAgentApp
 import dev.phoneagent.data.AppSettings
 import dev.phoneagent.data.ObservationMode
+import dev.phoneagent.data.ProviderMigration
+import dev.phoneagent.data.ProviderProfile
 import dev.phoneagent.llm.EndpointVerdict
 import dev.phoneagent.llm.LocalOnlyPolicy
 import kotlinx.coroutines.launch
@@ -44,6 +46,9 @@ import kotlinx.coroutines.launch
 fun SettingsScreen() {
     val app = PhoneAgentApp.instance
     val settings by app.settings.settings.collectAsState(initial = AppSettings())
+    val activeProfile by app.settings.activeProvider.collectAsState(
+        initial = ProviderMigration.initialProfile(AppSettings.DEFAULT_BASE_URL, AppSettings.DEFAULT_MODEL)
+    )
     val scope = rememberCoroutineScope()
 
     // Local edit buffers so typing doesn't fight the DataStore flow.
@@ -55,9 +60,9 @@ fun SettingsScreen() {
     var status by remember { mutableStateOf<String?>(null) }
     var loadedKeyMask by remember { mutableStateOf<String?>(null) }
 
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        hasKey = app.keys.hasApiKey()
-        loadedKeyMask = app.keys.maskedApiKey()
+    androidx.compose.runtime.LaunchedEffect(activeProfile.id) {
+        hasKey = app.keys.hasApiKey(activeProfile.id)
+        loadedKeyMask = app.keys.maskedApiKey(activeProfile.id)
     }
 
     val verdict = LocalOnlyPolicy.check(baseUrl, settings.localOnly)
@@ -168,11 +173,32 @@ fun SettingsScreen() {
                             app.settings.update {
                                 it.copy(baseUrl = baseUrl, modelName = modelName).sanitized()
                             }
+                            // Keep the registry consistent with the legacy slot (P2-2):
+                            // runs execute against the ACTIVE PROFILE, so an endpoint edit
+                            // must land there too. A changed URL re-derives the LOCAL/CLOUD
+                            // kind and drops consent — consent never carries over to a
+                            // different destination (D7/D17a).
+                            app.settings.ensureProviders()
+                            val trimmedUrl = baseUrl.trim().trimEnd('/')
+                            val trimmedModel = modelName.trim()
+                            val urlChanged = trimmedUrl != activeProfile.baseUrl
+                            app.settings.upsertProvider(
+                                activeProfile.copy(
+                                    baseUrl = trimmedUrl,
+                                    modelName = trimmedModel,
+                                    kind = ProviderMigration.kindFor(trimmedUrl),
+                                    screenshotsConsented = if (urlChanged) {
+                                        false
+                                    } else {
+                                        activeProfile.screenshotsConsented
+                                    },
+                                )
+                            )
                             if (apiKey.isNotBlank()) {
-                                app.keys.saveApiKey(apiKey)
+                                app.keys.saveApiKey(activeProfile.id, apiKey)
                                 apiKey = ""
                                 hasKey = true
-                                loadedKeyMask = app.keys.maskedApiKey()
+                                loadedKeyMask = app.keys.maskedApiKey(activeProfile.id)
                             }
                             status = "Saved."
                         }

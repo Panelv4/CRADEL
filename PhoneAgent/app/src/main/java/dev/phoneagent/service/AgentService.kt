@@ -118,7 +118,7 @@ class AgentService : Service() {
             val settings: AppSettings = repo.settings.first()
             val active = repo.activeProvider.first()
             val effective = settings.copy(baseUrl = active.baseUrl, modelName = active.modelName)
-            val key = PhoneAgentApp.instance.keys.loadApiKey()
+            val key = PhoneAgentApp.instance.keys.loadApiKey(active.id)
 
             if (LocalOnlyPolicy.check(effective.baseUrl, effective.localOnly) is
                 dev.phoneagent.llm.EndpointVerdict.Blocked
