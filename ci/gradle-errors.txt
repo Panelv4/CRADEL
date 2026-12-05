@@ -1,7 +1,1 @@
-dev.phoneagent.data.AuditJsonTest > P1-1 values are written verbatim FAILED
-290 tests completed, 1 failed
-> Task :app:testDebugUnitTest FAILED
-* What went wrong:
-Execution failed for task ':app:testDebugUnitTest'.
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:testDebugUnitTest'.
-BUILD FAILED in 1m 4s
+e: The daemon has terminated unexpectedly on startup attempt #1 with error code: 0. The daemon process output:

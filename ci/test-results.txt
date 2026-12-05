@@ -1,3 +1,2 @@
-tests=290 failures=1 errors=0 skipped=0 suites=28
-failed tests:
-  - dev.phoneagent.data.AuditJsonTest.P1-1 values are written verbatim
+tests=290 failures=0 errors=0 skipped=0 suites=28
+all tests passed
