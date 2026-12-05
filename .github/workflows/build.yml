@@ -94,6 +94,17 @@ jobs:
 
       # Convenience for this session: commit results/APK to the branch so they can be
       # pulled locally. Runs on failure too (test summary + error tail matter most then).
+      # P1-8: aggregate every registered suite into docs/BENCHMARKS.md with
+      # device/server/model labels and honest p50/p90 (stdlib python, R5 policy
+      # printed in the report header). Runs on failure too so the report shows
+      # what was measurable in that run.
+      - name: Generate benchmark report
+        if: always() && github.ref == 'refs/heads/arena/c81ef63b-phone-agent'
+        run: |
+          cd ..
+          python3 scripts/benchmark_report.py --self-test
+          python3 scripts/benchmark_report.py
+
       - name: Publish results to branch
         if: always() && github.ref == 'refs/heads/arena/c81ef63b-phone-agent'
         run: |
@@ -105,7 +116,7 @@ jobs:
             cp PhoneAgent/app/build/outputs/apk/debug/*.apk dist/PhoneAgent-debug.apk
             git add dist/PhoneAgent-debug.apk
           fi
-          git add ci benchmark 2>/dev/null || true
+          git add ci benchmark docs/BENCHMARKS.md 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "Nothing new to publish"
           else
