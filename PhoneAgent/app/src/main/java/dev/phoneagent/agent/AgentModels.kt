@@ -45,6 +45,13 @@ fun interface ActionRunner {
      * Default null so plain test doubles stay one-method fakes.
      */
     fun lastPolicyDecision(): String? = null
+
+    /**
+     * P1 (PART 4): audit evidence for Entry.approval — "granted:id=…,fp=…",
+     * "denied:id=…", or null when no approval step occurred. Default null so
+     * plain test doubles stay one-method fakes.
+     */
+    fun lastApproval(): String? = null
 }
 
 /** Everything the loop needs from settings, snapshotted at run start. */

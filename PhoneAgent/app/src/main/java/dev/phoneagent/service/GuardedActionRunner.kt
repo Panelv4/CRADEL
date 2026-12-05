@@ -4,7 +4,12 @@ import dev.phoneagent.actions.Action
 import dev.phoneagent.agent.ActionRunner
 import dev.phoneagent.agent.Observation
 import dev.phoneagent.policy.ActionDecision
+import dev.phoneagent.policy.ActionFingerprint
+import dev.phoneagent.policy.ApprovalAuthority
 import dev.phoneagent.policy.ApprovalHandler
+import dev.phoneagent.policy.ApprovalLedger
+import dev.phoneagent.policy.ApprovalState
+import dev.phoneagent.policy.ClaimResult
 import dev.phoneagent.policy.PolicyGate
 import dev.phoneagent.policy.RiskClass
 import dev.phoneagent.ui.stop.StopStore
@@ -24,15 +29,31 @@ class GuardedActionRunner(
     private val approvals: ApprovalHandler,
     private val execute: suspend (Action) -> String,
     private val currentObservation: () -> Observation?,
-    private val onDecision: (Action, ActionDecision) -> Unit = { _, _ -> }
+    private val onDecision: (Action, ActionDecision) -> Unit = { _, _ -> },
+    /**
+     * P1 (PART 4): authoritative approval records — fingerprint binding, single-use
+     * grants, expiry. Every approval path goes through begin → decide → claim;
+     * execution happens only on [ClaimResult.Allowed].
+     */
+    private val authority: ApprovalAuthority = ApprovalLedger(),
+    /** Task id stamped onto approval records (audit correlation). */
+    private val taskId: () -> String = { "session" },
 ) : ActionRunner {
 
     @Volatile
     private var decisionLabel: String? = null
 
+    @Volatile
+    private var approvalLabel: String? = null
+
     override fun lastPolicyDecision(): String? = decisionLabel
 
+    /** P1: audit evidence for Entry.approval — null unless an approval step happened. */
+    override fun lastApproval(): String? = approvalLabel
+
     override suspend fun run(action: Action): String {
+        // Only the approval path of THIS action may carry an approval label.
+        approvalLabel = null
         val observation = currentObservation()
             ?: run {
                 decisionLabel = "no-screen"
@@ -57,17 +78,42 @@ class GuardedActionRunner(
                     decisionLabel = "cancelled"
                     return "CANCELLED by user"
                 }
+                // P1: bind the approval to this exact action + screen before asking.
+                val fingerprint = ActionFingerprint.of(action, observation.hash)
+                val pending = authority.begin(taskId(), fingerprint, System.currentTimeMillis())
                 val approved = approvals.request(
                     decision.risk,
                     decision.reason,
                     describe(action)
                 )
-                if (!approved) {
+                val record = authority.decide(
+                    pending.approvalId,
+                    approved,
+                    source = "user",
+                    nowMs = System.currentTimeMillis(),
+                )
+                if (record == null || record.decision != ApprovalState.GRANTED) {
+                    // Missing / denied / invalid transitions are NEVER "granted".
                     decisionLabel = "approval:denied"
+                    approvalLabel = "denied:id=${pending.approvalId}"
                     return "DENIED by user: ${decision.reason}. " +
                         "Do not retry this action; ask_user or finish with fail."
                 }
+                // Single-use claim: wrong screen, replay, or expiry blocks execution.
+                val claim = authority.claim(
+                    record.approvalId,
+                    fingerprint,
+                    System.currentTimeMillis(),
+                )
+                if (claim !is ClaimResult.Allowed) {
+                    decisionLabel = "approval:invalid"
+                    approvalLabel = "invalid:id=${record.approvalId}:${claim.label}"
+                    return "BLOCKED: approval could not be verified (${claim.label}). " +
+                        "Do not retry this action; choose something else or finish with fail."
+                }
                 decisionLabel = "approval:granted"
+                approvalLabel = "granted:id=${record.approvalId},fp=$fingerprint," +
+                    "src=${record.approvalSource},exp=${record.expiresAt}"
             }
             ActionDecision.Allow -> Unit
         }

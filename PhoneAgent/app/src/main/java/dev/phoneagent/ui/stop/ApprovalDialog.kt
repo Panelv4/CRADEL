@@ -25,7 +25,7 @@ fun ApprovalDialogHost() {
     val request = pending ?: return
 
     AlertDialog(
-        onDismissRequest = { ApprovalBroker.respond(false) },
+        onDismissRequest = { ApprovalBroker.respond(request.id, false) },
         properties = DialogProperties(dismissOnClickOutside = true),
         title = { Text("Approve ${request.risk.label}?") },
         text = {
@@ -44,10 +44,10 @@ fun ApprovalDialogHost() {
             }
         },
         confirmButton = {
-            TextButton(onClick = { ApprovalBroker.respond(true) }) { Text("Approve") }
+            TextButton(onClick = { ApprovalBroker.respond(request.id, true) }) { Text("Approve") }
         },
         dismissButton = {
-            TextButton(onClick = { ApprovalBroker.respond(false) }) { Text("Deny") }
+            TextButton(onClick = { ApprovalBroker.respond(request.id, false) }) { Text("Deny") }
         },
         modifier = Modifier.fillMaxWidth().padding(8.dp)
     )
