@@ -1,0 +1,12 @@
+> Task :app:compileDebugKotlin FAILED
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/llm/GeminiBackend.kt:269:9 Return type mismatch: expected 'kotlinx.serialization.json.JsonObject', actual 'kotlinx.serialization.json.JsonElement'.
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugKotlin'.
+BUILD FAILED in 33s
+> Task :app:compileDebugKotlin FAILED
+e: file:///home/runner/work/Phone-agent-/Phone-agent-/PhoneAgent/app/src/main/java/dev/phoneagent/llm/GeminiBackend.kt:269:9 Return type mismatch: expected 'kotlinx.serialization.json.JsonObject', actual 'kotlinx.serialization.json.JsonElement'.
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugKotlin'.
+BUILD FAILED in 6s
