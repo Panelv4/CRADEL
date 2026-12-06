@@ -1,6 +1,13 @@
 package dev.phoneagent.ui.chat
 
 import android.speech.tts.TextToSpeech
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -8,6 +15,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,7 +44,6 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -61,11 +68,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.phoneagent.PhoneAgentApp
+import dev.phoneagent.R
 import dev.phoneagent.agent.AgentRuntime
 import dev.phoneagent.agent.ChatRoute
 import dev.phoneagent.agent.ChatRouter
@@ -391,7 +400,10 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                 if (transcript.isEmpty()) {
                     item { WelcomePanel(onPrompt = { sendMessage(it) }) }
                 }
-                items(transcript, key = { it.id }) { item -> MessageBubble(item) }
+                val newestMessageId = transcript.lastOrNull()?.id
+                items(transcript, key = { it.id }) { item ->
+                    MessageBubble(item, animateEntrance = item.id == newestMessageId)
+                }
                 if (thinking) item { ThinkingIndicator() }
             }
             transientError?.let { error ->
@@ -412,7 +424,7 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
 private fun AssistantHeader(modelName: String, localOnly: Boolean, activeTask: String?, activeStatus: String) {
     Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            AssistantOrb(Modifier.size(48.dp))
+            AssistantOrb(Modifier.size(48.dp), active = activeTask != null)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("CRADEL", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
@@ -426,7 +438,11 @@ private fun AssistantHeader(modelName: String, localOnly: Boolean, activeTask: S
                 Text(modelName.take(22), color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
             }
         }
-        if (activeTask != null) {
+        AnimatedVisibility(
+            visible = activeTask != null,
+            enter = fadeIn(tween(220)) + expandVertically(),
+            exit = fadeOut(tween(160)) + shrinkVertically()
+        ) {
             Row(
                 Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(14.dp))
                     .background(Color(0xFF21150B)).border(1.dp, Color(0xFF68401E), RoundedCornerShape(8.dp)).padding(11.dp),
@@ -435,7 +451,7 @@ private fun AssistantHeader(modelName: String, localOnly: Boolean, activeTask: S
                 Box(Modifier.size(7.dp).clip(CircleShape).background(Amber))
                 Column(Modifier.padding(start = 9.dp).weight(1f)) {
                     Text("TASK IN PROGRESS · $activeStatus", color = Amber, fontSize = 9.sp, letterSpacing = 1.sp)
-                    Text(activeTask, color = Color(0xFFFFE7C7), fontSize = 12.sp, maxLines = 1)
+                    Text(activeTask.orEmpty(), color = Color(0xFFFFE7C7), fontSize = 12.sp, maxLines = 1)
                 }
                 IconButton(onClick = { AgentRuntime.stop() }, modifier = Modifier.size(34.dp)) {
                     Icon(Icons.Filled.Stop, contentDescription = "Stop task", tint = Color(0xFFFF9C8F))
@@ -446,7 +462,40 @@ private fun AssistantHeader(modelName: String, localOnly: Boolean, activeTask: S
 }
 
 @Composable
-private fun AssistantOrb(modifier: Modifier = Modifier) = HologramCore(modifier)
+private fun AssistantOrb(modifier: Modifier = Modifier, active: Boolean = false) {
+    if (active) {
+        val scale by rememberInfiniteTransition(label = "brand-mark-pulse").animateFloat(
+            initialValue = 1f,
+            targetValue = 1.055f,
+            animationSpec = infiniteRepeatable(
+                tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse
+            ),
+            label = "brand-mark-scale"
+        )
+        BrandMarkImage(modifier, scale)
+    } else {
+        BrandMarkImage(modifier, 1f)
+    }
+}
+
+@Composable
+private fun BrandMarkImage(modifier: Modifier, scale: Float) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.radialGradient(listOf(Amber.copy(alpha = .24f), Color.Transparent))
+            )
+        )
+        Image(
+            painter = painterResource(R.drawable.ic_launcher_foreground),
+            contentDescription = "CRADEL phone-and-ember logo",
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+        )
+    }
+}
 
 @Composable
 private fun HologramCore(modifier: Modifier = Modifier) {
@@ -605,35 +654,68 @@ private fun WelcomePanel(onPrompt: (String) -> Unit) {
 }
 
 @Composable
-private fun MessageBubble(message: ConversationMessage) {
+private fun MessageBubble(message: ConversationMessage, animateEntrance: Boolean = false) {
     val fromUser = message.role == "user"
-    val shape = RoundedCornerShape(topStart = 9.dp, topEnd = 9.dp, bottomStart = if (fromUser) 9.dp else 2.dp, bottomEnd = if (fromUser) 2.dp else 9.dp)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (fromUser) Arrangement.End else Arrangement.Start) {
-        Column(
-            Modifier.fillMaxWidth(.88f).clip(shape)
-                .background(if (fromUser) Brush.linearGradient(listOf(Color(0xFF4B280F), Color(0xFF26170D))) else Brush.linearGradient(listOf(Color(0xFF17110C), Color(0xFF100C08))))
-                .border(1.dp, if (fromUser) Color(0xFF8F5422) else Color(0xFF4A321E), shape)
-                .padding(horizontal = 14.dp, vertical = 11.dp)
-        ) {
-            if (!fromUser && message.kind == ConversationRepository.KIND_TASK) {
-                Text("PHONE TASK  /  CRADEL", color = Amber, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(bottom = 4.dp))
+    val shape = RoundedCornerShape(
+        topStart = 9.dp,
+        topEnd = 9.dp,
+        bottomStart = if (fromUser) 9.dp else 2.dp,
+        bottomEnd = if (fromUser) 2.dp else 9.dp
+    )
+    AnimatedVisibility(
+        visible = true,
+        enter = if (animateEntrance) {
+            fadeIn(tween(180)) + slideInHorizontally(
+                animationSpec = tween(180),
+                initialOffsetX = { width -> if (fromUser) width / 10 else -width / 10 }
+            )
+        } else EnterTransition.None
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = if (fromUser) Arrangement.End else Arrangement.Start) {
+            Column(
+                Modifier.fillMaxWidth(.88f).clip(shape)
+                    .background(if (fromUser) Brush.linearGradient(listOf(Color(0xFF4B280F), Color(0xFF26170D))) else Brush.linearGradient(listOf(Color(0xFF17110C), Color(0xFF100C08))))
+                    .border(1.dp, if (fromUser) Color(0xFF8F5422) else Color(0xFF4A321E), shape)
+                    .padding(horizontal = 14.dp, vertical = 11.dp)
+            ) {
+                if (!fromUser && message.kind == ConversationRepository.KIND_TASK) {
+                    Text("PHONE TASK  /  CRADEL", color = Amber, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(bottom = 4.dp))
+                }
+                if (!fromUser && message.kind == ConversationRepository.KIND_CLARIFICATION) {
+                    Text("NEEDS YOUR INPUT  /  CRADEL", color = Color(0xFFFF9C8F), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(bottom = 4.dp))
+                }
+                Text(message.text, color = if (fromUser) Color(0xFFFFEBD2) else Color(0xFFE9D9C6), fontSize = 14.sp, lineHeight = 20.sp)
             }
-            if (!fromUser && message.kind == ConversationRepository.KIND_CLARIFICATION) {
-                Text("NEEDS YOUR INPUT  /  CRADEL", color = Color(0xFFFF9C8F), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(bottom = 4.dp))
-            }
-            Text(message.text, color = if (fromUser) Color(0xFFFFEBD2) else Color(0xFFE9D9C6), fontSize = 14.sp, lineHeight = 20.sp)
         }
     }
 }
 
 @Composable
 private fun ThinkingIndicator() {
+    val transition = rememberInfiniteTransition(label = "thinking-dots")
+    val first by transition.animateFloat(
+        initialValue = .35f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(420), RepeatMode.Reverse), label = "dot-one"
+    )
+    val second by transition.animateFloat(
+        initialValue = .35f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(420, delayMillis = 140), RepeatMode.Reverse), label = "dot-two"
+    )
+    val third by transition.animateFloat(
+        initialValue = .35f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(420, delayMillis = 280), RepeatMode.Reverse), label = "dot-three"
+    )
     Row(
         Modifier.clip(RoundedCornerShape(16.dp)).background(Panel).padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        CircularProgressIndicator(Modifier.size(14.dp), color = Amber, strokeWidth = 2.dp)
-        Text("  thinking with you…", color = Muted, fontSize = 12.sp)
+        listOf(first, second, third).forEach { alpha ->
+            Box(
+                Modifier.padding(end = 4.dp).size(6.dp).clip(CircleShape)
+                    .background(Amber.copy(alpha = alpha))
+            )
+        }
+        Text("CRADEL is thinking…", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp))
     }
 }
 
