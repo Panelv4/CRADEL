@@ -182,7 +182,13 @@ object AgentRuntime {
                     captureEncodeMs = shotEncodeMs,
                     nodeLabels = snapshot.flat.nodes.mapNotNull { node ->
                         node.label?.let { node.nodeId to it }
-                    }.toMap()
+                    }.toMap(),
+                    nodeResources = snapshot.flat.nodes.mapNotNull { node ->
+                        node.resourceId?.takeIf { it.isNotBlank() }
+                            ?.let { node.nodeId to it }
+                    }.toMap(),
+                    editableNodes = snapshot.flat.nodes.filter { it.editable }
+                        .map { it.nodeId }.toSet()
                 )
             }
         }
@@ -246,12 +252,24 @@ object AgentRuntime {
         )
 
         var pendingDecision: ActionDecision = ActionDecision.Allow
+        var pendingExplain: String? = null
         val runner = GuardedActionRunner(
             gate = policy,
             approvals = ApprovalBroker,
-            execute = { action -> executeOnDevice(service, action) },
+            execute = { action ->
+                if (action is Action.ReadFile) {
+                    // P4: inspection is read-only and runs off the accessibility path —
+                    // direct app-dir reads, SAF for user-granted trees, accurate errors.
+                    dev.phoneagent.service.FileAccessService.read(context.applicationContext, action)
+                } else {
+                    executeOnDevice(service, action)
+                }
+            },
             currentObservation = { lastObservation },
-            onDecision = { _, decision -> pendingDecision = decision },
+            onDecision = { action, decision ->
+                pendingDecision = decision
+                pendingExplain = dev.phoneagent.policy.PolicyExplainer.toJson(action, decision)
+            },
             taskId = { runId },
             // P4: every action requires a live task authorization (granted above,
             // revoked at stop/finish) — expired scope executes nothing.
@@ -350,6 +368,7 @@ object AgentRuntime {
                                 constraintsSent = step.constraintsSent,
                                 rung = step.rung,
                                 policyDecision = step.policyDecision,
+                                policyExplain = pendingExplain,
                                 relevance = step.relevance,
                                 contextContractTokens = step.contextContractTokens,
                                 executionStarted = step.executionStarted,

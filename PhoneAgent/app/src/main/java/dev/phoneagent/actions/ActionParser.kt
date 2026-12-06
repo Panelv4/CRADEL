@@ -51,7 +51,7 @@ object ActionParser {
     val ACTION_NAMES = listOf(
         "tap", "tap_node", "swipe", "scroll", "type_text", "press",
         "open_app", "open_url", "wait", "ask_user", "done", "fail",
-        "request_screenshot",
+        "request_screenshot", "read_file",
     )
 
     fun parse(raw: String?): Result {
@@ -175,6 +175,17 @@ object ActionParser {
                 params.str("reason", "error", "message") ?: "The agent reported failure."
             )
             "request_screenshot" -> Action.RequestScreenshot
+            "read_file", "inspect_file" -> {
+                val path = params.str("path", "file", "target", "filename", "dir", "directory")
+                    ?: return Result.Error(
+                        "read_file needs \"path\" (absolute filesystem path).",
+                        ErrorKind.MISSING_FIELD
+                    )
+                Action.ReadFile(
+                    path = path,
+                    query = params.str("query", "grep", "search", "contains", "filter"),
+                )
+            }
             else -> null
         }
 
@@ -210,7 +221,7 @@ object ActionParser {
 
     /** Every identifier the action branches accept (vocabulary + documented aliases). */
     private val ALL_IDENTIFIERS: Set<String> =
-        (ACTION_NAMES + listOf("set_text", "input", "type", "finish", "complete", "abort"))
+        (ACTION_NAMES + listOf("set_text", "input", "type", "finish", "complete", "abort", "inspect_file"))
             .mapTo(HashSet()) { it.lowercase() }
 
     /** Bare-string values accepted in single-key form: {"type_text": "hello"}. */

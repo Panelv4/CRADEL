@@ -15,7 +15,9 @@ class PolicyEngineTest {
         nodes: Int = 3,
         password: Boolean = false,
         secureCaptureFailed: Boolean = false,
-        labels: Map<String, String> = emptyMap()
+        labels: Map<String, String> = emptyMap(),
+        resources: Map<String, String> = emptyMap(),
+        editable: Set<String> = emptySet()
     ) = Observation(
         packageName = pkg,
         activityName = activity,
@@ -25,7 +27,9 @@ class PolicyEngineTest {
         truncated = false,
         passwordFieldPresent = password,
         secureCaptureFailed = secureCaptureFailed,
-        nodeLabels = labels
+        nodeLabels = labels,
+        nodeResources = resources,
+        editableNodes = editable
     )
 
     private fun engine(

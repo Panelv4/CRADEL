@@ -560,7 +560,24 @@ class AgentLoop(
         if (summarized.isNotEmpty()) {
             lines.add(PromptBuilder.summaryLine(summarized))
         }
-        lines.addAll(verbatimHistory)
+        // P4: only the MOST RECENT read_file result keeps its payload — older inspection
+        // lines collapse to the standard compact form so history stays bounded even
+        // after several file reads (full results always live in the audit log).
+        val lastReadIndex = verbatimHistory.indexOfLast { it.contains(". read_file ") }
+        verbatimHistory.forEachIndexed { index, line ->
+            lines.add(
+                if (index != lastReadIndex && line.contains(". read_file ")) {
+                    val arrow = line.indexOf(" -> ")
+                    if (arrow >= 0) {
+                        line.substring(0, arrow + 4) + line.substring(arrow + 4).take(80) + "…"
+                    } else {
+                        line
+                    }
+                } else {
+                    line
+                }
+            )
+        }
         return lines
     }
 

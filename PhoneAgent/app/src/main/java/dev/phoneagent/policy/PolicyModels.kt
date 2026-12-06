@@ -30,15 +30,54 @@ enum class RiskClass(val rank: Int, val label: String, val tier: RiskTier) {
     }
 }
 
+/**
+ * P-audit: the four permission categories the policy must distinguish. Every decision
+ * reports which category it fell into, so the audit log answers "why" structurally.
+ *  - [READ]      — open/inspect/list/search files and screens; read-only, normally allowed.
+ *  - [ROUTINE]   — taps, focus, navigation, ordinary text, opening apps; normally allowed.
+ *  - [MODIFY]    — edits, sends, installs-class changes; scoped, contextually confirmed.
+ *  - [HIGH_IMPACT] — deletion, money, credentials, security; always explicitly confirmed.
+ */
+enum class PermissionCategory(val label: String) {
+    READ("read"),
+    ROUTINE("routine"),
+    MODIFY("modify"),
+    HIGH_IMPACT("high-impact");
+
+    companion object {
+        fun of(risk: RiskClass): PermissionCategory = when (risk) {
+            RiskClass.BENIGN -> ROUTINE
+            RiskClass.SENSITIVE, RiskClass.DESTRUCTIVE, RiskClass.INSTALL -> MODIFY
+            RiskClass.FINANCIAL, RiskClass.SECURITY_SETTINGS, RiskClass.AUTH -> HIGH_IMPACT
+        }
+    }
+}
+
 /** What the loop must do with one action. */
 sealed interface ActionDecision {
     data object Allow : ActionDecision
 
-    /** Ask the user. [reason] is shown verbatim in the dialog and stored in the audit log. */
-    data class RequireApproval(val risk: RiskClass, val reason: String) : ActionDecision
+    /**
+     * Ask the user. [reason] is shown verbatim in the dialog and stored in the audit log.
+     * [rule] is the machine id of the policy rule that fired (audit explainability),
+     * [target] the grounded element/file it fired on, [category] the permission category.
+     */
+    data class RequireApproval(
+        val risk: RiskClass,
+        val reason: String,
+        val rule: String = "",
+        val target: String? = null,
+        val category: PermissionCategory = PermissionCategory.of(risk),
+    ) : ActionDecision
 
-    /** Never do it. The run stops and explains. */
-    data class Deny(val risk: RiskClass, val reason: String) : ActionDecision
+    /** Never do it. The run stops and explains. Same structured fields as the approval. */
+    data class Deny(
+        val risk: RiskClass,
+        val reason: String,
+        val rule: String = "",
+        val target: String? = null,
+        val category: PermissionCategory = PermissionCategory.of(risk),
+    ) : ActionDecision
 }
 
 /** Whether this screen may be read, sent to a model, and acted on at all. */

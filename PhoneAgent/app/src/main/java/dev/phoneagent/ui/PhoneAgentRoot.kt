@@ -74,6 +74,8 @@ fun PhoneAgentRoot(
             }
             // Rendered above every tab so an approval prompt cannot be missed.
             ApprovalDialogHost()
+            // P4: SAF folder-grant prompt for read_file, same hosting rules.
+            dev.phoneagent.ui.files.FileAccessDialogHost()
         }
     }
 }

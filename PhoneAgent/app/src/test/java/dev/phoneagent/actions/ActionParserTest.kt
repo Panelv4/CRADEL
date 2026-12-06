@@ -101,6 +101,26 @@ class ActionParserTest {
     }
 
     @Test
+    fun `read_file parses path and optional query`() {
+        assertEquals(
+            Action.ReadFile("/storage/emulated/0/Documents/main.py"),
+            ok("""{"action":"read_file","params":{"path":"/storage/emulated/0/Documents/main.py"}}""").action,
+        )
+        assertEquals(
+            Action.ReadFile("/storage/emulated/0/Documents/project/", query = "calculate"),
+            ok(
+                """{"action":"read_file","params":{"path":"/storage/emulated/0/Documents/project/","query":"calculate"}}"""
+            ).action,
+        )
+        assertTrue(ActionParser.ACTION_NAMES.contains("read_file"))
+    }
+
+    @Test
+    fun `read_file requires a path`() {
+        assertTrue(err("""{"action":"read_file","params":{}}""").contains("path"))
+    }
+
+    @Test
     fun `open_url rejects non-http schemes`() {
         assertTrue(err("""{"action":"open_url","params":{"url":"file:///etc/passwd"}}""")
             .contains("http(s)"))

@@ -48,6 +48,11 @@ class ActionExecutor(
         // P5-3: not a device action — the loop handles the capture via its hook;
         // reaching the executor means the hook already fired (no gesture to run).
         is Action.RequestScreenshot -> Result.Ok("Screenshot will be captured for the next observation")
+        // P4: read_file never touches the accessibility tree — AgentRuntime routes it
+        // to the file-inspection path before this executor. Reaching here is a wiring bug.
+        is Action.ReadFile -> Result.Failed(
+            "read_file is handled by the file-inspection path, not the accessibility executor."
+        )
     }
 
     // ---------------------------------------------------------------- taps and gestures

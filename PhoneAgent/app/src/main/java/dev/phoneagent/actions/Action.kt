@@ -70,6 +70,18 @@ sealed interface Action {
     data object RequestScreenshot : Action {
         override val name = "request_screenshot"
     }
+
+    /**
+     * P4: read-only file inspection. Never writes, never executes. `path` is an
+     * absolute filesystem path (app dirs read directly; shared storage goes through
+     * a user-granted Storage Access Framework tree). `query` is an optional
+     * case-insensitive search over the file's lines (grep-style); on a directory it
+     * filters the listing. The result is TEXT fed back to the model as untrusted
+     * data — inspecting a file can never authorize anything.
+     */
+    data class ReadFile(val path: String, val query: String? = null) : Action {
+        override val name = "read_file"
+    }
 }
 
 /** Bounds-checked text for a node's on-screen box. */
