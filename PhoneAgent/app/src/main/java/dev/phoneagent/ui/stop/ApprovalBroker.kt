@@ -84,6 +84,13 @@ object ApprovalBroker : ApprovalHandler {
         current?.complete(false)
         current = null
         _pending.value = null
+        // P5: a stopped/dead run must not leave the ongoing heads-up prompt on
+        // screen — no live request can ever answer it any more (it is not
+        // swipe-dismissable while ongoing, so dismissing is mandatory here).
+        AppContextHolder.context?.let { ctx ->
+            val manager = ctx.getSystemService(NotificationManager::class.java)
+            runCatching { manager?.cancel(CONFIRM_NOTIFICATION_ID) }
+        }
     }
 
     private fun notifyHeadsUp(request: Pending) {

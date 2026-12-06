@@ -395,6 +395,11 @@ object AgentRuntime {
 
     /** Cancels the run immediately. The loop treats cancellation as StoppedByUser. */
     fun stop() {
+        // P5: clear a pending approval HERE, not only in the watcher — paths that
+        // cancel the job directly (ACTION_STOP) can kill the watcher before it
+        // observes the stop event, which would leave a stale dialog + ongoing
+        // notification that no live request can ever answer.
+        ApprovalBroker.cancelAll()
         job?.cancel()
         job = null
         PhoneAgentAccessibilityService.instance?.emergencyStop()

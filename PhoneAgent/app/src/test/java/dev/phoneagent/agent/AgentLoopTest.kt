@@ -284,14 +284,81 @@ class AgentLoopTest {
             }
             override val description: String = "slow"
         }
+        val runner = RecordingRunner()
         val loop = AgentLoop(
-            slow, FakeScreen(listOf("h1")), RecordingRunner(), config(),
+            slow, FakeScreen(listOf("h1")), runner, config(),
             options = AgentLoopOptions(modelTimeoutMs = 50)
         )
         val outcome = loop.run()
         assertTrue("outcome=$outcome", outcome is RunOutcome.TimedOut)
         assertTrue((outcome as RunOutcome.TimedOut).reason.contains("did not answer within"))
         assertEquals(RunStatus.TIMED_OUT, loop.state.value.status)
+        // P5: the timeout cancels the request — nothing may execute, no step may
+        // be recorded, and the timeout is a measured outcome (not silence).
+        assertTrue("no execution on timeout", runner.actions.isEmpty())
+        assertTrue(loop.state.value.steps.isEmpty())
+        assertEquals(1, loop.state.value.metrics.timeouts)
+    }
+
+    @Test
+    fun `a reply that arrives after the timeout can never execute (P5)`() = runTest {
+        // The backend WOULD return an executable action — but only after the
+        // timeout has already cancelled it. If cancellation ever broke, this
+        // backend's tap would execute and the assertions would fail.
+        val late = object : LlmBackend {
+            override suspend fun complete(
+                messages: List<ChatMessage>,
+                temperature: Double,
+                maxTokens: Int
+            ): ChatCompletionResponse {
+                delay(600_000)
+                return ChatCompletionResponse(
+                    choices = listOf(
+                        ChatCompletionResponse.Choice(message = ChatMessage.assistant(tapWifi))
+                    )
+                )
+            }
+            override val description: String = "late-reply"
+        }
+        val runner = RecordingRunner()
+        val loop = AgentLoop(
+            late, FakeScreen(listOf("h1")), runner, config(),
+            options = AgentLoopOptions(modelTimeoutMs = 50)
+        )
+        val outcome = loop.run()
+        assertTrue("outcome=$outcome", outcome is RunOutcome.TimedOut)
+        assertTrue("stale reply must not execute", runner.actions.isEmpty())
+    }
+
+    @Test
+    fun `cancelling the run while the model is thinking executes nothing (P5)`() = runTest {
+        val slow = object : LlmBackend {
+            override suspend fun complete(
+                messages: List<ChatMessage>,
+                temperature: Double,
+                maxTokens: Int
+            ): ChatCompletionResponse {
+                delay(600_000)
+                return ChatCompletionResponse(
+                    choices = listOf(
+                        ChatCompletionResponse.Choice(message = ChatMessage.assistant(tapWifi))
+                    )
+                )
+            }
+            override val description: String = "slow"
+        }
+        val runner = RecordingRunner()
+        val loop = AgentLoop(slow, FakeScreen(listOf("h1")), runner, config())
+        val job = launch { loop.run() }
+        // Reach inside the in-flight model request, then cancel (STOP/service teardown).
+        advanceTimeBy(1_000)
+        job.cancelAndJoin()
+        assertTrue("no execution after cancellation", runner.actions.isEmpty())
+        val status = loop.state.value.status
+        assertTrue(
+            "status=$status",
+            status == RunStatus.STOPPED || status == RunStatus.INTERRUPTED
+        )
     }
 
     @Test
