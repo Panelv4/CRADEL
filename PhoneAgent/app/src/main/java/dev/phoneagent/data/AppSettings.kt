@@ -26,7 +26,7 @@ data class AppSettings(
     val maxRuntimeMinutes: Int = 10,
     val confirmRiskyActions: Boolean = true,
     val dryRun: Boolean = false,
-    val stepByStep: Boolean = true,
+    val stepByStep: Boolean = false,
     val remoteWarningAcknowledged: Boolean = false,
     val allowlist: Set<String> = emptySet(),
     val denylist: Set<String> = emptySet(),

@@ -1,17 +1,29 @@
 package dev.phoneagent.policy
 
 /**
+ * P2 risk-based approval tiers: how often a class may interrupt the user.
+ *  - [LOW]  — routine actions execute without repeated confirmation inside an
+ *    authorized task (open apps, navigate, scroll, read labels, screenshots).
+ *  - [MEDIUM] — contextual confirmation; the prompt states the task scope.
+ *  - [HIGH] — mandatory explicit, informed confirmation immediately before the
+ *    action, even with routine confirmations disabled. General task
+ *    authorization NEVER covers this tier.
+ */
+enum class RiskTier { LOW, MEDIUM, HIGH }
+
+/**
  * How dangerous an action is. The order matters: [rank] is used to pick the strongest reason
  * when several rules match, so the user is told the worst thing that is about to happen.
+ * [tier] drives the P2 approval cadence (see [RiskTier]).
  */
-enum class RiskClass(val rank: Int, val label: String) {
-    BENIGN(0, "routine"),
-    SENSITIVE(1, "sends something"),
-    FINANCIAL(2, "money"),
-    DESTRUCTIVE(3, "deletes data"),
-    INSTALL(4, "installs/uninstalls"),
-    SECURITY_SETTINGS(5, "changes security settings"),
-    AUTH(6, "login / password");
+enum class RiskClass(val rank: Int, val label: String, val tier: RiskTier) {
+    BENIGN(0, "routine", RiskTier.LOW),
+    SENSITIVE(1, "sends something", RiskTier.MEDIUM),
+    FINANCIAL(2, "money", RiskTier.HIGH),
+    DESTRUCTIVE(3, "deletes data", RiskTier.MEDIUM),
+    INSTALL(4, "installs/uninstalls", RiskTier.MEDIUM),
+    SECURITY_SETTINGS(5, "changes security settings", RiskTier.HIGH),
+    AUTH(6, "login / password", RiskTier.HIGH);
 
     companion object {
         fun strongest(a: RiskClass, b: RiskClass): RiskClass = if (a.rank >= b.rank) a else b

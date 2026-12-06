@@ -30,7 +30,8 @@ object AppPolicyEngine : PolicyGate {
             denylist = settings.denylist,
             confirmRiskyActions = settings.confirmRiskyActions,
             packageName = packageName,
-            taskText = taskText
+            taskText = taskText,
+            stepByStep = settings.stepByStep,
         )
 
     override fun checkScreen(observation: Observation): ScreenDecision =

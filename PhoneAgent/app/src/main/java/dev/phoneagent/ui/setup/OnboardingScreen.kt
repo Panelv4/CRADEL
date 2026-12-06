@@ -125,10 +125,12 @@ fun OnboardingScreen(onRequestNotifications: () -> Unit) {
         // --- Notifications -----------------------------------------------------------------
         StatusCard(
             title = "Notifications",
-            description = "Needed for the running-task notification, which carries the Stop action.",
+            // P3: explain why before Android's dialog appears; the app never claims it
+            // can grant the permission itself, and never re-asks once granted.
+            description = dev.phoneagent.ui.setup.PermissionStatusPolicy.NOTIFICATION_RATIONALE,
             ok = state.notifications,
-            actionLabel = "Allow",
-            onAction = onRequestNotifications
+            actionLabel = if (state.notifications) null else "Allow",
+            onAction = if (state.notifications) null else onRequestNotifications
         )
 
         // --- Overlay -----------------------------------------------------------------------

@@ -77,6 +77,9 @@ object AgentRuntime {
         StopStore.reset()
         activeSettings = settings
         val runId = UUID.randomUUID().toString().take(8)
+        // P4: the user's explicit task request IS the authorization scope. It expires
+        // at every run exit (stop() and the job's finally below).
+        dev.phoneagent.policy.TaskAuthorizationTracker.grant(runId, task)
         val audit = AuditLog(context)
 
         var lastObservation: Observation? = null
@@ -250,6 +253,11 @@ object AgentRuntime {
             currentObservation = { lastObservation },
             onDecision = { _, decision -> pendingDecision = decision },
             taskId = { runId },
+            // P4: every action requires a live task authorization (granted above,
+            // revoked at stop/finish) — expired scope executes nothing.
+            authorizationActive = {
+                dev.phoneagent.policy.TaskAuthorizationTracker.isActive()
+            },
         )
 
         val loop = AgentLoop(
@@ -386,6 +394,9 @@ object AgentRuntime {
             } finally {
                 forward.cancel()
                 watcher.cancel()
+                // P4: task authorization expires the moment the task ends — success,
+                // failure, timeout or crash all land here.
+                dev.phoneagent.policy.TaskAuthorizationTracker.revoke()
                 activeSettings = null
             }
         }
@@ -412,6 +423,9 @@ object AgentRuntime {
         // observes the stop event, which would leave a stale dialog + ongoing
         // notification that no live request can ever answer.
         ApprovalBroker.cancelAll()
+        // P4: cancellation expires task authorization immediately — before the job's
+        // finally runs, so no late iteration can slip through.
+        dev.phoneagent.policy.TaskAuthorizationTracker.revoke()
         job?.cancel()
         job = null
         PhoneAgentAccessibilityService.instance?.emergencyStop()
