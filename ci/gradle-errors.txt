@@ -1,0 +1,46 @@
+> Task :app:compileDebugUnitTestKotlin FAILED
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:406:72 No value passed for parameter 'direction'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:416:45 No value passed for parameter 'direction'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:417:37 Classifier 'data class RequireApproval : ActionDecision' does not have a companion object, so it cannot be used as an expression.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:425:24 Argument type mismatch: actual type is 'kotlin.String', but 'kotlin.Int' was expected.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:425:34 Too many arguments for 'constructor(x: Int, y: Int): Action.Tap'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:428:37 Classifier 'data class RequireApproval : ActionDecision' does not have a companion object, so it cannot be used as an expression.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:444:55 Classifier 'data class RequireApproval : ActionDecision' does not have a companion object, so it cannot be used as an expression.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:453:24 Argument type mismatch: actual type is 'kotlin.String', but 'kotlin.Int' was expected.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:453:34 Too many arguments for 'constructor(x: Int, y: Int): Action.Tap'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:456:37 Classifier 'data class RequireApproval : ActionDecision' does not have a companion object, so it cannot be used as an expression.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:467:24 Argument type mismatch: actual type is 'kotlin.String', but 'kotlin.Int' was expected.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:467:34 Too many arguments for 'constructor(x: Int, y: Int): Action.Tap'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:470:37 Classifier 'data class RequireApproval : ActionDecision' does not have a companion object, so it cannot be used as an expression.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:479:42 Argument type mismatch: actual type is 'kotlin.String', but 'kotlin.Int' was expected.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:479:52 Too many arguments for 'constructor(x: Int, y: Int): Action.Tap'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:480:37 Classifier 'data class RequireApproval : ActionDecision' does not have a companion object, so it cannot be used as an expression.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:492:37 Classifier 'data class RequireApproval : ActionDecision' does not have a companion object, so it cannot be used as an expression.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/ui/setup/PermissionStatusTest.kt:54:25 None of the following candidates is applicable:
+* What went wrong:
+Execution failed for task ':app:compileDebugUnitTestKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugUnitTestKotlin'.
+BUILD FAILED in 50s
+> Task :app:compileDebugUnitTestKotlin FAILED
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:406:72 No value passed for parameter 'direction'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:416:45 No value passed for parameter 'direction'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:417:37 Classifier 'data class RequireApproval : ActionDecision' does not have a companion object, so it cannot be used as an expression.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:425:24 Argument type mismatch: actual type is 'kotlin.String', but 'kotlin.Int' was expected.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:425:34 Too many arguments for 'constructor(x: Int, y: Int): Action.Tap'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:428:37 Classifier 'data class RequireApproval : ActionDecision' does not have a companion object, so it cannot be used as an expression.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:444:55 Classifier 'data class RequireApproval : ActionDecision' does not have a companion object, so it cannot be used as an expression.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:453:24 Argument type mismatch: actual type is 'kotlin.String', but 'kotlin.Int' was expected.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:453:34 Too many arguments for 'constructor(x: Int, y: Int): Action.Tap'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:456:37 Classifier 'data class RequireApproval : ActionDecision' does not have a companion object, so it cannot be used as an expression.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:467:24 Argument type mismatch: actual type is 'kotlin.String', but 'kotlin.Int' was expected.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:467:34 Too many arguments for 'constructor(x: Int, y: Int): Action.Tap'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:470:37 Classifier 'data class RequireApproval : ActionDecision' does not have a companion object, so it cannot be used as an expression.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:479:42 Argument type mismatch: actual type is 'kotlin.String', but 'kotlin.Int' was expected.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:479:52 Too many arguments for 'constructor(x: Int, y: Int): Action.Tap'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:480:37 Classifier 'data class RequireApproval : ActionDecision' does not have a companion object, so it cannot be used as an expression.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:492:37 Classifier 'data class RequireApproval : ActionDecision' does not have a companion object, so it cannot be used as an expression.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/ui/setup/PermissionStatusTest.kt:54:25 None of the following candidates is applicable:
+* What went wrong:
+Execution failed for task ':app:compileDebugUnitTestKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugUnitTestKotlin'.
+BUILD FAILED in 3s
