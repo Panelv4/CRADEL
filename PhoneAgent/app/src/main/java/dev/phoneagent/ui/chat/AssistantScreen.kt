@@ -205,6 +205,9 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                     (for example "explore my phone", "learn about me", "do whatever you want"), classify it as
                     clarification: ask ONE short question in reply that pins down the exact scope. Never treat such a
                     request as a task, and never answer it as ordinary chat.
+                    If you cannot help with a specific request, state the concrete reason in your
+                    reply — what is missing or why it is not possible — never a generic refusal
+                    such as "Sorry, I can't help with that".
                     Return ONLY one JSON object. Chat example: {"intent":"conversation","reply":"...","task":""}.
                     Task example: {"intent":"device_task","reply":"...","task":"Open Settings"}.
                     Clarification example: {"intent":"clarification","reply":"What exactly should I change?","task":""}.

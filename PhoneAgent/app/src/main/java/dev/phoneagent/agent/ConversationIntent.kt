@@ -201,7 +201,11 @@ object ConversationIntentParser {
             ConversationIntent(
                 ConversationIntent.Kind.CONVERSATION,
                 candidate.takeIf { it.isNotBlank() && !it.startsWith("{") }
-                    ?: "I'm here with you. What would you like to talk about?"
+                    // C: say WHY there is no normal reply instead of a generic filler —
+                    // the model's answer had no usable intent and no action matched.
+                    ?: "I couldn't read the assistant's reply as a chat or a task, so I'm " +
+                        "not guessing. If you meant a phone task, start your message with " +
+                        "\"task:\" — for example \"task: open Clock\"."
             )
         }
     }
