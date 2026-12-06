@@ -252,6 +252,7 @@ class AgentLoop(
                         backend.lastTtfbMs?.let { put("ttfb", it) }
                         reply.timings?.promptMs?.toLong()?.let { put("prefill", it) }
                         reply.timings?.predictedMs?.toLong()?.let { put("generation", it) }
+                        reply.timings?.cachedMs?.toLong()?.let { put("kv_cache", it) }
                     }
                     update { s ->
                         s.copy(
@@ -266,7 +267,9 @@ class AgentLoop(
                                 encodeMs = if (attempts == 0) before.captureEncodeMs else 0L,
                                 serializeMs = backend.lastSerializeMs ?: 0L,
                                 prefillMs = reply.timings?.promptMs?.toLong() ?: 0L,
-                                generationMs = reply.timings?.predictedMs?.toLong() ?: 0L
+                                generationMs = reply.timings?.predictedMs?.toLong() ?: 0L,
+                                kvCacheMs = reply.timings?.cachedMs?.toLong() ?: 0L,
+                                kvCacheTokens = reply.timings?.cachedN ?: 0L
                             )
                         )
                     }

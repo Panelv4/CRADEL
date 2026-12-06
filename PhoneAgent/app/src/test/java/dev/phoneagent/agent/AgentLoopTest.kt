@@ -21,7 +21,10 @@ import org.junit.Test
 class AgentLoopTest {
 
     /** Replies with a scripted sequence; records every prompt it was given. */
-    private class ScriptedBackend(private val replies: List<String>) : LlmBackend {
+    private class ScriptedBackend(
+        private val replies: List<String>,
+        private val timings: ChatCompletionResponse.Timings? = null
+    ) : LlmBackend {
         var calls = 0
         val prompts = mutableListOf<String>()
 
@@ -36,7 +39,8 @@ class AgentLoopTest {
             return ChatCompletionResponse(
                 choices = listOf(
                     ChatCompletionResponse.Choice(message = ChatMessage.assistant(reply))
-                )
+                ),
+                timings = timings
             )
         }
 
@@ -885,6 +889,42 @@ class AgentLoopTest {
         assertEquals(60, m.generationMsTotal)
         assertTrue(m.summary().contains("server prefill=150ms"))
         assertTrue(m.summary().contains("serialize=7ms"))
+        // P4: no cached_n in this reply -> kv-cache stays unmeasured, not invented.
+        assertEquals(0L, m.kvCacheTokens)
+        assertFalse(m.summary().contains("kv cache="))
+    }
+
+    @Test
+    fun `kv-cache reuse is measured end to end when the server reports it (P4)`() = runTest {
+        val backend = ScriptedBackend(
+            listOf(tapWifi, """{"action":"done","params":{"summary":"ok"}}"""),
+            timings = ChatCompletionResponse.Timings(
+                promptN = 100,
+                promptMs = 50.0,
+                predictedN = 10,
+                predictedMs = 30.0,
+                cachedN = 64,
+                cachedMs = 8.0
+            )
+        )
+        val loop = AgentLoop(
+            backend,
+            FakeScreen(listOf("s1", "s2", "s3", "s4", "s5", "s6")),
+            RecordingRunner(),
+            config()
+        )
+        val outcome = loop.run()
+        assertTrue("outcome=$outcome", outcome is RunOutcome.Success)
+
+        // Per-step stage lands in latenciesMs (flows into the audit line as-is).
+        val step = loop.state.value.steps[0]
+        assertEquals(8L, step.latenciesMs?.get("kv_cache"))
+
+        // Both requests reported cache hits: 2 x 64 tokens, 2 x 8 ms.
+        val m = loop.state.value.metrics
+        assertEquals(128L, m.kvCacheTokens)
+        assertEquals(16L, m.kvCacheMsTotal)
+        assertTrue(m.summary().contains("kv cache=128 tokens in 16ms"))
     }
 
     @Test

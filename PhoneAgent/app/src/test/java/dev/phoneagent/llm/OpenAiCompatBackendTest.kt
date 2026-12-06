@@ -129,6 +129,27 @@ class OpenAiCompatBackendTest {
     }
 
     @Test
+    fun `kv-cache timings parse when present and stay null when absent (P4)`() {
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        val with = json.decodeFromString(
+            ChatCompletionResponse.serializer(),
+            """{"choices":[],"timings":{"prompt_n":100,"prompt_ms":50.5,""" +
+                """"predicted_n":5,"predicted_ms":20.0,"cached_n":64,"cached_ms":8.5}}"""
+        )
+        assertEquals(64L, with.timings?.cachedN)
+        assertEquals(8.5, with.timings?.cachedMs)
+
+        // Older llama.cpp / other providers omit the fields — they must stay null
+        // (unmeasured), never defaulted to zero-as-if-measured.
+        val without = json.decodeFromString(
+            ChatCompletionResponse.serializer(),
+            """{"choices":[],"timings":{"prompt_n":100,"prompt_ms":50.5,"predicted_n":5,"predicted_ms":20.0}}"""
+        )
+        assertEquals(null, without.timings?.cachedN)
+        assertEquals(null, without.timings?.cachedMs)
+    }
+
+    @Test
     fun `grammar rejection falls back to an unconstrained request`() {
         val bodies = mutableListOf<String>()
         val server = startServer { index, sock ->

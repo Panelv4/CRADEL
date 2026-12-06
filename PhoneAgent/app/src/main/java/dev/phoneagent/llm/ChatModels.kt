@@ -116,7 +116,14 @@ data class ChatCompletionResponse(
         @SerialName("prompt_n") val promptN: Long? = null,
         @SerialName("prompt_ms") val promptMs: Double? = null,
         @SerialName("predicted_n") val predictedN: Long? = null,
-        @SerialName("predicted_ms") val predictedMs: Double? = null
+        @SerialName("predicted_ms") val predictedMs: Double? = null,
+        /**
+         * P4: llama.cpp KV-cache reuse — tokens served from cache and the time
+         * they took. Null when the server does not report them (other providers,
+         * older llama.cpp); never invented (R5).
+         */
+        @SerialName("cached_n") val cachedN: Long? = null,
+        @SerialName("cached_ms") val cachedMs: Double? = null
     )
 
     @Serializable

@@ -207,6 +207,10 @@ data class RunMetrics(
     val prefillMsTotal: Long = 0,
     /** Server-reported token generation time (ms, llama.cpp `timings.predicted_ms`). */
     val generationMsTotal: Long = 0,
+    /** P4: server-reported KV-cache reuse time (llama.cpp `timings.cached_ms`). */
+    val kvCacheMsTotal: Long = 0,
+    /** P4: tokens served from the KV cache (llama.cpp `timings.cached_n`). */
+    val kvCacheTokens: Long = 0,
     val invalidResponses: Int = 0,
     val timeouts: Int = 0
 ) {
@@ -228,7 +232,9 @@ data class RunMetrics(
         encodeMs: Long = 0,
         serializeMs: Long = 0,
         prefillMs: Long = 0,
-        generationMs: Long = 0
+        generationMs: Long = 0,
+        kvCacheMs: Long = 0,
+        kvCacheTokens: Long = 0
     ): RunMetrics = RunMetrics(
         requests = requests + 1,
         promptCharsTotal = promptCharsTotal + promptChars,
@@ -243,6 +249,8 @@ data class RunMetrics(
         serializeMsTotal = serializeMsTotal + serializeMs,
         prefillMsTotal = prefillMsTotal + prefillMs,
         generationMsTotal = generationMsTotal + generationMs,
+        kvCacheMsTotal = kvCacheMsTotal + kvCacheMs,
+        kvCacheTokens = this.kvCacheTokens + kvCacheTokens,
         invalidResponses = invalidResponses + if (invalid) 1 else 0,
         timeouts = timeouts + if (timeout) 1 else 0
     )
@@ -268,6 +276,10 @@ data class RunMetrics(
         if (prefillMsTotal > 0 || generationMsTotal > 0) {
             append(", server prefill=").append(prefillMsTotal).append("ms")
             append(" gen=").append(generationMsTotal).append("ms")
+        }
+        if (kvCacheTokens > 0) {
+            append(", kv cache=").append(kvCacheTokens)
+                .append(" tokens in ").append(kvCacheMsTotal).append("ms")
         }
         append(", invalid=").append(invalidResponses)
         if (timeouts > 0) append(", timeouts=").append(timeouts)
