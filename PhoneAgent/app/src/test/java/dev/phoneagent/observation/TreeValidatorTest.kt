@@ -74,7 +74,7 @@ class TreeValidatorTest {
     fun `duplicate flat ids are violations`() {
         val tree = node("n0", children = listOf(node("n1")))
         val flat = UiTreeFormatter.flatten(tree)
-        assertTrue(flat.nodes.size >= 2, "fixture must emit both nodes")
+        assertTrue("fixture must emit both nodes", flat.nodes.size >= 2)
         val v = TreeValidator.violations(tree, flat.copy(nodes = flat.nodes + flat.nodes))
         assertTrue("expected flat duplicate, got $v", v.any { it.contains("duplicate id in flat") })
     }
