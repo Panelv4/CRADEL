@@ -71,7 +71,7 @@ class FileInspectionTest {
         } + FileInspection.DirEntry("notes/", isDirectory = true)
         val rendered = FileInspection.renderDirectory("/docs", entries, query = "file")
         assertTrue(rendered.startsWith("DIR /docs"))
-        assertTrue(rendered.contains("filter: \"file1\""))
+        assertTrue(rendered.contains("filter: \"file\""))
         assertTrue(rendered.contains("[file] file1.txt"))
         // Cap is NAMED, never silent.
         assertTrue(rendered.contains("more not shown"))
