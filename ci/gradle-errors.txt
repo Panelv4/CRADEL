@@ -1,16 +1,1 @@
-> Task :app:compileDebugUnitTestKotlin FAILED
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:406:72 No value passed for parameter 'direction'.
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:416:45 No value passed for parameter 'direction'.
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/ui/setup/PermissionStatusTest.kt:54:25 None of the following candidates is applicable:
-* What went wrong:
-Execution failed for task ':app:compileDebugUnitTestKotlin'.
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugUnitTestKotlin'.
-BUILD FAILED in 58s
-> Task :app:compileDebugUnitTestKotlin FAILED
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:406:72 No value passed for parameter 'direction'.
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyEngineTest.kt:416:45 No value passed for parameter 'direction'.
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/ui/setup/PermissionStatusTest.kt:54:25 None of the following candidates is applicable:
-* What went wrong:
-Execution failed for task ':app:compileDebugUnitTestKotlin'.
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugUnitTestKotlin'.
-BUILD FAILED in 3s
+e: The daemon has terminated unexpectedly on startup attempt #1 with error code: 0. The daemon process output:
