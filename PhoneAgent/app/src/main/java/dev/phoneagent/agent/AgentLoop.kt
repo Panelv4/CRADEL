@@ -539,14 +539,18 @@ class AgentLoop(
     }
 
     private fun appendStep(record: StepRecord) {
-        steps.add(record)
+        // P6: the stage contract (executed ⊇ settled ⊇ verified) is enforced at
+        // recording time — neither the live view, the audit, nor statusForOutcome
+        // can ever read an impossible stage combination.
+        val safe = record.enforceStages()
+        steps.add(safe)
         verbatimHistory.addLast(
             PromptBuilder.historyLine(
-                record.index + 1, record.actionDetail, record.result, record.screenChanged
+                safe.index + 1, safe.actionDetail, safe.result, safe.screenChanged
             )
         )
         while (verbatimHistory.size > config.historyKeepVerbatim) {
-            summarized.add(record)
+            summarized.add(safe)
             verbatimHistory.removeFirst()
         }
     }

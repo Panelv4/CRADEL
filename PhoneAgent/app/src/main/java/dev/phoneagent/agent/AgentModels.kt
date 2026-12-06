@@ -124,6 +124,30 @@ fun statusForOutcome(outcome: RunOutcome, lastStepVerified: Boolean?): RunStatus
 fun stepStatus(recoveryActive: Boolean): RunStatus =
     if (recoveryActive) RunStatus.RECOVERING else RunStatus.RUNNING
 
+/**
+ * P6 — the execution-verification stage contract, enforced on every recorded step:
+ *  executed ⊇ settled ⊇ verified (a step can only have proven an effect if the
+ *  screen was observed after execution, and only if execution happened at all).
+ * [stageViolation] names the breach; [enforceStages] deterministically pulls the
+ * flags back to the truthful lesser stage — the audit may never claim more than
+ * was proven. Dry-run steps are (false, false, false) by construction.
+ */
+fun StepRecord.stageViolation(): String? = when {
+    verified && !settled -> "verified without settled observation"
+    settled && !executionStarted -> "settled without execution"
+    else -> null
+}
+
+fun StepRecord.enforceStages(): StepRecord {
+    val settledOk = settled && executionStarted
+    val verifiedOk = verified && settledOk
+    return if (settled == settledOk && verified == verifiedOk) {
+        this
+    } else {
+        copy(settled = settledOk, verified = verifiedOk)
+    }
+}
+
 /** One completed step, kept for the live view, the audit log and history compaction. */
 data class StepRecord(
     val index: Int,
