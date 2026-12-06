@@ -63,6 +63,25 @@ jobs:
                  sleep 45; \
                  ./gradlew --stacktrace assembleDebug testDebugUnitTest coverageReport assembleDebugAndroidTest 2>&1 | tee -a gradle-run.log; }
 
+      - name: Surface Gradle failure summary
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          log = Path("gradle-run.log")
+          lines = log.read_text(errors="replace").splitlines() if log.exists() else []
+          matches = [line for line in lines if re.search(
+              r"(^e: |^FAILURE:|What went wrong|Execution failed|Could not resolve|Could not find|error:|FAILED|tests? completed|BUILD FAILED|^\* What went wrong)",
+              line,
+              re.IGNORECASE,
+          )]
+          details = matches[-40:] if matches else lines[-40:]
+          for line in details:
+              safe = line.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              print(f"::error title=Gradle build diagnostic::{safe}")
+          PY
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
