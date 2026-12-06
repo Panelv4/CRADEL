@@ -24,7 +24,9 @@ class ProfileStoreTest {
         val existing = "Device=Pixel 7\n\nandroid=14\n"
         val updated = ProfileStore.upsert(existing, "device", "Pixel 9")
         assertEquals(2, updated.lines().size)
-        assertTrue(updated.startsWith("Device=Pixel 9"))
+        // The new key is written as given; the OLD differently-cased line was replaced.
+        assertTrue(updated.startsWith("device=Pixel 9"))
+        assertTrue(!updated.contains("Device=Pixel 7"))
     }
 
     @Test
