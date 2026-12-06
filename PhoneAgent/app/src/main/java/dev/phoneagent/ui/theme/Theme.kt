@@ -1,43 +1,30 @@
 package dev.phoneagent.ui.theme
 
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 
-private val DarkColors = darkColorScheme(
-    primary = Color(0xFF4ADE80),
-    onPrimary = Color(0xFF06240F),
-    secondary = Color(0xFF93C5FD),
-    background = Color(0xFF0B1220),
-    surface = Color(0xFF151E2E),
-    error = Color(0xFFF87171)
+private val CradelColors = darkColorScheme(
+    primary = Color(0xFFFFA13B),
+    onPrimary = Color(0xFF241102),
+    primaryContainer = Color(0xFF542809),
+    onPrimaryContainer = Color(0xFFFFDFC0),
+    secondary = Color(0xFFFFD179),
+    onSecondary = Color(0xFF261800),
+    tertiary = Color(0xFFE7A26C),
+    background = Color(0xFF080705),
+    onBackground = Color(0xFFF4EDE4),
+    surface = Color(0xFF15110D),
+    onSurface = Color(0xFFF4EDE4),
+    surfaceVariant = Color(0xFF251B12),
+    onSurfaceVariant = Color(0xFFB9A58E),
+    error = Color(0xFFFF9C8F),
+    onError = Color(0xFF350F0A)
 )
 
-private val LightColors = lightColorScheme(
-    primary = Color(0xFF15803D),
-    secondary = Color(0xFF1D4ED8)
-)
-
-/** Material You on Android 12+, our own palette below that (minSdk is 30). */
+/** CRADEL's ember-toned holographic palette is stable across Android versions. */
 @Composable
-fun PhoneAgentTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit
-) {
-    val scheme = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        darkTheme -> DarkColors
-        else -> LightColors
-    }
-    MaterialTheme(colorScheme = scheme, content = content)
+fun PhoneAgentTheme(content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = CradelColors, content = content)
 }
