@@ -125,6 +125,27 @@ class PolicyEngine(private val config: PolicyConfig) {
 
         val hint = screenHint(observation.treeText)
 
+        // A send/communication control must be tied to one recipient in the user's task and
+        // that recipient must be visible on this snapshot. Page-suggested recipients alone are
+        // not authorization. Group/broadcast/multi-recipient sends are intentionally refused.
+        if (isSendCommit(action, observation)) {
+            val recipient = taskRecipient(config.taskText)
+            val recipientVisible = recipient != null && isRecipientVisible(recipient, observation)
+            val groupOrMass = isGroupOrMassSend(config.taskText, observation)
+            if (!recipientVisible || groupOrMass) {
+                return ActionDecision.Deny(
+                    RiskClass.SENSITIVE,
+                    if (groupOrMass) {
+                        "Group, broadcast, and multi-recipient sends are blocked. Send only to one " +
+                            "person named in the original task."
+                    } else {
+                        "Send blocked: the original task must name one recipient and that recipient " +
+                            "must be visible in the current screen. On-screen suggestions are not authorization."
+                    }
+                )
+            }
+        }
+
         // Deletion controls are never authorized by screen text alone. Require a destructive
         // verb in the original task and a named target whose identifying terms are visible.
         // The app allowlist is an explicit per-app exception to the verb requirement only;
@@ -223,6 +244,69 @@ class PolicyEngine(private val config: PolicyConfig) {
         }
 
         return ActionDecision.RequireApproval(risk, reason)
+    }
+
+    private fun isSendCommit(action: Action, observation: Observation): Boolean {
+        fun isSendLabel(label: String): Boolean = SEND_WORDS.any { word ->
+            Regex("\\b${Regex.escape(word)}\\b", RegexOption.IGNORE_CASE).containsMatchIn(label)
+        }
+        return when (action) {
+            is Action.TapNode -> isSendLabel(observation.nodeLabels[action.nodeId].orEmpty())
+            is Action.Tap -> observation.nodeLabels.values.any(::isSendLabel)
+            is Action.Press -> action.button == "enter" && observation.nodeLabels.values.any(::isSendLabel)
+            else -> false
+        }
+    }
+
+    /** A task recipient must occur as one UI label, not merely somewhere in message/page text. */
+    private fun isRecipientVisible(recipient: List<String>, observation: Observation): Boolean {
+        val target = recipient.joinToString(" ")
+        return observation.nodeLabels.values.any { label ->
+            val normalized = label.lowercase()
+                .replace(Regex("[^a-z0-9@._+-]+"), " ")
+                .trim()
+                .replace(Regex("\\s+"), " ")
+            normalized == target || normalized == "to $target" ||
+                normalized == "recipient $target" || normalized == "contact $target"
+        }
+    }
+
+    /** Extract one explicit recipient from user-authored task text, never screen content. */
+    private fun taskRecipient(task: String): List<String>? {
+        if (task.isBlank()) return null
+        val stop = """(?=\s+(?:saying|about|with|that says|to tell|from|at)\b|[,.;]|$)"""
+        val toMatch = Regex("""\bto\s+(.+?)$stop""", RegexOption.IGNORE_CASE).find(task)
+        val directMatch = Regex("""\b(?:call|message|email)\s+(.+?)$stop""", RegexOption.IGNORE_CASE)
+            .find(task)
+        val clause = (toMatch?.groupValues?.getOrNull(1)
+            ?: directMatch?.groupValues?.getOrNull(1))?.trim() ?: return null
+        val normalized = clause.removePrefix("to ").trim()
+        val generic = setOf("a", "an", "the", "my", "our", "contact", "friend", "person", "user")
+        val tokens = Regex("[a-z0-9@._+-]+").findAll(normalized.lowercase()).map { it.value }
+            .filterNot { it in generic }
+            .distinct()
+            .toList()
+        return tokens.takeIf { it.isNotEmpty() }
+    }
+
+    private fun isGroupOrMassSend(task: String, observation: Observation): Boolean {
+        val taskLower = task.lowercase()
+        val groupMassTerms = listOf(
+            "everyone", "all contacts", "all recipients", "broadcast", "mass message",
+            "group chat", "group message", "send to the group", "multiple recipients"
+        )
+        if (groupMassTerms.any { taskLower.contains(it) }) return true
+        val recipientClause = Regex(
+            """\bto\s+(.+?)(?=\s+(?:saying|about|with|that says|from|at)\b|[,.;]|$)""",
+            RegexOption.IGNORE_CASE
+        ).find(task)?.groupValues?.getOrNull(1).orEmpty()
+        if (Regex("""\band\b|,""", RegexOption.IGNORE_CASE).containsMatchIn(recipientClause)) return true
+        if (taskRecipient(task)?.contains("and") == true) return true
+        if (Regex("""\b(group|everyone|broadcast|all contacts)\b""", RegexOption.IGNORE_CASE)
+                .containsMatchIn(recipientClause)) return true
+        val labels = observation.nodeLabels.values.joinToString(" ").lowercase()
+        return listOf("new group", "broadcast", "participants", "all contacts")
+            .any { labels.contains(it) }
     }
 
     private fun isDestructiveAction(action: Action): Boolean =

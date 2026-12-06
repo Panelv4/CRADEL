@@ -14,7 +14,8 @@ class PolicyEngineTest {
         tree: String = "n1 Switch \"Wi-Fi\" [10,10][100,100] tap",
         nodes: Int = 3,
         password: Boolean = false,
-        secureCaptureFailed: Boolean = false
+        secureCaptureFailed: Boolean = false,
+        labels: Map<String, String> = emptyMap()
     ) = Observation(
         packageName = pkg,
         activityName = activity,
@@ -23,7 +24,8 @@ class PolicyEngineTest {
         nodeCount = nodes,
         truncated = false,
         passwordFieldPresent = password,
-        secureCaptureFailed = secureCaptureFailed
+        secureCaptureFailed = secureCaptureFailed,
+        nodeLabels = labels
     )
 
     private fun engine(
@@ -160,6 +162,54 @@ class PolicyEngineTest {
             obs(pkg = "com.whatsapp", activity = null, tree = "n9 Button \"Send\" tap")
         )
         assertTrue(decision is ActionDecision.RequireApproval)
+    }
+
+    @Test
+    fun `send requires a recipient named in the task and visible on screen`() {
+        val decision = engine(task = "Send a message to Alice saying hello").checkAction(
+            Action.TapNode("n9"),
+            obs(pkg = "com.whatsapp", activity = null,
+                tree = "Text Alice n9 Button Send tap", labels = mapOf("n0" to "Alice", "n9" to "Send"))
+        )
+        assertTrue(decision is ActionDecision.RequireApproval)
+    }
+
+    @Test
+    fun `on screen suggested recipient is not authorization to send`() {
+        val decision = engine(task = "Send a message").checkAction(
+            Action.TapNode("n9"),
+            obs(pkg = "com.whatsapp", activity = null,
+                tree = "Text Alice n9 Button Send tap", labels = mapOf("n9" to "Send"))
+        )
+        assertTrue(decision is ActionDecision.Deny)
+    }
+
+    @Test
+    fun `send to a different visible person than task named is blocked`() {
+        val decision = engine(task = "Send a message to Alice").checkAction(
+            Action.TapNode("n9"),
+            obs(pkg = "com.whatsapp", activity = null,
+                tree = "Text Bob n9 Button Send tap", labels = mapOf("n0" to "Bob", "n9" to "Send"))
+        )
+        assertTrue(decision is ActionDecision.Deny)
+    }
+
+    @Test
+    fun `mass and group sends are blocked`() {
+        val engine = engine(task = "Send a message to Alice and Bob")
+        val multiple = engine.checkAction(
+            Action.TapNode("n9"),
+            obs(pkg = "com.whatsapp", activity = null,
+                tree = "Text Alice Bob n9 Button Send tap", labels = mapOf("n9" to "Send"))
+        )
+        assertTrue(multiple is ActionDecision.Deny)
+
+        val group = engine(task = "Send a message to the family group").checkAction(
+            Action.TapNode("n9"),
+            obs(pkg = "com.whatsapp", activity = null,
+                tree = "Text Family group n9 Button Send tap", labels = mapOf("n9" to "Send"))
+        )
+        assertTrue(group is ActionDecision.Deny)
     }
 
     @Test

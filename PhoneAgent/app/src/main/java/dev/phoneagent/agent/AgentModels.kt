@@ -26,7 +26,9 @@ data class Observation(
     /** Wall time of the system screenshot grab for this observation (ms, 0 = none). */
     val captureGrabMs: Long = 0,
     /** Wall time of resize + marks + JPEG + base64 for this observation (ms). */
-    val captureEncodeMs: Long = 0
+    val captureEncodeMs: Long = 0,
+    /** Visible UI labels keyed by snapshot node id; used for target-grounded safety checks. */
+    val nodeLabels: Map<String, String> = emptyMap()
 ) {
     val isEmpty: Boolean get() = nodeCount == 0
     val hasImage: Boolean get() = !screenshotBase64.isNullOrBlank()

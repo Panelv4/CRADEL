@@ -175,7 +175,10 @@ object AgentRuntime {
                     screenshotError = shotError,
                     secureCaptureFailed = secureCaptureFailed,
                     captureGrabMs = shotGrabMs,
-                    captureEncodeMs = shotEncodeMs
+                    captureEncodeMs = shotEncodeMs,
+                    nodeLabels = snapshot.flat.nodes.mapNotNull { node ->
+                        node.label?.let { node.nodeId to it }
+                    }.toMap()
                 )
             }
         }
