@@ -26,6 +26,17 @@ You type a goal — *"open Settings and turn on Wi-Fi"*. The app:
 
 You can watch every step, and every step is written to a local audit log.
 
+### Assistant cockpit
+
+The app opens to a conversational assistant instead of a task-only form. Say hello, ask a question,
+or give it a clear phone task in the same thread. The assistant routes ordinary conversation to a
+natural reply and sends explicit device actions through the existing guarded agent loop. Chat text
+is kept locally across app restarts; voice replies use the phone's speech engine, and voice input
+warns that the installed recognizer may send audio to its cloud service. An in-progress task remains
+visible with a stop control while you continue chatting; chat does not replace or interrupt it. Setup
+also offers an opt-in floating CRADEL orb that stays above other apps while its foreground notification
+is active. Tap it to open voice input; the microphone is never left listening in the background.
+
 ---
 
 ## Install and build from your phone (no PC)
@@ -194,10 +205,10 @@ app/src/main/java/dev/phoneagent/
 ├─ observation/  UiTreeBuilder/Formatter, TreeHasher, CoordinateMapper, SetOfMarks, Screenshot
 ├─ policy/       PolicyEngine, AppPolicyEngine, AppClassification, UntrustedContent
 ├─ llm/          LlmBackend, OpenAiCompatBackend, endpoint policy, TermuxGuide, ModelCatalog
-├─ service/      AgentService (FGS), PhoneAgentAccessibilityService, GuardedActionRunner, Overlay
+├─ service/      AgentService, FloatingOrbService (FGS), FloatingOrbController, accessibility, GuardedActionRunner
 ├─ shizuku/      Optional shell integration + allow-list
-├─ data/         SettingsRepository, KeyStore, AuditLog, AllowListRepository, TaskTemplates
-└─ ui/           setup/, task/, run/, settings/, logs/, stop/, voice/, test/, theme/
+├─ data/         SettingsRepository, ConversationRepository, KeyStore, AuditLog, AllowListRepository, TaskTemplates
+└─ ui/           chat/, setup/, task/, run/, settings/, logs/, stop/, voice/, test/, theme/
 ```
 
 ## Docs

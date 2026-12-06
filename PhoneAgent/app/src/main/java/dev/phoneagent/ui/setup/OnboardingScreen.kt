@@ -134,14 +134,14 @@ fun OnboardingScreen(onRequestNotifications: () -> Unit) {
         // --- Overlay -----------------------------------------------------------------------
         StatusCard(
             title = "Display over other apps",
-            description = "Puts the floating STOP button on screen while a task runs, so you can kill " +
-                "it even when you've navigated away from PhoneAgent.",
+            description = "Allows the task STOP control and the optional floating CRADEL voice orb to appear over other apps.",
             ok = state.overlay,
             actionLabel = "Grant",
             onAction = {
                 runCatching { context.startActivity(PermissionChecks.overlaySettingsIntent(context)) }
             }
         )
+        FloatingOrbCard()
 
         // --- Battery -----------------------------------------------------------------------
         StatusCard(

@@ -12,6 +12,9 @@ class PhoneAgentApp : Application() {
 
     val settings: SettingsRepository by lazy { SettingsRepository(this) }
     val keys: KeyStore by lazy { KeyStore(this) }
+    val conversation: dev.phoneagent.data.ConversationRepository by lazy {
+        dev.phoneagent.data.ConversationRepository(this)
+    }
 
     companion object {
         lateinit var instance: PhoneAgentApp

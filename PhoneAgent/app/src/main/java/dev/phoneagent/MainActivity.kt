@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.phoneagent.ui.PhoneAgentRoot
@@ -15,6 +16,7 @@ import dev.phoneagent.ui.theme.PhoneAgentTheme
 class MainActivity : ComponentActivity() {
 
     private var notificationsGranted by mutableStateOf(false)
+    private var voiceRequestVersion by mutableIntStateOf(0)
 
     private val requestNotifications =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -23,6 +25,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent?.action == dev.phoneagent.service.FloatingOrbService.ACTION_TALK) {
+            voiceRequestVersion += 1
+        }
         enableEdgeToEdge()
         notificationsGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
@@ -34,6 +39,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             PhoneAgentTheme {
                 PhoneAgentRoot(
+                    voiceRequestVersion = voiceRequestVersion,
+                    onVoiceRequestHandled = { consumeVoiceRequest() },
                     onRequestNotifications = {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             requestNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -41,6 +48,19 @@ class MainActivity : ComponentActivity() {
                     }
                 )
             }
+        }
+    }
+
+    private fun consumeVoiceRequest() {
+        voiceRequestVersion = 0
+        intent?.action = null
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.action == dev.phoneagent.service.FloatingOrbService.ACTION_TALK) {
+            voiceRequestVersion += 1
         }
     }
 }

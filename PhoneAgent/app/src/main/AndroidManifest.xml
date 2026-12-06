@@ -70,6 +70,17 @@
                 android:value="Autonomous on-device task execution driven by a user-configured LLM endpoint; runs only while the user has started a task and stops on demand." />
         </service>
 
+        <!-- User-enabled persistent orb. It draws above apps and opens voice input only on tap. -->
+        <service
+            android:name=".service.FloatingOrbService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-enabled persistent CRADEL floating control; visible overlay with tap-to-talk, microphone is not kept open in the background." />
+        </service>
+
         <!--
           The control surface. canRetrieveWindowContent + canPerformGestures come from
           res/xml/accessibility_service_config.xml. BIND_ACCESSIBILITY_SERVICE keeps other
