@@ -28,7 +28,11 @@ data class Observation(
     /** Wall time of resize + marks + JPEG + base64 for this observation (ms). */
     val captureEncodeMs: Long = 0,
     /** Visible UI labels keyed by snapshot node id; used for target-grounded safety checks. */
-    val nodeLabels: Map<String, String> = emptyMap()
+    val nodeLabels: Map<String, String> = emptyMap(),
+    /** P-audit: resource ids by node id — target identity when a node has no label. */
+    val nodeResources: Map<String, String> = emptyMap(),
+    /** P-audit: editable node ids — their text is content, never a control label. */
+    val editableNodes: Set<String> = emptySet()
 ) {
     val isEmpty: Boolean get() = nodeCount == 0
     val hasImage: Boolean get() = !screenshotBase64.isNullOrBlank()
@@ -362,6 +366,7 @@ fun Action.signature(): String = when (this) {
     is Action.Done -> "done"
     is Action.Fail -> "fail"
     is Action.RequestScreenshot -> "request_screenshot"
+    is Action.ReadFile -> "read_file:$path${query?.let { ":$it" } ?: ""}"
 }
 
 /** Short human description of an action, for logs and the run view. */
@@ -379,4 +384,5 @@ fun Action.describe(): String = when (this) {
     is Action.Done -> "done"
     is Action.Fail -> "fail"
     is Action.RequestScreenshot -> "request screenshot"
+    is Action.ReadFile -> "read_file $path" + (query?.let { " ?$it" } ?: "")
 }

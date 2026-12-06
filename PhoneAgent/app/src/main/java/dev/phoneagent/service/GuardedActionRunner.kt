@@ -159,6 +159,7 @@ class GuardedActionRunner(
         is Action.Done -> "finish"
         is Action.Fail -> "give up"
         is Action.RequestScreenshot -> "request a screenshot"
+        is Action.ReadFile -> "read " + action.path + (action.query?.let { " ?$it" } ?: "")
     }
 
     /** Risk shown to the user when the dialog opens; used for the heads-up notification text. */

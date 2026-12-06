@@ -70,7 +70,7 @@ object ActionJsonSchema {
     const val NAME: String = "phoneagent_action"
 
     val SCHEMA_JSON: String = """
-        {"type":"object","properties":{"thought":{"type":"string"},"action":{"type":"string","enum":["tap","tap_node","swipe","scroll","type_text","press","open_app","open_url","wait","ask_user","done","fail","request_screenshot"]},"params":{"type":"object","additionalProperties":true}},"required":["action","params"],"additionalProperties":false}
+        {"type":"object","properties":{"thought":{"type":"string"},"action":{"type":"string","enum":["tap","tap_node","swipe","scroll","type_text","press","open_app","open_url","wait","ask_user","done","fail","request_screenshot","read_file"]},"params":{"type":"object","additionalProperties":true}},"required":["action","params"],"additionalProperties":false}
     """.trimIndent()
 
     fun responseFormat(): ResponseFormat = ResponseFormat(

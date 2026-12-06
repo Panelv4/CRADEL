@@ -45,6 +45,8 @@ class AuditLog(private val context: Context) {
         val policyDecision: String? = null,
         /** Action-relevance label vs task anchors (on_task/off_task/neutral; null = no signal). */
         val relevance: String? = null,
+        /** P6: structured policy explain JSON — action/target/rule/category/decision/reason. */
+        val policyExplain: String? = null,
         /** Estimated total request tokens from the context pre-flight (text+image+reply). */
         val contextContractTokens: Int? = null,
         /** True when the step reached execution (false = dry-run or refused pre-flight). */
@@ -235,6 +237,7 @@ object AuditJson {
         append("\"rung\":").append(q(e.rung)).append(',')
         append("\"policy\":").append(q(e.policyDecision)).append(',')
         append("\"relevance\":").append(q(e.relevance)).append(',')
+        append("\"policy_explain\":").append(q(e.policyExplain)).append(',')
         append("\"ctx_tokens\":").append(num(e.contextContractTokens)).append(',')
         append("\"executed\":").append(bool(e.executionStarted)).append(',')
         append("\"settled\":").append(bool(e.settled)).append(',')
