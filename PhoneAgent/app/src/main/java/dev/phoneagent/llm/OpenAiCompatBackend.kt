@@ -212,18 +212,7 @@ class OpenAiCompatBackend(
         lastRequestBodyRedacted = redactBody(body)
     }
 
-    private fun redactBody(body: String): String {
-        // Screenshots are the only bulk payload; their base64 must never be duplicated
-        // into the audit log (the hash already identifies the exact bytes).
-        val redacted = IMAGE_DATA_URL.replace(body) { m ->
-            "<image redacted: ${m.value.length} chars>"
-        }
-        return if (redacted.length > MAX_REDACTED_BODY_CHARS) {
-            redacted.take(MAX_REDACTED_BODY_CHARS) + "...[truncated]"
-        } else {
-            redacted
-        }
-    }
+    private fun redactBody(body: String): String = redactLlmRequestBody(body)
 
     /** Disables exactly the constraint the server complained about (or both if unclear). */
     private fun noteConstraintRejection(message: String) {
@@ -492,6 +481,28 @@ class OpenAiCompatBackend(
     }
 }
 
+/**
+ * Shared request-body redaction for the audit log (both backends): bulk image payloads
+ * — OpenAI `data:` URLs and Gemini `inlineData` base64 fields — become a placeholder,
+ * and the result is capped. NEVER contains credentials (auth headers are not in the
+ * body); the sha-256 hash recorded alongside still identifies the exact bytes.
+ */
+internal fun redactLlmRequestBody(body: String): String {
+    var redacted = IMAGE_DATA_URL.replace(body) { m ->
+        "<image redacted: ${m.value.length} chars>"
+    }
+    redacted = INLINE_DATA_B64.replace(redacted) { m ->
+        "<image redacted: ${m.value.length} chars>"
+    }
+    return if (redacted.length > MAX_REDACTED_BODY_CHARS) {
+        redacted.take(MAX_REDACTED_BODY_CHARS) + "...[truncated]"
+    } else {
+        redacted
+    }
+}
+
 /** data:image payloads inside a serialized request body (redacted before audit storage). */
 private val IMAGE_DATA_URL = Regex("data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+")
+/** Gemini's `inlineData.data` base64 field (no data: URL prefix). */
+private val INLINE_DATA_B64 = Regex("\"data\"\\s*:\\s*\"[A-Za-z0-9+/=]{120,}\"")
 private const val MAX_REDACTED_BODY_CHARS = 32_000

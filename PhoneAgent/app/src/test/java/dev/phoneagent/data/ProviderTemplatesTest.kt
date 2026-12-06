@@ -11,15 +11,24 @@ import org.junit.Test
 class ProviderTemplatesTest {
 
     @Test
-    fun `d3 shortlist has exactly the three ratified templates with the right kinds`() {
+    fun `d3 shortlist has the four ratified templates with the right kinds`() {
         assertEquals(
-            listOf("Termux llama.cpp", "OpenRouter", "OpenAI-compatible"),
+            listOf("Termux llama.cpp", "OpenRouter", "OpenAI-compatible", "Google Gemini"),
             ProviderTemplates.ALL.map { it.label },
         )
         val byLabel = ProviderTemplates.ALL.associateBy { it.label }
         assertEquals(ProviderProfile.Kind.LOCAL, byLabel.getValue("Termux llama.cpp").kind)
         assertEquals(ProviderProfile.Kind.CLOUD, byLabel.getValue("OpenRouter").kind)
         assertEquals(ProviderProfile.Kind.CLOUD, byLabel.getValue("OpenAI-compatible").kind)
+        assertEquals(ProviderProfile.Kind.CLOUD, byLabel.getValue("Google Gemini").kind)
+        assertEquals("gemini-3.1-flash-lite", byLabel.getValue("Google Gemini").modelName)
+        // The Gemini template must select the Gemini wire protocol (provider switching).
+        assertEquals(
+            dev.phoneagent.llm.ProviderProtocol.GEMINI,
+            dev.phoneagent.llm.ProviderProtocol.fromBaseUrl(
+                byLabel.getValue("Google Gemini").baseUrl
+            ),
+        )
         // Local template must be loopback so runs work with localOnly on
         assertTrue(
             dev.phoneagent.llm.EndpointClassifier.classify(

@@ -73,7 +73,8 @@ import dev.phoneagent.data.AppSettings
 import dev.phoneagent.data.ConversationMessage
 import dev.phoneagent.llm.ChatMessage
 import dev.phoneagent.llm.LocalOnlyPolicy
-import dev.phoneagent.llm.OpenAiCompatBackend
+import dev.phoneagent.llm.ProviderProtocol
+import dev.phoneagent.llm.createBackend
 import dev.phoneagent.llm.runRefusal
 import dev.phoneagent.service.AgentService
 import dev.phoneagent.service.FloatingOrbService
@@ -163,7 +164,10 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                     dev.phoneagent.llm.EndpointVerdict.Blocked
                 ) error("This endpoint is blocked by your local-only setting. Check Settings → Backend.")
                 val key = app.keys.loadApiKey(provider.id)
-                val backend = OpenAiCompatBackend(
+                // Same provider-switching seam as the agent runtime: the profile's
+                // base URL picks OpenAI-compatible vs Gemini behind LlmBackend.
+                val backend = createBackend(
+                    protocol = ProviderProtocol.fromBaseUrl(effective.baseUrl),
                     baseUrl = effective.baseUrl,
                     apiKey = key,
                     modelName = effective.modelName,

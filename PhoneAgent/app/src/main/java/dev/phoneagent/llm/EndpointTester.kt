@@ -26,7 +26,7 @@ object EndpointTester {
             return Outcome.Unreachable(verdict.reason)
         }
         return try {
-            val backend = OpenAiCompatBackend(
+            val backend = backendFor(
                 baseUrl = baseUrl,
                 apiKey = apiKey,
                 modelName = modelName,
@@ -48,5 +48,35 @@ object EndpointTester {
         } catch (e: Exception) {
             Outcome.Unreachable("Unexpected error: ${e.message}")
         }
+    }
+
+    /**
+     * The backend a base URL's protocol selects. Internal so the OpenAI-vs-Gemini
+     * routing is unit-testable without a network round-trip.
+     *
+     * The probe keeps today's OpenAI construction byte-for-byte (schema default on);
+     * the Gemini probe asks for free-form text ("ok") — no schema, no tools — so the
+     * Test button shows the model's plain reply instead of an action JSON.
+     */
+    internal fun backendFor(
+        baseUrl: String,
+        apiKey: String?,
+        modelName: String,
+        localOnly: Boolean,
+    ): LlmBackend = when (ProviderProtocol.fromBaseUrl(baseUrl)) {
+        ProviderProtocol.OPENAI_COMPAT -> OpenAiCompatBackend(
+            baseUrl = baseUrl,
+            apiKey = apiKey,
+            modelName = modelName,
+            localOnly = localOnly,
+        )
+        ProviderProtocol.GEMINI -> GeminiBackend(
+            baseUrl = baseUrl,
+            apiKey = apiKey,
+            modelName = modelName,
+            localOnly = localOnly,
+            schemaEnabled = false,
+            toolCallsEnabled = false,
+        )
     }
 }

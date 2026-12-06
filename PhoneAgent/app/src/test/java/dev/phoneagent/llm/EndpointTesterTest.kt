@@ -181,4 +181,34 @@ class EndpointTesterTest {
         assertFalse("key leaked: $message", message.contains("sk-super-secret-999"))
         assertTrue("expected HTTP failure, got: $message", message.contains("HTTP 500"))
     }
+
+    @Test
+    fun `base URL protocol routes the probe to the right backend`() {
+        // Routing is a pure function of the URL — asserted without a network round-trip.
+        val gemini = EndpointTester.backendFor(
+            baseUrl = "https://generativelanguage.googleapis.com/v1beta",
+            apiKey = "k",
+            modelName = "gemini-3.1-flash-lite",
+            localOnly = false,
+        )
+        assertTrue(
+            "expected GeminiBackend but was ${gemini::class.simpleName}",
+            gemini is GeminiBackend,
+        )
+        val openAi = EndpointTester.backendFor(
+            baseUrl = baseUrl(),
+            apiKey = null,
+            modelName = "m",
+            localOnly = true,
+        )
+        assertTrue(openAi is OpenAiCompatBackend)
+        // Google's own OpenAI-compat layer stays on the OpenAI protocol.
+        val openAiLayer = EndpointTester.backendFor(
+            baseUrl = "https://generativelanguage.googleapis.com/v1beta/openai",
+            apiKey = "k",
+            modelName = "m",
+            localOnly = false,
+        )
+        assertTrue(openAiLayer is OpenAiCompatBackend)
+    }
 }
