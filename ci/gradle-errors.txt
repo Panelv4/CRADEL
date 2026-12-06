@@ -1,12 +1,14 @@
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/service/FileAccessService.kt:220:91 Return type mismatch: expected 'kotlin.String', actual 'kotlin.Unit'.
-> Task :app:compileDebugKotlin FAILED
+dev.phoneagent.policy.FileInspectionTest > directory listing is filtered and capped honestly FAILED
+593 tests completed, 1 failed
+> Task :app:testDebugUnitTest FAILED
 * What went wrong:
-Execution failed for task ':app:compileDebugKotlin'.
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugKotlin'.
-BUILD FAILED in 36s
-> Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/service/FileAccessService.kt:220:91 Return type mismatch: expected 'kotlin.String', actual 'kotlin.Unit'.
+Execution failed for task ':app:testDebugUnitTest'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:testDebugUnitTest'.
+BUILD FAILED in 1m 10s
+dev.phoneagent.policy.FileInspectionTest > directory listing is filtered and capped honestly FAILED
+593 tests completed, 1 failed
+> Task :app:testDebugUnitTest FAILED
 * What went wrong:
-Execution failed for task ':app:compileDebugKotlin'.
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugKotlin'.
+Execution failed for task ':app:testDebugUnitTest'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:testDebugUnitTest'.
 BUILD FAILED in 9s
