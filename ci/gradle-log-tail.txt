@@ -144,7 +144,7 @@ dev.phoneagent.ui.setup.PermissionStatusTest > no input combination fabricates a
 dev.phoneagent.ui.setup.PermissionStatusTest > before the first ask the state is not requested, not denied PASSED
 
 > Task :app:coverageReport
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796560523561.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796560737373.json
 
-BUILD SUCCESSFUL in 1m 8s
+BUILD SUCCESSFUL in 1m 29s
 75 actionable tasks: 45 executed, 30 from cache

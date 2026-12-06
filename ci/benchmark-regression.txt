@@ -1,17 +1,3 @@
-FAIL prompt-benchmark.md: first-step-small-screen: cell 0 grew 2259 -> 2927
-FAIL prompt-benchmark.md: first-step-small-screen: cell 2 grew 2851 -> 3519
-FAIL prompt-benchmark.md: first-step-small-screen: cell 3 grew 714 -> 881
-FAIL prompt-benchmark.md: late-run-large-screen: cell 0 grew 2259 -> 2927
-FAIL prompt-benchmark.md: late-run-large-screen: cell 2 grew 6780 -> 7448
-FAIL prompt-benchmark.md: late-run-large-screen: cell 3 grew 1696 -> 1863
-FAIL prompt-benchmark.md: mid-run-medium-screen: cell 0 grew 2259 -> 2927
-FAIL prompt-benchmark.md: mid-run-medium-screen: cell 2 grew 4890 -> 5558
-FAIL prompt-benchmark.md: mid-run-medium-screen: cell 3 grew 1223 -> 1390
-FAIL prompt-benchmark.md: retry-after-rejection: cell 0 grew 2259 -> 2927
-FAIL prompt-benchmark.md: retry-after-rejection: cell 2 grew 3693 -> 4361
-FAIL prompt-benchmark.md: retry-after-rejection: cell 3 grew 924 -> 1091
-FAIL prompt-benchmark.md: vision-annotated: cell 0 grew 2259 -> 2927
-FAIL prompt-benchmark.md: vision-annotated: cell 2 grew 3065 -> 3733
-FAIL prompt-benchmark.md: vision-annotated: cell 3 grew 767 -> 934
+OK prompt-benchmark.md: within frozen baseline
 OK image-payload-benchmark.md: within frozen baseline
-benchmark regression: 15 problem(s)
+benchmark regression: all suites within frozen baseline
