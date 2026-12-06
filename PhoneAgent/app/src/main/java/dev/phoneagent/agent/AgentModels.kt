@@ -45,6 +45,13 @@ fun interface ActionRunner {
      * Default null so plain test doubles stay one-method fakes.
      */
     fun lastPolicyDecision(): String? = null
+
+    /**
+     * P1 (PART 4): audit evidence for Entry.approval — "granted:id=…,fp=…",
+     * "denied:id=…", or null when no approval step occurred. Default null so
+     * plain test doubles stay one-method fakes.
+     */
+    fun lastApproval(): String? = null
 }
 
 /** Everything the loop needs from settings, snapshotted at run start. */
@@ -57,6 +64,12 @@ data class LoopConfig(
     val historyKeepVerbatim: Int = 3,
     val maxPromptChars: Int = 7000,
     val loopAbortThreshold: Int = 3,
+    /**
+     * P3: consecutive post-verify steps with no screen change (different actions
+     * allowed) before the run ends and asks the human. Skipped in dry-run, where
+     * nothing is executed so "unchanged" carries no signal.
+     */
+    val unchangedAbortStreak: Int = 8,
     /** Sampling temperature; profiles lower it for small models. */
     val temperature: Double = 0.2,
     /** Output token budget for one JSON action (thought + action + params). */
@@ -111,6 +124,30 @@ fun statusForOutcome(outcome: RunOutcome, lastStepVerified: Boolean?): RunStatus
 fun stepStatus(recoveryActive: Boolean): RunStatus =
     if (recoveryActive) RunStatus.RECOVERING else RunStatus.RUNNING
 
+/**
+ * P6 — the execution-verification stage contract, enforced on every recorded step:
+ *  executed ⊇ settled ⊇ verified (a step can only have proven an effect if the
+ *  screen was observed after execution, and only if execution happened at all).
+ * [stageViolation] names the breach; [enforceStages] deterministically pulls the
+ * flags back to the truthful lesser stage — the audit may never claim more than
+ * was proven. Dry-run steps are (false, false, false) by construction.
+ */
+fun StepRecord.stageViolation(): String? = when {
+    verified && !settled -> "verified without settled observation"
+    settled && !executionStarted -> "settled without execution"
+    else -> null
+}
+
+fun StepRecord.enforceStages(): StepRecord {
+    val settledOk = settled && executionStarted
+    val verifiedOk = verified && settledOk
+    return if (settled == settledOk && verified == verifiedOk) {
+        this
+    } else {
+        copy(settled = settledOk, verified = verifiedOk)
+    }
+}
+
 /** One completed step, kept for the live view, the audit log and history compaction. */
 data class StepRecord(
     val index: Int,
@@ -133,6 +170,8 @@ data class StepRecord(
     val rung: String? = null,
     /** Policy decision label for the executed action (allow/deny/approval:granted/…). */
     val policyDecision: String? = null,
+    /** Action-relevance label vs task anchors (on_task/off_task/neutral; null = no signal). */
+    val relevance: String? = null,
     /** Estimated total request tokens from the context pre-flight (text+image+reply). */
     val contextContractTokens: Int? = null,
     /** True when this step reached execution (false = dry-run). */
@@ -192,6 +231,10 @@ data class RunMetrics(
     val prefillMsTotal: Long = 0,
     /** Server-reported token generation time (ms, llama.cpp `timings.predicted_ms`). */
     val generationMsTotal: Long = 0,
+    /** P4: server-reported KV-cache reuse time (llama.cpp `timings.cached_ms`). */
+    val kvCacheMsTotal: Long = 0,
+    /** P4: tokens served from the KV cache (llama.cpp `timings.cached_n`). */
+    val kvCacheTokens: Long = 0,
     val invalidResponses: Int = 0,
     val timeouts: Int = 0
 ) {
@@ -213,7 +256,9 @@ data class RunMetrics(
         encodeMs: Long = 0,
         serializeMs: Long = 0,
         prefillMs: Long = 0,
-        generationMs: Long = 0
+        generationMs: Long = 0,
+        kvCacheMs: Long = 0,
+        kvCacheTokens: Long = 0
     ): RunMetrics = RunMetrics(
         requests = requests + 1,
         promptCharsTotal = promptCharsTotal + promptChars,
@@ -228,6 +273,8 @@ data class RunMetrics(
         serializeMsTotal = serializeMsTotal + serializeMs,
         prefillMsTotal = prefillMsTotal + prefillMs,
         generationMsTotal = generationMsTotal + generationMs,
+        kvCacheMsTotal = kvCacheMsTotal + kvCacheMs,
+        kvCacheTokens = this.kvCacheTokens + kvCacheTokens,
         invalidResponses = invalidResponses + if (invalid) 1 else 0,
         timeouts = timeouts + if (timeout) 1 else 0
     )
@@ -253,6 +300,10 @@ data class RunMetrics(
         if (prefillMsTotal > 0 || generationMsTotal > 0) {
             append(", server prefill=").append(prefillMsTotal).append("ms")
             append(" gen=").append(generationMsTotal).append("ms")
+        }
+        if (kvCacheTokens > 0) {
+            append(", kv cache=").append(kvCacheTokens)
+                .append(" tokens in ").append(kvCacheMsTotal).append("ms")
         }
         append(", invalid=").append(invalidResponses)
         if (timeouts > 0) append(", timeouts=").append(timeouts)

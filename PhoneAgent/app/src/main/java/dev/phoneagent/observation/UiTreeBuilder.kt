@@ -117,18 +117,39 @@ class UiTreeBuilder(private val service: PhoneAgentAccessibilityService) {
             build(root, 0)?.let { syntheticChildren.add(it) }
         }
 
-        lastIndex = index
         val synthetic = if (syntheticChildren.size == 1) {
             syntheticChildren.first()
         } else {
-            UiNode(nodeId = "n0", className = "WindowRoot", children = syntheticChildren)
+            // P6: the synthetic wrapper is never addressable — it must NOT take "n0",
+            // which the counter already gave to the first visible node (a duplicate id
+            // would let tap_node resolve to the wrong node). "" matches the legal
+            // non-addressable convention used for invisible wrappers.
+            UiNode(nodeId = "", className = "WindowRoot", children = syntheticChildren)
         }
+
+        val flat = UiTreeFormatter.flatten(synthetic, maxNodes)
+        val violations = TreeValidator.violations(synthetic, flat)
+        if (violations.isNotEmpty()) {
+            // P6 fail-closed: a structurally invalid tree must never be addressable.
+            // The run takes the same honest "no readable content" path as an empty
+            // screen instead of tapping through corrupt ids/bounds. The password
+            // flag stays conservative (we cannot prove the screen is password-free).
+            lastIndex = emptyMap()
+            return Snapshot(
+                root = null,
+                packageName = null,
+                activityName = null,
+                flat = UiTreeFormatter.flatten(null),
+                passwordFieldsPresent = passwordSeen
+            )
+        }
+        lastIndex = index
 
         return Snapshot(
             root = synthetic,
             packageName = synthetic.packageName ?: syntheticChildren.firstOrNull()?.packageName,
             activityName = currentActivityName(),
-            flat = UiTreeFormatter.flatten(synthetic, maxNodes),
+            flat = flat,
             passwordFieldsPresent = passwordSeen
         )
     }

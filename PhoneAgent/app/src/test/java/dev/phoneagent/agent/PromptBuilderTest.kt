@@ -178,4 +178,32 @@ class PromptBuilderTest {
         assertTrue(line.contains("...") || line.length < 120)
     }
 
+    @Test
+    fun `prompt shape is deterministic with the stable task line first (P4 kv-cache)`() {
+        // llama.cpp serves KV-cache hits from the longest shared request prefix.
+        // The app's half of that contract: identical inputs build identical prompts,
+        // and the volatile STEP counter never precedes the stable TASK line.
+        val a = PromptBuilder.userPrompt("turn on wifi", observation(), stepIndex = 1)
+        val b = PromptBuilder.userPrompt("turn on wifi", observation(), stepIndex = 1)
+        assertEquals(a.user, b.user)
+        assertEquals(a.system, b.system)
+        assertTrue(a.user.startsWith("TASK: turn on wifi"))
+    }
+
+    @Test
+    fun `task state line appears only when provided and sits before the screen dump`() {
+        val without = PromptBuilder.userPrompt("turn on wifi", observation())
+        assertFalse(without.user.contains("TASK STATE"))
+
+        val with = PromptBuilder.userPrompt(
+            "turn on wifi",
+            observation(),
+            taskStateLine = "TASK STATE: anchors=WhatsApp; engaged=WhatsApp"
+        )
+        assertTrue(with.user.contains("TASK STATE: anchors=WhatsApp"))
+        assertTrue(
+            with.user.indexOf("TASK STATE") < with.user.indexOf(PromptBuilder.SCREEN_OPEN)
+        )
+    }
+
 }

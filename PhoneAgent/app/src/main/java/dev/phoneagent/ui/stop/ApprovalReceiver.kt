@@ -18,12 +18,16 @@ class ApprovalReceiver : BroadcastReceiver() {
             ACTION_DENY -> false
             else -> return
         }
-        context?.let { ApprovalBroker.respondFromNotification(it, approve) }
+        // P1: the response must name the request it answers; a missing id can
+        // never complete a prompt (broker ignores mismatches → timeout → deny).
+        val id = intent.getLongExtra(EXTRA_ID, NO_ID)
+        context?.let { ApprovalBroker.respondFromNotification(it, approve, id) }
     }
 
     companion object {
         const val ACTION_APPROVE = "dev.phoneagent.action.APPROVE"
         const val ACTION_DENY = "dev.phoneagent.action.DENY"
         const val EXTRA_ID = "dev.phoneagent.extra.APPROVAL_ID"
+        const val NO_ID = -1L
     }
 }

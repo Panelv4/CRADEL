@@ -236,7 +236,8 @@ object AgentRuntime {
             approvals = ApprovalBroker,
             execute = { action -> executeOnDevice(service, action) },
             currentObservation = { lastObservation },
-            onDecision = { _, decision -> pendingDecision = decision }
+            onDecision = { _, decision -> pendingDecision = decision },
+            taskId = { runId },
         )
 
         val loop = AgentLoop(
@@ -319,15 +320,17 @@ object AgentRuntime {
                                 },
                                 risk = (pendingDecision as? ActionDecision.RequireApproval)
                                     ?.risk?.label,
-                                approval = if (step.result.startsWith("DENIED")) "denied"
-                                else if (step.result.startsWith("BLOCKED")) "blocked"
-                                else null,
+                                // P1 root-cause fix: granted approvals were logged as
+                                // null (audit showed policy=approval:granted with no
+                                // approval evidence). The runner is the authority.
+                                approval = runner.lastApproval(),
                                 rawModelOutput = step.rawModelOutput,
                                 parsedJson = step.parsedJson,
                                 finishReason = step.finishReason,
                                 constraintsSent = step.constraintsSent,
                                 rung = step.rung,
                                 policyDecision = step.policyDecision,
+                                relevance = step.relevance,
                                 contextContractTokens = step.contextContractTokens,
                                 executionStarted = step.executionStarted,
                                 settled = step.settled,

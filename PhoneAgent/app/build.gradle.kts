@@ -97,6 +97,9 @@ android {
 }
 
 dependencies {
+    // Phase 9 (G9): first :core:* extraction — packages unchanged, zero import churn.
+    implementation(project(":core:geometry"))
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)

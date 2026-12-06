@@ -126,6 +126,20 @@ jobs:
           python3 scripts/smoke_ui.py self-test
           bash -n scripts/device_smoke.sh
 
+      # P8: frozen-baseline regression gate. Deterministic benchmark numbers
+      # (prompt sizes, JPEG payloads) may only move by a conscious --update +
+      # commit of benchmarks/baseline/. Timing columns are noise, never compared.
+      - name: Benchmark regression gate (P8)
+        if: always() && github.ref == 'refs/heads/arena/c81ef63b-phone-agent'
+        run: |
+          cd ..
+          set -o pipefail
+          python3 scripts/benchmark_regression.py --self-test
+          python3 scripts/benchmark_regression.py \
+            --baseline benchmarks/baseline \
+            --current PhoneAgent/app/build/reports \
+            2>&1 | tee ci/benchmark-regression.txt
+
       - name: Publish results to branch
         if: always() && github.ref == 'refs/heads/arena/c81ef63b-phone-agent'
         run: |

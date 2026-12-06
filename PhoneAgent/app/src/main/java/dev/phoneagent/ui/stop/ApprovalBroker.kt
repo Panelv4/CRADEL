@@ -59,15 +59,23 @@ object ApprovalBroker : ApprovalHandler {
         return result
     }
 
-    /** Called by the in-app dialog. */
-    fun respond(approve: Boolean) {
+    /**
+     * P1 (PART 4): responses are bound to a request id. A stale tap (old
+     * notification, dismissed dialog racing a new prompt) can only answer ITS
+     * request — never a newer one. Unknown/mismatched ids are ignored, so the
+     * real prompt keeps waiting and times out to the default deny.
+     */
+    fun respond(id: Long, approve: Boolean) {
+        val pendingNow = _pending.value ?: return
+        if (pendingNow.id != id) return
         current?.complete(approve)
         _pending.value = null
+        current = null
     }
 
     /** Called by the notification action (via a broadcast/service intent). */
-    fun respondFromNotification(context: Context, approve: Boolean) {
-        respond(approve)
+    fun respondFromNotification(context: Context, approve: Boolean, id: Long) {
+        respond(id, approve)
         val manager = context.getSystemService(NotificationManager::class.java)
         runCatching { manager?.cancel(CONFIRM_NOTIFICATION_ID) }
     }

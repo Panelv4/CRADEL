@@ -21,7 +21,10 @@ import org.junit.Test
 class AgentLoopTest {
 
     /** Replies with a scripted sequence; records every prompt it was given. */
-    private class ScriptedBackend(private val replies: List<String>) : LlmBackend {
+    private class ScriptedBackend(
+        private val replies: List<String>,
+        private val timings: ChatCompletionResponse.Timings? = null
+    ) : LlmBackend {
         var calls = 0
         val prompts = mutableListOf<String>()
 
@@ -36,7 +39,8 @@ class AgentLoopTest {
             return ChatCompletionResponse(
                 choices = listOf(
                     ChatCompletionResponse.Choice(message = ChatMessage.assistant(reply))
-                )
+                ),
+                timings = timings
             )
         }
 
@@ -459,6 +463,36 @@ class AgentLoopTest {
     }
 
     @Test
+    fun `off-task drift is labeled on the step and reaches the next prompt (P2)`() = runTest {
+        // The task anchors on WhatsApp; the fake screen never leaves Settings, so the
+        // second step (a plain tap with no anchor match) is OFF TASK and must be both
+        // labeled on the StepRecord (audit) and warned about in the NEXT prompt.
+        val openWa =
+            """{"thought":"open whatsapp","action":"open_app","params":{"app":"WhatsApp"}}"""
+        val tap = """{"thought":"tap","action":"tap_node","params":{"node_id":"n1"}}"""
+        val done = """{"action":"done","params":{"summary":"hi sent"}}"""
+        val backend = ScriptedBackend(listOf(openWa, tap, done))
+        val loop = AgentLoop(
+            backend,
+            FakeScreen(listOf("s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8")),
+            RecordingRunner(),
+            config(task = "Open the WhatsApp app and send a hi", steps = 4)
+        )
+        val outcome = loop.run()
+        assertTrue("outcome=$outcome", outcome is RunOutcome.Success)
+
+        val steps = loop.state.value.steps
+        assertEquals("on_task", steps[0].relevance)
+        assertEquals("off_task", steps[1].relevance)
+
+        // No task-state before any step ran; engaged after step 0; warning after step 1.
+        assertFalse(backend.prompts[0].contains("TASK STATE"))
+        assertTrue(backend.prompts[1].contains("TASK STATE"))
+        assertFalse(backend.prompts[1].contains("OFF TASK"))
+        assertTrue(backend.prompts[2].contains("OFF TASK"))
+    }
+
+    @Test
     fun `respects the step limit`() = runTest {
         val backend = ScriptedBackend(listOf(tapWifi))
         val outcome = AgentLoop(
@@ -855,5 +889,77 @@ class AgentLoopTest {
         assertEquals(60, m.generationMsTotal)
         assertTrue(m.summary().contains("server prefill=150ms"))
         assertTrue(m.summary().contains("serialize=7ms"))
+        // P4: no cached_n in this reply -> kv-cache stays unmeasured, not invented.
+        assertEquals(0L, m.kvCacheTokens)
+        assertFalse(m.summary().contains("kv cache="))
+    }
+
+    @Test
+    fun `kv-cache reuse is measured end to end when the server reports it (P4)`() = runTest {
+        val backend = ScriptedBackend(
+            listOf(tapWifi, """{"action":"done","params":{"summary":"ok"}}"""),
+            timings = ChatCompletionResponse.Timings(
+                promptN = 100,
+                promptMs = 50.0,
+                predictedN = 10,
+                predictedMs = 30.0,
+                cachedN = 64,
+                cachedMs = 8.0
+            )
+        )
+        val loop = AgentLoop(
+            backend,
+            FakeScreen(listOf("s1", "s2", "s3", "s4", "s5", "s6")),
+            RecordingRunner(),
+            config()
+        )
+        val outcome = loop.run()
+        assertTrue("outcome=$outcome", outcome is RunOutcome.Success)
+
+        // Per-step stage lands in latenciesMs (flows into the audit line as-is).
+        val step = loop.state.value.steps[0]
+        assertEquals(8L, step.latenciesMs?.get("kv_cache"))
+
+        // Both requests reported cache hits: 2 x 64 tokens, 2 x 8 ms.
+        val m = loop.state.value.metrics
+        assertEquals(128L, m.kvCacheTokens)
+        assertEquals(16L, m.kvCacheMsTotal)
+        assertTrue(m.summary().contains("kv cache=128 tokens in 16ms"))
+    }
+
+    @Test
+    fun `run gives up after the configured no-change streak (P3)`() = runTest {
+        // Three DIFFERENT actions (so the per-screen repeat ladder stays quiet)
+        // against a screen that never changes must end the run deterministically
+        // instead of burning the remaining budget.
+        val replies = listOf(
+            """{"thought":"a","action":"tap_node","params":{"node_id":"n1"}}""",
+            """{"thought":"b","action":"scroll","params":{"direction":"down"}}""",
+            """{"thought":"c","action":"press","params":{"button":"back"}}"""
+        )
+        val backend = ScriptedBackend(replies)
+        val loop = AgentLoop(
+            backend,
+            FakeScreen(listOf("same")),
+            RecordingRunner(),
+            config(steps = 10).copy(unchangedAbortStreak = 3)
+        )
+        val outcome = loop.run()
+        assertTrue("outcome=$outcome", outcome is RunOutcome.Failed)
+        val reason = (outcome as RunOutcome.Failed).reason
+        assertTrue(reason, reason.contains("not changed for 3"))
+        // It stopped at the ceiling — not at the step limit.
+        assertEquals(3, backend.calls)
+    }
+
+    @Test
+    fun `dry-run never trips the no-change ceiling (P3)`() = runTest {
+        // Dry-run skips verification, so every step looks "unchanged"; the ceiling
+        // must not fire — the run ends at the step limit like any other dry-run.
+        val backend = ScriptedBackend(listOf(tapWifi))
+        val cfg = config(steps = 4).copy(unchangedAbortStreak = 2, dryRun = true)
+        val outcome = AgentLoop(backend, FakeScreen(listOf("same")), RecordingRunner(), cfg).run()
+        assertTrue("outcome=$outcome", outcome is RunOutcome.Aborted)
+        assertTrue((outcome as RunOutcome.Aborted).reason.contains("step limit"))
     }
 }

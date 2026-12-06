@@ -61,6 +61,8 @@ class AgentLoop(
 
         val deadline = startedAt + config.maxRuntimeMs
         val guard = LoopGuard(config.loopAbortThreshold)
+        /** P2: deterministic task-state + action relevance (anchors from the task text). */
+        val taskState = TaskStateTracker(config.task)
         /** First step index per (screen hash, action signature) — feeds StepRecord.retryOf. */
         val actionFirstIndex = HashMap<String, Int>()
         // Recovery-ladder state (§14): set when the guard escalates, applied to the NEXT
@@ -155,7 +157,8 @@ class AgentLoop(
                         stepIndex = stepIndex,
                         maxSteps = config.maxSteps,
                         previousPackage = previousPackage,
-                        unchangedStreak = unchangedStreak
+                        unchangedStreak = unchangedStreak,
+                        taskStateLine = taskState.promptLine()
                     )
 
                     val imageBytes = if (sendImage) {
@@ -249,6 +252,7 @@ class AgentLoop(
                         backend.lastTtfbMs?.let { put("ttfb", it) }
                         reply.timings?.promptMs?.toLong()?.let { put("prefill", it) }
                         reply.timings?.predictedMs?.toLong()?.let { put("generation", it) }
+                        reply.timings?.cachedMs?.toLong()?.let { put("kv_cache", it) }
                     }
                     update { s ->
                         s.copy(
@@ -263,7 +267,9 @@ class AgentLoop(
                                 encodeMs = if (attempts == 0) before.captureEncodeMs else 0L,
                                 serializeMs = backend.lastSerializeMs ?: 0L,
                                 prefillMs = reply.timings?.promptMs?.toLong() ?: 0L,
-                                generationMs = reply.timings?.predictedMs?.toLong() ?: 0L
+                                generationMs = reply.timings?.predictedMs?.toLong() ?: 0L,
+                                kvCacheMs = reply.timings?.cachedMs?.toLong() ?: 0L,
+                                kvCacheTokens = reply.timings?.cachedN ?: 0L
                             )
                         )
                     }
@@ -404,6 +410,7 @@ class AgentLoop(
                 var settledOk = false
                 var changeDetail: String? = null
                 var afterHash = before.hash
+                var afterPackage: String? = null
                 if (!config.dryRun) {
                     delay(options.delayAfterActionMs)
                     var after = withTimeoutOrNull(VERIFY_TIMEOUT_MS) { observer.observe() }
@@ -420,6 +427,7 @@ class AgentLoop(
                     if (after != null) {
                         settledOk = true
                         afterHash = after.hash
+                        afterPackage = after.packageName
                         // P1-4: hash, package AND activity each prove an effect; the line
                         // diff then says which node changed (node-level feedback).
                         changed = after.hash != before.hash ||
@@ -450,6 +458,12 @@ class AgentLoop(
                 } else {
                     ""
                 }
+                // P2: record task-state relevance of this step (deterministic; feeds the
+                // next prompt's TASK STATE line and the audit `relevance` field).
+                val stepRelevance = taskState.recordStep(
+                    action.describe(),
+                    afterPackage ?: before.packageName
+                ).label()
                 val record = StepRecord(
                     index = stepIndex,
                     atMillis = System.currentTimeMillis(),
@@ -471,6 +485,7 @@ class AgentLoop(
                     constraintsSent = backend.lastConstraintsSent,
                     rung = backend.lastRung,
                     policyDecision = if (config.dryRun) "dry-run" else runner.lastPolicyDecision(),
+                    relevance = stepRelevance,
                     contextContractTokens = stepContractTokens,
                     executionStarted = !config.dryRun,
                     settled = settledOk,
@@ -497,6 +512,19 @@ class AgentLoop(
                 previousPackage = before.packageName
                 if (changed) unchangedStreak = 0 else unchangedStreak += 1
                 stepIndex += 1
+                // P3: a screen that never changes is a dead end. The prompt note at
+                // >=2 steps is advisory; at the configured streak the run ends and
+                // asks the human instead of burning the rest of the budget. Dry-run
+                // never verifies, so "unchanged" carries no signal there.
+                if (!config.dryRun && unchangedStreak == config.unchangedAbortStreak) {
+                    return finish(
+                        RunOutcome.Failed(
+                            "The screen has not changed for ${config.unchangedAbortStreak} consecutive " +
+                                "steps — the current approach is not working. " +
+                                "This task needs your input."
+                        )
+                    )
+                }
                 // If nothing changed, the next prompt carries that fact (see historyLines).
             }
 
@@ -511,14 +539,18 @@ class AgentLoop(
     }
 
     private fun appendStep(record: StepRecord) {
-        steps.add(record)
+        // P6: the stage contract (executed ⊇ settled ⊇ verified) is enforced at
+        // recording time — neither the live view, the audit, nor statusForOutcome
+        // can ever read an impossible stage combination.
+        val safe = record.enforceStages()
+        steps.add(safe)
         verbatimHistory.addLast(
             PromptBuilder.historyLine(
-                record.index + 1, record.actionDetail, record.result, record.screenChanged
+                safe.index + 1, safe.actionDetail, safe.result, safe.screenChanged
             )
         )
         while (verbatimHistory.size > config.historyKeepVerbatim) {
-            summarized.add(record)
+            summarized.add(safe)
             verbatimHistory.removeFirst()
         }
     }

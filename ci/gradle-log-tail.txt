@@ -1,49 +1,41 @@
 
-dev.phoneagent.observation.UiTreeFormatterTest > null root produces an empty result PASSED
-
-dev.phoneagent.observation.UiTreeFormatterTest > character cap truncates and reports it PASSED
-
-dev.phoneagent.observation.UiTreeFormatterTest > node cap truncates and reports it PASSED
-
-dev.phoneagent.observation.UiTreeFormatterTest > disabled nodes are marked in the rendered line PASSED
-
-dev.phoneagent.observation.UiTreeFormatterTest > layout wrappers are skipped but children are kept PASSED
-
-dev.phoneagent.observation.UiTreeFormatterTest > checked state participates in the hash PASSED
-
-dev.phoneagent.observation.UiTreeFormatterTest > empty labels never become interesting on their own PASSED
-
-dev.phoneagent.observation.UiTreeFormatterTest > hash changes when the screen changes PASSED
-
-dev.phoneagent.observation.UiTreeFormatterTest > a deep chain of wrappers stays shallow PASSED
-
-dev.phoneagent.observation.VisionGateTest > cloud providers attach only with explicit consent PASSED
-
-dev.phoneagent.observation.VisionGateTest > matrix — four combinations, exactly two attach PASSED
-
-dev.phoneagent.observation.VisionGateTest > local providers attach without consent (consent is a cloud-only concept) PASSED
-
-dev.phoneagent.observation.VisionGateTest > blocked cloud capture explains itself and never silently attaches PASSED
-
-dev.phoneagent.policy.AppClassificationTest > ordinary apps are normal PASSED
-
-dev.phoneagent.policy.AppClassificationTest > null and empty packages do not crash PASSED
-
-dev.phoneagent.policy.AppClassificationTest > security settings pages are caught by activity name PASSED
-
-dev.phoneagent.policy.AppClassificationTest > the settings app itself is normal PASSED
-
-dev.phoneagent.policy.AppClassificationTest > banking apps are caught by package token PASSED
-
-dev.phoneagent.policy.AppClassificationTest > app labels are considered too PASSED
-
 dev.phoneagent.policy.AppClassificationTest > a brand-only package id is NOT detected - documented limitation PASSED
 
 dev.phoneagent.policy.AppClassificationTest > password managers and authenticators are caught PASSED
 
+dev.phoneagent.policy.ApprovalLedgerTest > concurrent requests — two pendings keep independent identities and verdicts PASSED
+
+dev.phoneagent.policy.ApprovalLedgerTest > action changed after approval — fingerprint mismatch blocks the claim PASSED
+
+dev.phoneagent.policy.ApprovalLedgerTest > same action on a different screen is a different claim PASSED
+
+dev.phoneagent.policy.ApprovalLedgerTest > decide on unknown id returns null — nothing to authorize PASSED
+
+dev.phoneagent.policy.ApprovalLedgerTest > fingerprint is deterministic and carries no raw action text PASSED
+
+dev.phoneagent.policy.ApprovalLedgerTest > requested — begin creates a PENDING record bound to task and fingerprint PASSED
+
+dev.phoneagent.policy.ApprovalLedgerTest > a pending record cannot claim — the human has not answered yet PASSED
+
+dev.phoneagent.policy.ApprovalLedgerTest > denied — a declined prompt claims as not-granted, never as allowed PASSED
+
+dev.phoneagent.policy.ApprovalLedgerTest > not-required — allow decisions produce no record at all PASSED
+
+dev.phoneagent.policy.ApprovalLedgerTest > double decide is rejected — one record, one decision PASSED
+
+dev.phoneagent.policy.ApprovalLedgerTest > missing — claiming an unknown approval is never granted PASSED
+
+dev.phoneagent.policy.ApprovalLedgerTest > granted — decide then claim allows exactly once PASSED
+
+dev.phoneagent.policy.ApprovalLedgerTest > expired — a grant outside its window claims as expired PASSED
+
+dev.phoneagent.policy.ApprovalLedgerTest > cancellation before decision — an abandoned PENDING never authorizes PASSED
+
 dev.phoneagent.policy.GuardedActionRunnerTest > policy decision labels are exposed for the audit PASSED
 
 dev.phoneagent.policy.GuardedActionRunnerTest > allowed action is executed PASSED
+
+dev.phoneagent.policy.GuardedActionRunnerTest > null decision from the authority is treated as denied, never as granted PASSED
 
 dev.phoneagent.policy.GuardedActionRunnerTest > approval granted means execution happens PASSED
 
@@ -51,11 +43,19 @@ dev.phoneagent.policy.GuardedActionRunnerTest > missing observation refuses to a
 
 dev.phoneagent.policy.GuardedActionRunnerTest > stop during approval prevents execution PASSED
 
+dev.phoneagent.policy.GuardedActionRunnerTest > denied approval records audit evidence and never executes PASSED
+
+dev.phoneagent.policy.GuardedActionRunnerTest > granted approval records audit evidence with id and fingerprint PASSED
+
 dev.phoneagent.policy.GuardedActionRunnerTest > approval declined means no execution PASSED
+
+dev.phoneagent.policy.GuardedActionRunnerTest > claim mismatch blocks execution even when the human approved PASSED
 
 dev.phoneagent.policy.GuardedActionRunnerTest > stop requested before the action prevents execution PASSED
 
 dev.phoneagent.policy.GuardedActionRunnerTest > denied action is never executed PASSED
+
+dev.phoneagent.policy.GuardedActionRunnerTest > allow steps carry no approval evidence — and reset any previous label PASSED
 
 dev.phoneagent.policy.PolicyEngineTest > banking app is blocked by default without any list entry PASSED
 
@@ -144,7 +144,7 @@ dev.phoneagent.shizuku.ShizukuPolicyTest > unresolved package means no shell com
 dev.phoneagent.shizuku.ShizukuPolicyTest > setting values with shell syntax are rejected PASSED
 
 > Task :app:coverageReport
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796483027505.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796530427851.json
 
-BUILD SUCCESSFUL in 2m 22s
-73 actionable tasks: 66 executed, 7 from cache
+BUILD SUCCESSFUL in 2m 16s
+75 actionable tasks: 69 executed, 6 from cache
