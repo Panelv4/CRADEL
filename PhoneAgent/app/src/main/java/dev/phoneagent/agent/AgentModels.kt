@@ -21,6 +21,8 @@ data class Observation(
     val marksText: String? = null,
     /** Why a screenshot could not be taken (secure window etc.), shown to the user. */
     val screenshotError: String? = null,
+    /** True only when the platform reports a protected/secure-window capture refusal. */
+    val secureCaptureFailed: Boolean = false,
     /** Wall time of the system screenshot grab for this observation (ms, 0 = none). */
     val captureGrabMs: Long = 0,
     /** Wall time of resize + marks + JPEG + base64 for this observation (ms). */

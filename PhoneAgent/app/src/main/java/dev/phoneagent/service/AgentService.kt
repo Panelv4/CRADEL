@@ -218,7 +218,7 @@ class AgentService : Service() {
 
             // The policy engine is rebuilt per run so a settings change takes effect next run.
             AppPolicyEngine.configure(
-                AppPolicyEngine.configFrom(effective)
+                AppPolicyEngine.configFrom(effective, taskText = task)
             )
             AgentRuntime.policy = AppPolicyEngine
 
