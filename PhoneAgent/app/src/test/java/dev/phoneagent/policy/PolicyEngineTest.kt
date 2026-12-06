@@ -403,7 +403,7 @@ class PolicyEngineTest {
     @Test
     fun `routine actions need no approval by default even inside a task`() {
         val e = engine(task = "Open Settings and turn on Wi-Fi")
-        assertEquals(ActionDecision.Allow, e.checkAction(Action.Scroll("down"), obs()))
+        assertEquals(ActionDecision.Allow, e.checkAction(Action.Scroll(null, "down"), obs()))
         assertEquals(ActionDecision.Allow, e.checkAction(Action.Wait(1000), obs()))
         assertEquals(ActionDecision.Allow, e.checkAction(Action.RequestScreenshot, obs()))
         assertEquals(ActionDecision.Allow, e.checkAction(Action.Press("home"), obs()))
@@ -413,7 +413,7 @@ class PolicyEngineTest {
     @Test
     fun `step by step mode confirms routine actions`() {
         val e = engine(stepByStep = true, task = "Open Settings and turn on Wi-Fi")
-        val d = e.checkAction(Action.Scroll("down"), obs())
+        val d = e.checkAction(Action.Scroll(null, "down"), obs())
         assertTrue(d is ActionDecision.RequireApproval)
         assertTrue((d as ActionDecision.RequireApproval).reason.contains("Step-by-step"))
     }

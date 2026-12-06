@@ -51,7 +51,7 @@ class PermissionStatusTest {
                 for (rationale in listOf(false, true)) {
                     val status = PermissionStatusPolicy.ofRuntime(granted, requested, rationale)
                     if (status == PermissionStatus.GRANTED) {
-                        assertTrue("grant fabricated for ($granted,$requested,$rationale)", granted)
+                        assertTrue(granted, "grant fabricated for ($granted,$requested,$rationale)")
                     }
                 }
             }
