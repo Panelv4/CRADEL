@@ -20,12 +20,17 @@ object AppPolicyEngine : PolicyGate {
         engine = PolicyEngine(config)
     }
 
-    fun configFrom(settings: AppSettings, packageName: String = "dev.phoneagent") =
+    fun configFrom(
+        settings: AppSettings,
+        packageName: String = "dev.phoneagent",
+        taskText: String = ""
+    ) =
         PolicyEngine.PolicyConfig(
             allowlist = settings.allowlist,
             denylist = settings.denylist,
             confirmRiskyActions = settings.confirmRiskyActions,
-            packageName = packageName
+            packageName = packageName,
+            taskText = taskText
         )
 
     override fun checkScreen(observation: Observation): ScreenDecision =

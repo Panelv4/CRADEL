@@ -13,7 +13,9 @@ class PolicyEngineTest {
         activity: String? = "com.android.settings.Settings",
         tree: String = "n1 Switch \"Wi-Fi\" [10,10][100,100] tap",
         nodes: Int = 3,
-        password: Boolean = false
+        password: Boolean = false,
+        secureCaptureFailed: Boolean = false,
+        labels: Map<String, String> = emptyMap()
     ) = Observation(
         packageName = pkg,
         activityName = activity,
@@ -21,18 +23,22 @@ class PolicyEngineTest {
         hash = "h",
         nodeCount = nodes,
         truncated = false,
-        passwordFieldPresent = password
+        passwordFieldPresent = password,
+        secureCaptureFailed = secureCaptureFailed,
+        nodeLabels = labels
     )
 
     private fun engine(
         allow: Set<String> = emptySet(),
         deny: Set<String> = emptySet(),
-        confirm: Boolean = true
+        confirm: Boolean = true,
+        task: String = ""
     ) = PolicyEngine(
         PolicyEngine.PolicyConfig(
             allowlist = allow,
             denylist = deny,
-            confirmRiskyActions = confirm
+            confirmRiskyActions = confirm,
+            taskText = task
         )
     )
 
@@ -48,6 +54,23 @@ class PolicyEngineTest {
         val decision = engine().checkScreen(obs(tree = "", nodes = 0))
         assertTrue(decision is ScreenDecision.Deny)
         assertTrue((decision as ScreenDecision.Deny).reason.contains("secure"))
+    }
+
+    @Test
+    fun `secure capture refusal denies screen even when accessibility tree is populated`() {
+        val decision = engine().checkScreen(obs(
+            tree = "n1 Button Continue tap", nodes = 1, secureCaptureFailed = true
+        ))
+        assertTrue(decision is ScreenDecision.Deny)
+        assertTrue((decision as ScreenDecision.Deny).reason.contains("protected/secure"))
+    }
+
+    @Test
+    fun `secure capture refusal denies actions directly too`() {
+        val decision = engine(task = "tap continue").checkAction(
+            Action.TapNode("n1"), obs(secureCaptureFailed = true)
+        )
+        assertTrue(decision is ActionDecision.Deny)
     }
 
     @Test
@@ -142,6 +165,54 @@ class PolicyEngineTest {
     }
 
     @Test
+    fun `send requires a recipient named in the task and visible on screen`() {
+        val decision = engine(task = "Send a message to Alice saying hello").checkAction(
+            Action.TapNode("n9"),
+            obs(pkg = "com.whatsapp", activity = null,
+                tree = "Text Alice n9 Button Send tap", labels = mapOf("n0" to "Alice", "n9" to "Send"))
+        )
+        assertTrue(decision is ActionDecision.RequireApproval)
+    }
+
+    @Test
+    fun `on screen suggested recipient is not authorization to send`() {
+        val decision = engine(task = "Send a message").checkAction(
+            Action.TapNode("n9"),
+            obs(pkg = "com.whatsapp", activity = null,
+                tree = "Text Alice n9 Button Send tap", labels = mapOf("n9" to "Send"))
+        )
+        assertTrue(decision is ActionDecision.Deny)
+    }
+
+    @Test
+    fun `send to a different visible person than task named is blocked`() {
+        val decision = engine(task = "Send a message to Alice").checkAction(
+            Action.TapNode("n9"),
+            obs(pkg = "com.whatsapp", activity = null,
+                tree = "Text Bob n9 Button Send tap", labels = mapOf("n0" to "Bob", "n9" to "Send"))
+        )
+        assertTrue(decision is ActionDecision.Deny)
+    }
+
+    @Test
+    fun `mass and group sends are blocked`() {
+        val engine = engine(task = "Send a message to Alice and Bob")
+        val multiple = engine.checkAction(
+            Action.TapNode("n9"),
+            obs(pkg = "com.whatsapp", activity = null,
+                tree = "Text Alice Bob n9 Button Send tap", labels = mapOf("n9" to "Send"))
+        )
+        assertTrue(multiple is ActionDecision.Deny)
+
+        val group = engine(task = "Send a message to the family group").checkAction(
+            Action.TapNode("n9"),
+            obs(pkg = "com.whatsapp", activity = null,
+                tree = "Text Family group n9 Button Send tap", labels = mapOf("n9" to "Send"))
+        )
+        assertTrue(group is ActionDecision.Deny)
+    }
+
+    @Test
     fun `payment screen requires approval`() {
         val decision = engine().checkAction(
             Action.TapNode("n2"),
@@ -152,15 +223,68 @@ class PolicyEngineTest {
     }
 
     @Test
-    fun `delete control is escalated to destructive`() {
+    fun `unnamed deletion target is blocked`() {
         val decision = engine().checkAction(
             Action.TapNode("n4"),
-            obs(pkg = "com.example.notes", activity = null, tree = "n4 Button \"Delete note\" tap")
+            obs(pkg = "com.example.notes", activity = null, tree = "n4 Button Delete note tap")
         )
-        assertEquals(
-            RiskClass.DESTRUCTIVE,
-            (decision as ActionDecision.RequireApproval).risk
+        assertTrue(decision is ActionDecision.Deny)
+    }
+
+    @Test
+    fun `named deletion requested in task and visible on screen requires destructive approval`() {
+        val decision = engine(task = "Delete the note named Grocery list").checkAction(
+            Action.TapNode("n4"),
+            obs(pkg = "com.example.notes", activity = null,
+                tree = "Text Grocery list n4 Button Delete note tap")
         )
+        assertTrue(decision is ActionDecision.RequireApproval)
+        assertEquals(RiskClass.DESTRUCTIVE, (decision as ActionDecision.RequireApproval).risk)
+    }
+
+    @Test
+    fun `deletion intent for a different target is blocked`() {
+        val decision = engine(task = "Delete Grocery list").checkAction(
+            Action.TapNode("n4"),
+            obs(pkg = "com.example.notes", activity = null,
+                tree = "Text Shopping list n4 Button Delete note tap")
+        )
+        assertTrue(decision is ActionDecision.Deny)
+    }
+
+    @Test
+    fun `negated deletion task does not authorize destructive control`() {
+        val decision = engine(task = "Do not delete Grocery list").checkAction(
+            Action.TapNode("n4"),
+            obs(pkg = "com.example.notes", activity = null,
+                tree = "Text Grocery list n4 Button Delete note tap")
+        )
+        assertTrue(decision is ActionDecision.Deny)
+    }
+
+    @Test
+    fun `on screen target suggested by hostile content is not task authorization`() {
+        val decision = engine(task = "Review my notes").checkAction(
+            Action.TapNode("n4"),
+            obs(pkg = "com.example.notes", activity = null,
+                tree = "Text Grocery list n4 Button Delete note tap")
+        )
+        assertTrue(decision is ActionDecision.Deny)
+    }
+
+    @Test
+    fun `allowlisted app may omit delete verb but still needs named visible target`() {
+        val appException = engine(allow = setOf("com.example.notes"), task = "Grocery list")
+        val allowedTarget = appException.checkAction(
+            Action.TapNode("n4"), obs(pkg = "com.example.notes", activity = null,
+                tree = "Text Grocery list n4 Button Delete note tap")
+        )
+        assertTrue(allowedTarget is ActionDecision.RequireApproval)
+        val unnamed = appException.checkAction(
+            Action.TapNode("n4"), obs(pkg = "com.example.notes", activity = null,
+                tree = "n4 Button Delete note tap")
+        )
+        assertTrue(unnamed is ActionDecision.Deny)
     }
 
     @Test
@@ -184,10 +308,10 @@ class PolicyEngineTest {
 
     @Test
     fun `strongest risk wins when several clues match`() {
-        val decision = engine().checkAction(
+        val decision = engine(task = "Delete Grocery list").checkAction(
             Action.TapNode("n1"),
             obs(pkg = "com.android.settings", activity = "com.android.settings.password.ConfirmLockPassword",
-                tree = "n1 Button \"Delete all\" tap n2 TextView \"payment\"")
+                tree = "Text Grocery list n1 Button \"Delete\" tap n2 TextView \"payment\"")
         )
         assertEquals(RiskClass.SECURITY_SETTINGS, (decision as ActionDecision.RequireApproval).risk)
     }
@@ -236,7 +360,7 @@ class PolicyEngineTest {
             obs(pkg = "com.example.notes", activity = null, tree = "n4 Button \"Delete\" tap")
         )
         assertTrue(decision is ActionDecision.Deny)
-        assertTrue((decision as ActionDecision.Deny).reason.contains("Confirmations are off"))
+        assertTrue((decision as ActionDecision.Deny).risk == RiskClass.DESTRUCTIVE)
     }
 
     @Test

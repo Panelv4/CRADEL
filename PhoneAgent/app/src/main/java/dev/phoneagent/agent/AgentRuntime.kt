@@ -103,6 +103,7 @@ object AgentRuntime {
                 var imageH = 0
                 var marksText: String? = null
                 var shotError: String? = null
+                var secureCaptureFailed = false
                 var shotGrabMs = 0L
                 var shotEncodeMs = 0L
 
@@ -152,6 +153,7 @@ object AgentRuntime {
                                 }
                                 is dev.phoneagent.observation.ScreenshotCapturer.Result.Failed -> {
                                     shotError = shot.reason
+                                    secureCaptureFailed = shot.secure
                                 }
                             }
                         }
@@ -171,8 +173,12 @@ object AgentRuntime {
                     imageHeight = imageH,
                     marksText = marksText,
                     screenshotError = shotError,
+                    secureCaptureFailed = secureCaptureFailed,
                     captureGrabMs = shotGrabMs,
-                    captureEncodeMs = shotEncodeMs
+                    captureEncodeMs = shotEncodeMs,
+                    nodeLabels = snapshot.flat.nodes.mapNotNull { node ->
+                        node.label?.let { node.nodeId to it }
+                    }.toMap()
                 )
             }
         }

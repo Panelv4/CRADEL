@@ -21,11 +21,22 @@ class PolicyEngine(private val config: PolicyConfig) {
         val allowlist: Set<String> = emptySet(),
         val denylist: Set<String> = emptySet(),
         val confirmRiskyActions: Boolean = true,
-        val packageName: String = "dev.phoneagent"
+        val packageName: String = "dev.phoneagent",
+        /** Original user request for this run; never populated from screen/model content. */
+        val taskText: String = ""
     )
 
     fun checkScreen(observation: Observation): ScreenDecision {
         val pkg = observation.packageName
+
+        // A platform-reported secure-window capture failure is authoritative. A populated
+        // accessibility tree is not sufficient evidence to act on a protected surface.
+        if (observation.secureCaptureFailed) {
+            return ScreenDecision.Deny(
+                "The platform refused capture because this is a protected/secure screen. " +
+                    "PhoneAgent will not act on it."
+            )
+        }
 
         // 1. Explicit user deny wins over everything, including the allowlist.
         if (pkg != null && isDenylisted(pkg)) {
@@ -61,6 +72,15 @@ class PolicyEngine(private val config: PolicyConfig) {
     fun checkAction(action: Action, observation: Observation): ActionDecision {
         val pkg = observation.packageName
         val category = AppClassification.classify(pkg, observation.activityName)
+
+        // Fail closed even if a caller invokes the action gate without first running the
+        // screen gate. Secure capture refusal is not downgraded to an ordinary screenshot error.
+        if (observation.secureCaptureFailed) {
+            return ActionDecision.Deny(
+                RiskClass.SENSITIVE,
+                "The platform refused capture on a protected/secure screen; no action is allowed."
+            )
+        }
 
         // ---------------------------------------------------------------- hard denials
         if (pkg != null && isDenylisted(pkg)) {
@@ -104,6 +124,45 @@ class PolicyEngine(private val config: PolicyConfig) {
         }
 
         val hint = screenHint(observation.treeText)
+
+        // A send/communication control must be tied to one recipient in the user's task and
+        // that recipient must be visible on this snapshot. Page-suggested recipients alone are
+        // not authorization. Group/broadcast/multi-recipient sends are intentionally refused.
+        if (isSendCommit(action, observation)) {
+            val recipient = taskRecipient(config.taskText)
+            val recipientVisible = recipient != null && isRecipientVisible(recipient, observation)
+            val groupOrMass = isGroupOrMassSend(config.taskText, observation)
+            if (!recipientVisible || groupOrMass) {
+                return ActionDecision.Deny(
+                    RiskClass.SENSITIVE,
+                    if (groupOrMass) {
+                        "Group, broadcast, and multi-recipient sends are blocked. Send only to one " +
+                            "person named in the original task."
+                    } else {
+                        "Send blocked: the original task must name one recipient and that recipient " +
+                            "must be visible in the current screen. On-screen suggestions are not authorization."
+                    }
+                )
+            }
+        }
+
+        // Deletion controls are never authorized by screen text alone. Require a destructive
+        // verb in the original task and a named target whose identifying terms are visible.
+        // The app allowlist is an explicit per-app exception to the verb requirement only;
+        // it does not remove the named-target/visibility gate.
+        if (isDestructiveAction(action) && containsAny(hint, DELETE_WORDS)) {
+            val namedTargetVisible = namedTaskTargetVisible(config.taskText, hint)
+            val explicitIntent = hasExplicitDestructiveIntent(config.taskText)
+            val approvedAppException = pkg != null && isAllowlisted(pkg)
+            if (!namedTargetVisible || (!explicitIntent && !approvedAppException)) {
+                return ActionDecision.Deny(
+                    RiskClass.DESTRUCTIVE,
+                    "Destructive control blocked: the original task must explicitly request " +
+                        "the deletion and name a target visible on screen. An allowlisted app " +
+                        "may omit the verb, but never the named target."
+                )
+            }
+        }
 
         when (action) {
             is Action.TypeText -> {
@@ -187,6 +246,105 @@ class PolicyEngine(private val config: PolicyConfig) {
         return ActionDecision.RequireApproval(risk, reason)
     }
 
+    private fun isSendCommit(action: Action, observation: Observation): Boolean {
+        fun isSendLabel(label: String): Boolean = SEND_WORDS.any { word ->
+            Regex("\\b${Regex.escape(word)}\\b", RegexOption.IGNORE_CASE).containsMatchIn(label)
+        }
+        return when (action) {
+            is Action.TapNode -> isSendLabel(observation.nodeLabels[action.nodeId].orEmpty())
+            is Action.Tap -> observation.nodeLabels.values.any(::isSendLabel)
+            is Action.Press -> action.button == "enter" && observation.nodeLabels.values.any(::isSendLabel)
+            else -> false
+        }
+    }
+
+    /** A task recipient must occur as one UI label, not merely somewhere in message/page text. */
+    private fun isRecipientVisible(recipient: List<String>, observation: Observation): Boolean {
+        val target = recipient.joinToString(" ")
+        return observation.nodeLabels.values.any { label ->
+            val normalized = label.lowercase()
+                .replace(Regex("[^a-z0-9@._+-]+"), " ")
+                .trim()
+                .replace(Regex("\\s+"), " ")
+            normalized == target || normalized == "to $target" ||
+                normalized == "recipient $target" || normalized == "contact $target"
+        }
+    }
+
+    /** Extract one explicit recipient from user-authored task text, never screen content. */
+    private fun taskRecipient(task: String): List<String>? {
+        if (task.isBlank()) return null
+        val stop = """(?=\s+(?:saying|about|with|that says|to tell|from|at)\b|[,.;]|$)"""
+        val toMatch = Regex("""\bto\s+(.+?)$stop""", RegexOption.IGNORE_CASE).find(task)
+        val directMatch = Regex("""\b(?:call|message|email)\s+(.+?)$stop""", RegexOption.IGNORE_CASE)
+            .find(task)
+        val clause = (toMatch?.groupValues?.getOrNull(1)
+            ?: directMatch?.groupValues?.getOrNull(1))?.trim() ?: return null
+        val normalized = clause.removePrefix("to ").trim()
+        val generic = setOf("a", "an", "the", "my", "our", "contact", "friend", "person", "user")
+        val tokens = Regex("[a-z0-9@._+-]+").findAll(normalized.lowercase()).map { it.value }
+            .filterNot { it in generic }
+            .distinct()
+            .toList()
+        return tokens.takeIf { it.isNotEmpty() }
+    }
+
+    private fun isGroupOrMassSend(task: String, observation: Observation): Boolean {
+        val taskLower = task.lowercase()
+        val groupMassTerms = listOf(
+            "everyone", "all contacts", "all recipients", "broadcast", "mass message",
+            "group chat", "group message", "send to the group", "multiple recipients"
+        )
+        if (groupMassTerms.any { taskLower.contains(it) }) return true
+        val recipientClause = Regex(
+            """\bto\s+(.+?)(?=\s+(?:saying|about|with|that says|from|at)\b|[,.;]|$)""",
+            RegexOption.IGNORE_CASE
+        ).find(task)?.groupValues?.getOrNull(1).orEmpty()
+        if (Regex("""\band\b|,""", RegexOption.IGNORE_CASE).containsMatchIn(recipientClause)) return true
+        if (taskRecipient(task)?.contains("and") == true) return true
+        if (Regex("""\b(group|everyone|broadcast|all contacts)\b""", RegexOption.IGNORE_CASE)
+                .containsMatchIn(recipientClause)) return true
+        val labels = observation.nodeLabels.values.joinToString(" ").lowercase()
+        return listOf("new group", "broadcast", "participants", "all contacts")
+            .any { labels.contains(it) }
+    }
+
+    private fun isDestructiveAction(action: Action): Boolean =
+        action is Action.Tap || action is Action.TapNode || action is Action.TypeText
+
+    private fun hasExplicitDestructiveIntent(task: String): Boolean {
+        val text = task.lowercase()
+        val verb = DESTRUCTIVE_INTENT_WORDS.joinToString("|") { Regex.escape(it) }
+        if (!Regex("\\b($verb)\\b").containsMatchIn(text)) return false
+        return !Regex("\\b(don't|do not|never|avoid)\\s+($verb)\\b").containsMatchIn(text)
+    }
+
+    /**
+     * Only accept a target grounded in the user's task and visible in the current UI. Generic
+     * nouns such as "file" or "message" are not names. Requiring every remaining identifier
+     * token avoids authorizing a different nearby item based on one shared generic word.
+     */
+    private fun namedTaskTargetVisible(task: String, visibleText: String): Boolean {
+        if (task.isBlank()) return false
+        var targetText = task.lowercase()
+        val verbMatch = DESTRUCTIVE_INTENT_WORDS.asSequence()
+            .mapNotNull { verb -> Regex("\\b${Regex.escape(verb)}\\b").find(targetText) }
+            .minByOrNull { it.range.first }
+        if (verbMatch != null) {
+            targetText = targetText.substring(verbMatch.range.last + 1)
+            targetText = targetText
+                .split(Regex("\\b(and then|then|after that|from|in the app|in notes)\\b"), limit = 2)
+                .first()
+        }
+        val tokens = Regex("[a-z0-9]+").findAll(targetText).map { it.value }
+            .filterNot { it in GENERIC_TASK_WORDS }
+            .distinct()
+            .toList()
+        if (tokens.isEmpty()) return false
+        val visible = " $visibleText "
+        return tokens.all { token -> Regex("\\b${Regex.escape(token)}\\b").containsMatchIn(visible) }
+    }
+
     /** Risks that must be approved even when the user disabled confirmations. */
     fun hardBlockedRisks(): Set<RiskClass> =
         setOf(RiskClass.DESTRUCTIVE, RiskClass.INSTALL, RiskClass.AUTH, RiskClass.SECURITY_SETTINGS)
@@ -208,6 +366,17 @@ class PolicyEngine(private val config: PolicyConfig) {
         needles.any { haystack.contains(it) }
 
     companion object {
+        private val DESTRUCTIVE_INTENT_WORDS = listOf(
+            "delete", "remove", "erase", "wipe", "clear", "discard", "trash"
+        )
+        private val GENERIC_TASK_WORDS = setOf(
+            "please", "delete", "remove", "erase", "wipe", "clear", "discard", "trash",
+            "the", "a", "an", "this", "that", "these", "those", "my", "your", "named",
+            "called", "file", "files", "folder", "folders", "note", "notes", "message",
+            "messages", "item", "items", "document", "documents", "photo", "photos",
+            "and", "then", "after", "that", "from", "in", "on", "of", "all"
+        )
+
         val PAYMENT_WORDS = listOf(
             "pay", "payment", "checkout", "confirm order", "place order", "buy now",
             "subscribe", "upi", "amount", "₹", "credit card", "cvv"
@@ -217,7 +386,7 @@ class PolicyEngine(private val config: PolicyConfig) {
         )
         val DELETE_WORDS = listOf(
             "delete", "remove", "erase", "wipe", "clear data", "uninstall", "reset",
-            "format", "discard"
+            "format", "discard", "trash"
         )
         val INSTALL_WORDS = listOf(
             "install", "update app", "download and install", "package installer", "apk"
