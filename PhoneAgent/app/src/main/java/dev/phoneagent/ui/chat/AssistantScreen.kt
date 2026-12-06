@@ -235,6 +235,8 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                 val reply = when (route) {
                     is ChatRoute.Reply -> route.text
                     is ChatRoute.AskClarification -> route.question
+                    // B: profile/memory goals are answered here — no model scrape, no task.
+                    is ChatRoute.ProfileSetup -> route.message
                     is ChatRoute.StartTask -> when {
                         AgentRuntime.isRunning -> "${route.ack} Your current task is still running: “${AgentRuntime.state.value.task}”. I won't replace or interrupt it."
                         !PermissionChecks.readAll(context).accessibility -> "I understand the task, but Accessibility isn't enabled yet. Open Setup and enable the PhoneAgent service, then ask me again."
@@ -248,6 +250,7 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                 val kind = when (route) {
                     is ChatRoute.StartTask -> ConversationRepository.KIND_TASK
                     is ChatRoute.AskClarification -> ConversationRepository.KIND_CLARIFICATION
+                    is ChatRoute.ProfileSetup -> ConversationRepository.KIND_CLARIFICATION
                     is ChatRoute.Reply -> ConversationRepository.KIND_CHAT
                 }
                 app.conversation.append(ConversationMessage(System.currentTimeMillis(), "assistant", reply, kind = kind))
