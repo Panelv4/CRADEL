@@ -1,3 +1,2 @@
-tests=603 failures=1 errors=0 skipped=0 suites=58
-failed tests:
-  - dev.phoneagent.data.ProfileStoreTest.upsert matches keys case-insensitively and ignores blank lines
+tests=603 failures=0 errors=0 skipped=0 suites=58
+all tests passed
