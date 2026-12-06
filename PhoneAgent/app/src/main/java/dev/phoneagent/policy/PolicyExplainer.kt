@@ -1,7 +1,6 @@
 package dev.phoneagent.policy
 
 import dev.phoneagent.actions.Action
-import dev.phoneagent.policy.ActionDecision as D
 
 /**
  * P6 — structured explainability for every policy decision. One flat JSON object per
@@ -16,8 +15,8 @@ object PolicyExplainer {
      * action so an allow is as accountable as a deny.
      */
     fun ruleFor(action: Action, decision: ActionDecision): String {
-        if (decision is D.Deny && decision.rule.isNotBlank()) return decision.rule
-        if (decision is D.RequireApproval && decision.rule.isNotBlank()) return decision.rule
+        if (decision is ActionDecision.Deny && decision.rule.isNotBlank()) return decision.rule
+        if (decision is ActionDecision.RequireApproval && decision.rule.isNotBlank()) return decision.rule
         return when (action) {
             is Action.ReadFile -> "read.allow"
             is Action.Done, is Action.Fail, is Action.AskUser,
@@ -27,16 +26,16 @@ object PolicyExplainer {
     }
 
     fun categoryFor(action: Action, decision: ActionDecision): PermissionCategory = when (decision) {
-        is D.Deny -> decision.category
-        is D.RequireApproval -> decision.category
-        D.Allow ->
+        is ActionDecision.Deny -> decision.category
+        is ActionDecision.RequireApproval -> decision.category
+        ActionDecision.Allow ->
             if (action is Action.ReadFile) PermissionCategory.READ else PermissionCategory.ROUTINE
     }
 
     fun targetFor(action: Action, decision: ActionDecision): String? = when (decision) {
-        is D.Deny -> decision.target
-        is D.RequireApproval -> decision.target
-        D.Allow -> when (action) {
+        is ActionDecision.Deny -> decision.target
+        is ActionDecision.RequireApproval -> decision.target
+        ActionDecision.Allow -> when (action) {
             is Action.ReadFile -> action.path
             is Action.TapNode -> action.nodeId
             is Action.Tap -> "${action.x},${action.y}"
@@ -49,19 +48,19 @@ object PolicyExplainer {
     /** Machine + human readable single-line JSON (no external JSON lib needed). */
     fun toJson(action: Action, decision: ActionDecision): String {
         val decisionWord = when (decision) {
-            D.Allow -> "allow"
-            is D.RequireApproval -> "approval"
-            is D.Deny -> "deny"
+            ActionDecision.Allow -> "allow"
+            is ActionDecision.RequireApproval -> "approval"
+            is ActionDecision.Deny -> "deny"
         }
         val confirmation = when (decision) {
-            D.Allow -> "not-needed"
-            is D.RequireApproval -> "required"
-            is D.Deny -> "forbidden"
+            ActionDecision.Allow -> "not-needed"
+            is ActionDecision.RequireApproval -> "required"
+            is ActionDecision.Deny -> "forbidden"
         }
         val reason = when (decision) {
-            D.Allow -> ""
-            is D.Deny -> decision.reason
-            is D.RequireApproval -> decision.reason
+            ActionDecision.Allow -> ""
+            is ActionDecision.Deny -> decision.reason
+            is ActionDecision.RequireApproval -> decision.reason
         }
         return buildString {
             append('{')
