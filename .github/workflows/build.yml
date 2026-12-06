@@ -75,7 +75,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: test-report
-          path: PhoneAgent/app/build/reports/tests/
+          path: |
+            PhoneAgent/app/build/reports/tests/
+            PhoneAgent/gradle-run.log
           if-no-files-found: ignore
 
       # Publish machine-readable results into the branch (always runs, even on failure)
