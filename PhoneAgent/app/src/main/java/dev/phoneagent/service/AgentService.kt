@@ -184,6 +184,10 @@ class AgentService : Service() {
             )
         }
 
+        // P5: a second start while one is running is refused by AgentRuntime.start,
+        // but the overlay/collector would still be replaced — cancel the previous
+        // collector first so render()/persistIfChanged() can never run twice.
+        observeJob?.cancel()
         observeJob = scope.launch {
             AgentRuntime.state.collectLatest { snapshot -> render(snapshot) }
         }
