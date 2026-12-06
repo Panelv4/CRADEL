@@ -217,9 +217,9 @@ object FileAccessService {
         isDirectory: Boolean,
         query: String?,
     ): String {
-        val treeUri = dev.phoneagent.ui.files.FileAccessBroker.requestTreeAccess(path) ?: return
-            "FAILED: access to $path was not granted. PhoneAgent never invents file " +
-            "contents — ask the user to approve the folder, then retry."
+        val treeUri = dev.phoneagent.ui.files.FileAccessBroker.requestTreeAccess(path)
+            ?: return "FAILED: access to $path was not granted. PhoneAgent never invents " +
+                "file contents — ask the user to approve the folder, then retry."
         val take = Intent.FLAG_GRANT_READ_URI_PERMISSION
         runCatching {
             context.contentResolver.takePersistableUriPermission(treeUri, take)
