@@ -38,6 +38,12 @@ class GuardedActionRunner(
     private val authority: ApprovalAuthority = ApprovalLedger(),
     /** Task id stamped onto approval records (audit correlation). */
     private val taskId: () -> String = { "session" },
+    /**
+     * P4: task authorization must be active for ANY action. When the task finished or
+     * was cancelled, authorization expires and nothing reaches the executor — a stale
+     * loop iteration can never act without a live, user-granted scope.
+     */
+    private val authorizationActive: () -> Boolean = { true },
 ) : ActionRunner {
 
     @Volatile
@@ -54,6 +60,13 @@ class GuardedActionRunner(
     override suspend fun run(action: Action): String {
         // Only the approval path of THIS action may carry an approval label.
         approvalLabel = null
+        // P4: authorization expires with the task. A stale action after finish/cancel
+        // is blocked before it can even look at the screen.
+        if (!authorizationActive()) {
+            decisionLabel = "auth-expired"
+            return "BLOCKED: task authorization has expired (the task finished or was " +
+                "cancelled). No further actions are permitted; start a new task instead."
+        }
         val observation = currentObservation()
             ?: run {
                 decisionLabel = "no-screen"

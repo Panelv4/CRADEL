@@ -51,5 +51,37 @@ class ConversationRepository(context: Context) {
 
     companion object {
         private const val MAX_MESSAGES = 80
+
+        const val KIND_CHAT = "chat"
+        const val KIND_TASK = "task"
+        const val KIND_NOTICE = "notice"
+        const val KIND_CLARIFICATION = "clarification"
+
+        /**
+         * P1/P6: the CONVERSATION view of the transcript. Device-task exchanges — a
+         * task request paired with its PHONE TASK acknowledgement — and transient
+         * notices never enter conversational context, so conversation history and
+         * device-task history stay independent (the task pipeline reads its own
+         * state from the run, never from this list).
+         */
+        fun conversationOnly(messages: List<ConversationMessage>): List<ConversationMessage> {
+            val out = ArrayList<ConversationMessage>(messages.size)
+            for ((index, message) in messages.withIndex()) {
+                when {
+                    message.role == "assistant" && message.kind == KIND_TASK -> continue
+                    message.role == "assistant" && message.kind == KIND_NOTICE -> continue
+                    message.role == "user" && isTaskRequest(messages, index) -> continue
+                    message.role != "user" && message.role != "assistant" -> continue
+                    else -> out += message
+                }
+            }
+            return out
+        }
+
+        /** A user message immediately answered by a PHONE TASK ack was routed to the task pipeline. */
+        private fun isTaskRequest(messages: List<ConversationMessage>, index: Int): Boolean {
+            val next = messages.getOrNull(index + 1) ?: return false
+            return next.role == "assistant" && next.kind == KIND_TASK
+        }
     }
 }

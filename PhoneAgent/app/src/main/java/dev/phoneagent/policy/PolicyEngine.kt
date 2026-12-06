@@ -23,7 +23,12 @@ class PolicyEngine(private val config: PolicyConfig) {
         val confirmRiskyActions: Boolean = true,
         val packageName: String = "dev.phoneagent",
         /** Original user request for this run; never populated from screen/model content. */
-        val taskText: String = ""
+        val taskText: String = "",
+        /**
+         * P2 opt-in: additionally confirm LOW-risk (routine) actions. Off by default —
+         * routine actions inside an authorized task must not interrupt with prompts.
+         */
+        val stepByStep: Boolean = false,
     )
 
     fun checkScreen(observation: Observation): ScreenDecision {
@@ -206,10 +211,11 @@ class PolicyEngine(private val config: PolicyConfig) {
             }
 
             is Action.OpenApp -> {
-                val target = action.packageOrName.lowercase()
-                if (MONEY_TOKENS.any { target.contains(it) }) {
-                    escalate(RiskClass.FINANCIAL, "Opening what looks like a money/secret app.")
-                }
+                // P2: opening an application is LOW risk — no approval, no prompt. The
+                // financial/secrets screen gate (checkScreen default-deny) still refuses
+                // acting inside money/secret apps unless the user allowlists them, so an
+                // unattended open can never become an unattended transaction.
+                Unit
             }
 
             is Action.OpenUrl -> {
@@ -223,16 +229,48 @@ class PolicyEngine(private val config: PolicyConfig) {
             is Action.RequestScreenshot -> Unit
         }
 
-        // ---------------------------------------------------------------- decision
-        if (risk == RiskClass.BENIGN) return ActionDecision.Allow
+        // ---------------------------------------------------------------- decision (P2 tiers)
+        // LOW risk: routine navigation, reading, screenshots and app launches execute
+        // without repeated confirmation inside an authorized task. Step-by-step mode is
+        // the opt-in escape hatch that confirms these too.
+        if (risk.tier == RiskTier.LOW) {
+            return if (config.stepByStep) {
+                ActionDecision.RequireApproval(
+                    risk,
+                    "Step-by-step mode: confirm this routine action. ($reason)"
+                )
+            } else {
+                ActionDecision.Allow
+            }
+        }
 
-        // Hard classes are refused outright when confirmations are disabled, and something the
-        // user already denied can never be approved in-dialog either.
-        val hardBlocked = hardBlockedRisks().contains(risk)
+        val scope = config.taskText.trim().takeIf { it.isNotEmpty() }
 
+        // HIGH risk: mandatory explicit, informed confirmation IMMEDIATELY before the
+        // action — even when routine confirmations are off, and never covered by the
+        // general task authorization (P2). ApprovalBroker default-denies on timeout, so
+        // nothing here can auto-approve.
+        if (risk.tier == RiskTier.HIGH) {
+            return ActionDecision.RequireApproval(
+                risk,
+                buildString {
+                    append(reason)
+                    append(" High-risk action: your explicit confirmation is required immediately ")
+                    append("before it happens.")
+                    if (scope != null) {
+                        append(" Your task authorization (\"${scope.take(120)}\") never covers this.")
+                    } else {
+                        append(" Task authorization never covers this.")
+                    }
+                }
+            )
+        }
+
+        // MEDIUM risk: contextual confirmation informed by the task scope. With routine
+        // confirmations off, unrecoverable classes still stop outright (fail closed) —
+        // never silently allowed; ordinary sends remain permitted as before.
         if (!isConfirmationOn()) {
-            // The user turned confirmations off. Unrecoverable classes still stop.
-            return if (hardBlocked) {
+            return if (hardBlockedRisks().contains(risk)) {
                 ActionDecision.Deny(
                     risk,
                     "Confirmations are off, so PhoneAgent refuses ${risk.label} actions " +
@@ -243,7 +281,12 @@ class PolicyEngine(private val config: PolicyConfig) {
             }
         }
 
-        return ActionDecision.RequireApproval(risk, reason)
+        val contextual = if (scope != null) {
+            "$reason Confirm to allow this within your authorized task: \"${scope.take(120)}\"."
+        } else {
+            "$reason Confirm to allow this action."
+        }
+        return ActionDecision.RequireApproval(risk, contextual)
     }
 
     private fun isSendCommit(action: Action, observation: Observation): Boolean {
@@ -397,9 +440,6 @@ class PolicyEngine(private val config: PolicyConfig) {
         val AUTH_WORDS = listOf(
             "password", "passcode", "pin", "sign in", "log in", "login", "otp",
             "verification code", "2fa", "authenticate"
-        )
-        val MONEY_TOKENS = listOf(
-            "bank", "pay", "wallet", "upi", "password", "authenticator", "broker", "crypto"
         )
     }
 }

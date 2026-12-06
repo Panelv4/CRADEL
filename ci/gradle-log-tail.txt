@@ -1,45 +1,9 @@
 
-dev.phoneagent.policy.ApprovalLedgerTest > double decide is rejected — one record, one decision PASSED
-
-dev.phoneagent.policy.ApprovalLedgerTest > missing — claiming an unknown approval is never granted PASSED
-
-dev.phoneagent.policy.ApprovalLedgerTest > granted — decide then claim allows exactly once PASSED
-
-dev.phoneagent.policy.ApprovalLedgerTest > expired — a grant outside its window claims as expired PASSED
-
-dev.phoneagent.policy.ApprovalLedgerTest > cancellation before decision — an abandoned PENDING never authorizes PASSED
-
-dev.phoneagent.policy.GuardedActionRunnerTest > policy decision labels are exposed for the audit PASSED
-
-dev.phoneagent.policy.GuardedActionRunnerTest > allowed action is executed PASSED
-
-dev.phoneagent.policy.GuardedActionRunnerTest > null decision from the authority is treated as denied, never as granted PASSED
-
-dev.phoneagent.policy.GuardedActionRunnerTest > approval granted means execution happens PASSED
-
-dev.phoneagent.policy.GuardedActionRunnerTest > missing observation refuses to act blind PASSED
-
-dev.phoneagent.policy.GuardedActionRunnerTest > stop during approval prevents execution PASSED
-
-dev.phoneagent.policy.GuardedActionRunnerTest > denied approval records audit evidence and never executes PASSED
-
-dev.phoneagent.policy.GuardedActionRunnerTest > granted approval records audit evidence with id and fingerprint PASSED
-
-dev.phoneagent.policy.GuardedActionRunnerTest > approval declined means no execution PASSED
-
-dev.phoneagent.policy.GuardedActionRunnerTest > claim mismatch blocks execution even when the human approved PASSED
-
-dev.phoneagent.policy.GuardedActionRunnerTest > stop requested before the action prevents execution PASSED
-
-dev.phoneagent.policy.GuardedActionRunnerTest > denied action is never executed PASSED
-
-dev.phoneagent.policy.GuardedActionRunnerTest > allow steps carry no approval evidence — and reset any previous label PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > banking app is blocked by default without any list entry PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > with confirmations off unrecoverable actions are refused PASSED
-
 dev.phoneagent.policy.PolicyEngineTest > deletion intent for a different target is blocked PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > high risk approval without a task still demands an immediate confirmation PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > medium risk approval states the authorized task scope PASSED
 
 dev.phoneagent.policy.PolicyEngineTest > on screen target suggested by hostile content is not task authorization PASSED
 
@@ -50,6 +14,10 @@ dev.phoneagent.policy.PolicyEngineTest > send requires a recipient named in the 
 dev.phoneagent.policy.PolicyEngineTest > secure capture refusal denies actions directly too PASSED
 
 dev.phoneagent.policy.PolicyEngineTest > password manager is blocked by default PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > step by step mode confirms routine actions PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > high risk approval states the task authorization never covers it PASSED
 
 dev.phoneagent.policy.PolicyEngineTest > send to a different visible person than task named is blocked PASSED
 
@@ -87,11 +55,15 @@ dev.phoneagent.policy.PolicyEngineTest > unnamed deletion target is blocked PASS
 
 dev.phoneagent.policy.PolicyEngineTest > named deletion requested in task and visible on screen requires destructive approval PASSED
 
+dev.phoneagent.policy.PolicyEngineTest > routine actions need no approval by default even inside a task PASSED
+
 dev.phoneagent.policy.PolicyEngineTest > ordinary settings screen is allowed PASSED
 
 dev.phoneagent.policy.PolicyEngineTest > negated deletion task does not authorize destructive control PASSED
 
 dev.phoneagent.policy.PolicyEngineTest > typing into a password field is denied outright PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > permission grants always require approval even with confirmations off PASSED
 
 dev.phoneagent.policy.PolicyEngineTest > secure capture refusal denies screen even when accessibility tree is populated PASSED
 
@@ -101,11 +73,25 @@ dev.phoneagent.policy.PolicyEngineTest > navigation presses are never escalated 
 
 dev.phoneagent.policy.PolicyEngineTest > install control is escalated PASSED
 
+dev.phoneagent.policy.PolicyEngineTest > login and otp entry always require approval even with confirmations off PASSED
+
+dev.phoneagent.policy.PolicyEngineTest > opening an app is low risk even for a banking package PASSED
+
 dev.phoneagent.policy.PolicyEngineTest > tapping send on a chat screen requires approval PASSED
 
 dev.phoneagent.policy.PolicyEngineTest > explicit allow overrides the banking default PASSED
 
 dev.phoneagent.policy.PolicyEngineTest > typing into a login screen requires approval PASSED
+
+dev.phoneagent.policy.TaskAuthorizationTest > active authorization allows the normal policy-approved path PASSED
+
+dev.phoneagent.policy.TaskAuthorizationTest > revoke expires the authorization and keeps the scope for audit PASSED
+
+dev.phoneagent.policy.TaskAuthorizationTest > expired authorization blocks every action before it reaches the executor PASSED
+
+dev.phoneagent.policy.TaskAuthorizationTest > grant carries the verbatim task scope and starts active PASSED
+
+dev.phoneagent.policy.TaskAuthorizationTest > a fresh grant replaces a previous expired scope PASSED
 
 dev.phoneagent.policy.UntrustedContentTest > agent-directed text is flagged PASSED
 
@@ -143,8 +129,22 @@ dev.phoneagent.shizuku.ShizukuPolicyTest > unresolved package means no shell com
 
 dev.phoneagent.shizuku.ShizukuPolicyTest > setting values with shell syntax are rejected PASSED
 
-> Task :app:coverageReport
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796547270911.json
+dev.phoneagent.ui.setup.PermissionStatusTest > system-settings permissions are never claimed granted while off PASSED
 
-BUILD SUCCESSFUL in 59s
+dev.phoneagent.ui.setup.PermissionStatusTest > rationale explains why before any dialog PASSED
+
+dev.phoneagent.ui.setup.PermissionStatusTest > granted runtime permissions are never re-requested PASSED
+
+dev.phoneagent.ui.setup.PermissionStatusTest > denied once stays askable and permanent denial points to settings PASSED
+
+dev.phoneagent.ui.setup.PermissionStatusTest > granted is reported only when android granted PASSED
+
+dev.phoneagent.ui.setup.PermissionStatusTest > no input combination fabricates a grant PASSED
+
+dev.phoneagent.ui.setup.PermissionStatusTest > before the first ask the state is not requested, not denied PASSED
+
+> Task :app:coverageReport
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796553804214.json
+
+BUILD SUCCESSFUL in 55s
 75 actionable tasks: 43 executed, 32 from cache

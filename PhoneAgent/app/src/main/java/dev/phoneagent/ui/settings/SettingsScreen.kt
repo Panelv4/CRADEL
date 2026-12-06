@@ -642,8 +642,9 @@ fun SettingsScreen() {
 
                 ToggleRow(
                     title = "Confirm risky actions",
-                    description = "Approval required before messages, payments, deletes, installs, " +
-                        "security settings and logins.",
+                    description = "Approval before medium-risk actions (messages, deletes, " +
+                        "installs). High-risk actions — payments, logins, credentials, " +
+                        "security settings — always require approval, even when this is off.",
                     checked = settings.confirmRiskyActions,
                     onCheckedChange = { on ->
                         scope.launch { app.settings.update { it.copy(confirmRiskyActions = on) } }
@@ -651,7 +652,9 @@ fun SettingsScreen() {
                 )
                 ToggleRow(
                     title = "Step-by-step mode",
-                    description = "Approve every single action instead of only sensitive ones.",
+                    description = "Also confirm routine actions (opening apps, navigating, " +
+                        "scrolling) inside an authorized task. Off by default: routine " +
+                        "actions run without repeated prompts.",
                     checked = settings.stepByStep,
                     onCheckedChange = { on ->
                         scope.launch { app.settings.update { it.copy(stepByStep = on) } }

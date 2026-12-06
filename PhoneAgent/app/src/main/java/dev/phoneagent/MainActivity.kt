@@ -42,7 +42,15 @@ class MainActivity : ComponentActivity() {
                     voiceRequestVersion = voiceRequestVersion,
                     onVoiceRequestHandled = { consumeVoiceRequest() },
                     onRequestNotifications = {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        // P3: never re-request an already-granted permission; record the
+                        // ask so DENIED vs NOT_REQUESTED stays distinguishable. Android
+                        // owns the decision — this only opens its dialog when needed.
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            dev.phoneagent.ui.setup.PermissionStatusPolicy
+                                .shouldRequestRuntime(notificationsGranted)
+                        ) {
+                            dev.phoneagent.ui.setup.PermissionChecks
+                                .markNotificationsRequested(this)
                             requestNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                         }
                     }

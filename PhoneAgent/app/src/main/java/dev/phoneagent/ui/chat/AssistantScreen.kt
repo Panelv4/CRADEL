@@ -67,10 +67,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.phoneagent.PhoneAgentApp
 import dev.phoneagent.agent.AgentRuntime
-import dev.phoneagent.agent.ConversationIntent
+import dev.phoneagent.agent.ChatRoute
+import dev.phoneagent.agent.ChatRouter
 import dev.phoneagent.agent.ConversationIntentParser
 import dev.phoneagent.data.AppSettings
 import dev.phoneagent.data.ConversationMessage
+import dev.phoneagent.data.ConversationRepository
 import dev.phoneagent.llm.ChatMessage
 import dev.phoneagent.llm.LocalOnlyPolicy
 import dev.phoneagent.llm.ProviderProtocol
@@ -78,6 +80,7 @@ import dev.phoneagent.llm.createBackend
 import dev.phoneagent.llm.runRefusal
 import dev.phoneagent.service.AgentService
 import dev.phoneagent.service.FloatingOrbService
+import dev.phoneagent.ui.stop.ApprovalBroker
 import dev.phoneagent.ui.setup.PermissionChecks
 import dev.phoneagent.ui.voice.rememberVoiceInput
 import kotlinx.coroutines.Dispatchers
@@ -150,7 +153,9 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
         draft = ""
         transientError = null
         thinking = true
-        val previous = transcript.filter { it.role == "user" || it.role == "assistant" }.takeLast(16)
+        // P1: conversational context only — task exchanges and notices stay out so the
+        // two histories never leak into each other.
+        val previous = ConversationRepository.conversationOnly(transcript).takeLast(16)
         scope.launch {
             try {
                 app.conversation.append(ConversationMessage(System.currentTimeMillis(), "user", text))
@@ -184,11 +189,16 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                     Write reply exactly as you would speak it aloud: use natural commas, contractions, varied sentence
                     rhythms, and expressive punctuation; make spoken replies feel animated, not clipped or robotic.
                     Ask an interested follow-up when it fits, but don't force one into every answer.
-                    The user may also ask you to operate their phone. Only classify as task when they clearly ask
+                    The user may also ask you to operate their phone. Only classify as device_task when they clearly ask
                     you to perform a concrete device action (open/tap/type/search/change/call/message/etc). Do not
                     mistake chit-chat or a question asking for advice for a device task.
+                    If the request is ambiguous or would mean exploring personal information without a specific goal
+                    (for example "explore my phone", "learn about me", "do whatever you want"), classify it as
+                    clarification: ask ONE short question in reply that pins down the exact scope. Never treat such a
+                    request as a task, and never answer it as ordinary chat.
                     Return ONLY one JSON object. Chat example: {"intent":"conversation","reply":"...","task":""}.
-                    Task example: {"intent":"task","reply":"...","task":"Open Settings"}.
+                    Task example: {"intent":"device_task","reply":"...","task":"Open Settings"}.
+                    Clarification example: {"intent":"clarification","reply":"What exactly should I change?","task":""}.
                     For conversation, answer directly and make task empty. For a device task, put a brief reassuring
                     acknowledgement in reply and rewrite the requested action as a clear concise task. Never claim
                     a task is done before it has run. Phone actions are still subject to the app's safety checks.
@@ -209,18 +219,28 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                 ).choices.firstOrNull()?.message?.content?.trim().orEmpty()
                 if (response.isBlank()) error("The assistant returned an empty reply. Check your model connection.")
                 val intent = ConversationIntentParser.parse(response, text)
-                val reply = if (intent.kind == ConversationIntent.Kind.TASK) {
-                    when {
-                        AgentRuntime.isRunning -> "${intent.reply} Your current task is still running: “${AgentRuntime.state.value.task}”. I won't replace or interrupt it."
+                // P1: one explicit router — a conversation can never start device
+                // execution, a task never degrades into a chat reply, and ambiguous
+                // requests always come back as a clarification question.
+                val route = ChatRouter.route(intent)
+                val reply = when (route) {
+                    is ChatRoute.Reply -> route.text
+                    is ChatRoute.AskClarification -> route.question
+                    is ChatRoute.StartTask -> when {
+                        AgentRuntime.isRunning -> "${route.ack} Your current task is still running: “${AgentRuntime.state.value.task}”. I won't replace or interrupt it."
                         !PermissionChecks.readAll(context).accessibility -> "I understand the task, but Accessibility isn't enabled yet. Open Setup and enable the PhoneAgent service, then ask me again."
                         !PermissionChecks.overlayGranted(context) -> "I understand the task, but the floating STOP control needs overlay permission. Grant it in Setup, then ask me again."
                         else -> {
-                            AgentService.start(context, intent.task ?: text)
-                            "${intent.reply} I'll keep you posted here while I work. You can still chat with me; ordinary conversation won't interrupt the task."
+                            AgentService.start(context, route.task.ifBlank { text })
+                            "${route.ack} I'll keep you posted here while I work. You can still chat with me; ordinary conversation won't interrupt the task."
                         }
                     }
-                } else intent.reply
-                val kind = if (intent.kind == ConversationIntent.Kind.TASK) "task" else "chat"
+                }
+                val kind = when (route) {
+                    is ChatRoute.StartTask -> ConversationRepository.KIND_TASK
+                    is ChatRoute.AskClarification -> ConversationRepository.KIND_CLARIFICATION
+                    is ChatRoute.Reply -> ConversationRepository.KIND_CHAT
+                }
                 app.conversation.append(ConversationMessage(System.currentTimeMillis(), "assistant", reply, kind = kind))
                 withContext(Dispatchers.Main) { speak(reply) }
             } catch (e: Exception) {
@@ -290,12 +310,55 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                 modelName = settings.modelName,
                 localOnly = settings.localOnly,
                 activeTask = run.task.takeIf { run.isActive },
-                activeStatus = run.status.name.replace('_', ' ').lowercase()
+                activeStatus = buildString {
+                    append(run.status.name.replace('_', ' ').lowercase())
+                    if (run.isActive) {
+                        if (run.stepCount > 0) {
+                            append(" · step ").append(run.stepCount)
+                            if (run.maxSteps > 0) append("/").append(run.maxSteps)
+                        }
+                        run.steps.lastOrNull()?.let { append(" · ").append(it.actionName) }
+                    }
+                }
             )
+            // P5: a pending sensitive-action approval is its own visible state — the
+            // reason is shown verbatim so the user knows exactly what they're approving.
+            val pendingApproval by ApprovalBroker.pending.collectAsState()
+            pendingApproval?.let { pending ->
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 3.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFF2A1410))
+                        .border(1.dp, Color(0xFFFF9C8F), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFFF9C8F)))
+                    Column(Modifier.padding(start = 9.dp).weight(1f)) {
+                        Text(
+                            "WAITING FOR YOUR APPROVAL",
+                            color = Color(0xFFFF9C8F),
+                            fontSize = 9.sp,
+                            letterSpacing = 1.sp,
+                        )
+                        Text(
+                            pending.reason,
+                            color = Color(0xFFFFE7C7),
+                            fontSize = 11.sp,
+                            maxLines = 2,
+                        )
+                    }
+                }
+            }
             if (!run.isActive && run.task.isNotBlank() && run.outcome != null) {
                 val outcomeLine = when (val outcome = run.outcome) {
-                    is dev.phoneagent.agent.RunOutcome.Success -> "Completed · ${outcome.summary}"
-                    is dev.phoneagent.agent.RunOutcome.Failed -> "Stopped with an issue · ${outcome.reason}"
+                    is dev.phoneagent.agent.RunOutcome.Success ->
+                        if (run.status == dev.phoneagent.agent.RunStatus.UNVERIFIED) {
+                            "Completed without final verification · ${outcome.summary}"
+                        } else {
+                            "Completed · ${outcome.summary}"
+                        }
+                    is dev.phoneagent.agent.RunOutcome.Failed -> "Failed · ${outcome.reason}"
                     is dev.phoneagent.agent.RunOutcome.Aborted -> "Paused for your attention · ${outcome.reason}"
                     is dev.phoneagent.agent.RunOutcome.TimedOut -> "Timed out · ${outcome.reason}"
                     dev.phoneagent.agent.RunOutcome.StoppedByUser -> "Stopped by you"
@@ -303,7 +366,9 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                 }
                 Text(
                     "LAST TASK  ·  $outcomeLine",
-                    color = Muted,
+                    color = if (run.status == dev.phoneagent.agent.RunStatus.FAILED ||
+                        run.status == dev.phoneagent.agent.RunStatus.UNVERIFIED
+                    ) Color(0xFFFFB4AB) else Muted,
                     fontSize = 10.sp,
                     maxLines = 2,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 5.dp)
@@ -550,8 +615,11 @@ private fun MessageBubble(message: ConversationMessage) {
                 .border(1.dp, if (fromUser) Color(0xFF8F5422) else Color(0xFF4A321E), shape)
                 .padding(horizontal = 14.dp, vertical = 11.dp)
         ) {
-            if (!fromUser && message.kind == "task") {
+            if (!fromUser && message.kind == ConversationRepository.KIND_TASK) {
                 Text("PHONE TASK  /  CRADEL", color = Amber, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(bottom = 4.dp))
+            }
+            if (!fromUser && message.kind == ConversationRepository.KIND_CLARIFICATION) {
+                Text("NEEDS YOUR INPUT  /  CRADEL", color = Color(0xFFFF9C8F), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(bottom = 4.dp))
             }
             Text(message.text, color = if (fromUser) Color(0xFFFFEBD2) else Color(0xFFE9D9C6), fontSize = 14.sp, lineHeight = 20.sp)
         }

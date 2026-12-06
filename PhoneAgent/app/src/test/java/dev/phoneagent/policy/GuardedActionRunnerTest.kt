@@ -251,4 +251,16 @@ class GuardedActionRunnerTest {
         assertTrue(result.startsWith("DENIED by user"))
         assertTrue(r.lastApproval()!!.startsWith("denied:id="))
     }
+
+    @Test
+    fun `cancellation stops subsequent actions safely`() = runTest {
+        // P6.12: once the user stops the task, no further action may reach execution.
+        val executed = mutableListOf<Action>()
+        val r = runner(PolicyGate.Permissive, ApprovalHandler.AllowAll, executed)
+        assertEquals("executed press", r.run(Action.Press("home")))
+        StopStore.requestStop()
+        val second = r.run(Action.Press("back"))
+        assertEquals("CANCELLED by user", second)
+        assertEquals("no action may execute after cancellation", 1, executed.size)
+    }
 }

@@ -11,6 +11,10 @@ import android.text.TextUtils
 /**
  * Live permission checks. These mirror what actually gates the agent at runtime, so the
  * onboarding screen cannot claim "ready" when the loop would fail.
+ *
+ * P3: these are ANDROID-owned permissions, completely separate from PhoneAgent action
+ * approvals (RiskClass / ApprovalBroker). The app can never grant itself an Android
+ * permission — it can only ask, and only when a feature actually needs one.
  */
 data class PermissionState(
     val accessibility: Boolean,
@@ -20,6 +24,51 @@ data class PermissionState(
 ) {
     /** Accessibility is the only hard requirement to observe and act. */
     val coreReady: Boolean get() = accessibility
+}
+
+/**
+ * P3: the five states a permission can be in. Android is the only authority that
+ * reports GRANTED; nothing here may fabricate a grant.
+ */
+enum class PermissionStatus {
+    /** Never asked (runtime permissions only). */
+    NOT_REQUESTED,
+    /** Android reported granted. */
+    GRANTED,
+    /** Denied once; can be asked again. */
+    DENIED,
+    /** Denied with "don't ask again" — the user must change it in system settings. */
+    PERMANENTLY_DENIED,
+    /** Not a runtime dialog at all (accessibility, overlay, battery exemption): the
+     * user flips it in system settings; the app only opens the right settings page. */
+    REQUIRES_SYSTEM_SETTINGS,
+}
+
+/**
+ * Pure classification of permission state — unit tested so the UI can never claim a
+ * state Android did not report (P3.8).
+ */
+object PermissionStatusPolicy {
+
+    fun ofRuntime(granted: Boolean, everRequested: Boolean, canShowRationale: Boolean): PermissionStatus =
+        when {
+            granted -> PermissionStatus.GRANTED
+            !everRequested -> PermissionStatus.NOT_REQUESTED
+            canShowRationale -> PermissionStatus.DENIED
+            else -> PermissionStatus.PERMANENTLY_DENIED
+        }
+
+    fun ofSystemSetting(granted: Boolean): PermissionStatus =
+        if (granted) PermissionStatus.GRANTED else PermissionStatus.REQUIRES_SYSTEM_SETTINGS
+
+    /** Never re-request a permission that is already granted (P3.5). */
+    fun shouldRequestRuntime(granted: Boolean): Boolean = !granted
+
+    /** Shown before any system dialog so the ask is explained (P3.6). */
+    val NOTIFICATION_RATIONALE: String =
+        "Notifications show task progress and the approval prompt while you're in another " +
+            "app. PhoneAgent asks only for this — never unrelated permissions — and Android " +
+            "always has the final say."
 }
 
 enum class Oem {
@@ -77,6 +126,44 @@ object PermissionChecks {
         overlay = overlayGranted(context),
         batteryExempt = batteryExempt(context)
     )
+
+    // --- P3: honest per-permission state ------------------------------------------------------
+
+    private const val PREFS = "phoneagent_permissions"
+    private const val KEY_NOTIFICATIONS_ASKED = "notifications_asked"
+
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** Records that the system dialog was actually shown (so DENIED vs NOT_REQUESTED is knowable). */
+    fun markNotificationsRequested(context: Context) {
+        prefs(context).edit().putBoolean(KEY_NOTIFICATIONS_ASKED, true).apply()
+    }
+
+    fun wasNotificationsRequested(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_NOTIFICATIONS_ASKED, false)
+
+    /**
+     * Notification permission state. [canShowRationale] comes from the Activity
+     * (Activity.shouldShowRequestPermissionRationale); false before the first ask
+     * is distinguished from a permanent denial by the requested flag.
+     */
+    fun notificationStatus(context: Context, canShowRationale: Boolean = false): PermissionStatus =
+        PermissionStatusPolicy.ofRuntime(
+            granted = notificationsGranted(context),
+            everRequested = wasNotificationsRequested(context),
+            canShowRationale = canShowRationale,
+        )
+
+    /** System-settings permissions: off is always REQUIRES_SYSTEM_SETTINGS, never "denied dialog". */
+    fun accessibilityStatus(context: Context): PermissionStatus =
+        PermissionStatusPolicy.ofSystemSetting(accessibilityEnabled(context))
+
+    fun overlayStatus(context: Context): PermissionStatus =
+        PermissionStatusPolicy.ofSystemSetting(overlayGranted(context))
+
+    fun batteryStatus(context: Context): PermissionStatus =
+        PermissionStatusPolicy.ofSystemSetting(batteryExempt(context))
 
     // --- Intents the user taps to fix things ------------------------------------------------
 

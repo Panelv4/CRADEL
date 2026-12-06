@@ -32,13 +32,15 @@ class PolicyEngineTest {
         allow: Set<String> = emptySet(),
         deny: Set<String> = emptySet(),
         confirm: Boolean = true,
-        task: String = ""
+        task: String = "",
+        stepByStep: Boolean = false,
     ) = PolicyEngine(
         PolicyEngine.PolicyConfig(
             allowlist = allow,
             denylist = deny,
             confirmRiskyActions = confirm,
-            taskText = task
+            taskText = task,
+            stepByStep = stepByStep,
         )
     )
 
@@ -381,5 +383,115 @@ class PolicyEngineTest {
             engine(confirm = false).checkAction(Action.TypeText("x"), obs(password = true))
                 is ActionDecision.Deny
         )
+    }
+
+    // ---------------------------------------------------- P2 risk tiers
+
+    @Test
+    fun `opening an app is low risk even for a banking package`() {
+        // The money concern lives at the SCREEN gate (banking surfaces default-deny),
+        // not at "launch the app".
+        assertEquals(
+            ActionDecision.Allow,
+            engine().checkAction(
+                Action.OpenApp("com.google.android.apps.nbu.paisa.user"),
+                obs(),
+            ),
+        )
+    }
+
+    @Test
+    fun `routine actions need no approval by default even inside a task`() {
+        val e = engine(task = "Open Settings and turn on Wi-Fi")
+        assertEquals(ActionDecision.Allow, e.checkAction(Action.Scroll(null, "down"), obs()))
+        assertEquals(ActionDecision.Allow, e.checkAction(Action.Wait(1000), obs()))
+        assertEquals(ActionDecision.Allow, e.checkAction(Action.RequestScreenshot, obs()))
+        assertEquals(ActionDecision.Allow, e.checkAction(Action.Press("home"), obs()))
+        assertEquals(ActionDecision.Allow, e.checkAction(Action.Press("back"), obs()))
+    }
+
+    @Test
+    fun `step by step mode confirms routine actions`() {
+        val e = engine(stepByStep = true, task = "Open Settings and turn on Wi-Fi")
+        val d = e.checkAction(Action.Scroll(null, "down"), obs())
+        assertTrue(d is ActionDecision.RequireApproval)
+        assertTrue((d as ActionDecision.RequireApproval).reason.contains("Step-by-step"))
+    }
+
+    @Test
+    fun `banking confirmation always requires approval even with confirmations off`() {
+        val e = engine(confirm = false)
+        val d = e.checkAction(
+            Action.Tap(30, 500),
+            obs(tree = "n1 Button \"Pay now\" tap"),
+        )
+        assertTrue(d is ActionDecision.RequireApproval)
+        assertEquals(
+            RiskClass.FINANCIAL,
+            (d as ActionDecision.RequireApproval).risk,
+        )
+    }
+
+    @Test
+    fun `login and otp entry always require approval even with confirmations off`() {
+        val e = engine(confirm = false)
+        for (tree in listOf(
+            "n1 EditText \"Password\"",
+            "n1 EditText \"Sign in\"",
+            "n1 EditText \"OTP code\"",
+        )) {
+            val d = e.checkAction(Action.TypeText("secret123"), obs(tree = tree))
+            assertTrue("tree=$tree", d is ActionDecision.RequireApproval)
+            assertEquals(RiskClass.AUTH, (d as ActionDecision.RequireApproval).risk)
+        }
+    }
+
+    @Test
+    fun `permission grants always require approval even with confirmations off`() {
+        val e = engine(confirm = false)
+        val d = e.checkAction(
+            Action.Tap(30, 500),
+            obs(tree = "n1 Switch \"Location permission\" tap"),
+        )
+        assertTrue(d is ActionDecision.RequireApproval)
+        assertEquals(
+            RiskClass.SECURITY_SETTINGS,
+            (d as ActionDecision.RequireApproval).risk,
+        )
+    }
+
+    @Test
+    fun `high risk approval states the task authorization never covers it`() {
+        val e = engine(task = "Check my account balance")
+        val d = e.checkAction(
+            Action.Tap(30, 500),
+            obs(tree = "n1 Button \"Pay now\" tap"),
+        )
+        assertTrue(d is ActionDecision.RequireApproval)
+        val reason = (d as ActionDecision.RequireApproval).reason
+        assertTrue(reason.contains("never covers"))
+        assertTrue(reason.contains("Check my account balance"))
+    }
+
+    @Test
+    fun `medium risk approval states the authorized task scope`() {
+        val e = engine(task = "Open WhatsApp and message Bob hi")
+        val d = e.checkAction(Action.Tap(30, 500), obs(tree = "n1 Button \"Send\" tap"))
+        assertTrue(d is ActionDecision.RequireApproval)
+        val reason = (d as ActionDecision.RequireApproval).reason
+        assertTrue(reason.contains("within your authorized task"))
+        assertTrue(reason.contains("Open WhatsApp and message Bob hi"))
+    }
+
+    @Test
+    fun `high risk approval without a task still demands an immediate confirmation`() {
+        val d = engine().checkAction(
+            Action.TypeText("secret"),
+            obs(tree = "n1 EditText \"OTP code\""),
+        )
+        assertTrue(d is ActionDecision.RequireApproval)
+        val reason = (d as ActionDecision.RequireApproval).reason
+        assertTrue(reason.contains("immediate"))
+        assertTrue(reason.contains("never covers"))
     }
 }
