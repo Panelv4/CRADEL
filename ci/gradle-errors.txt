@@ -1,0 +1,14 @@
+dev.phoneagent.data.ProfileStoreTest > upsert matches keys case-insensitively and ignores blank lines FAILED
+603 tests completed, 1 failed
+> Task :app:testDebugUnitTest FAILED
+* What went wrong:
+Execution failed for task ':app:testDebugUnitTest'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:testDebugUnitTest'.
+BUILD FAILED in 1m 4s
+dev.phoneagent.data.ProfileStoreTest > upsert matches keys case-insensitively and ignores blank lines FAILED
+603 tests completed, 1 failed
+> Task :app:testDebugUnitTest FAILED
+* What went wrong:
+Execution failed for task ':app:testDebugUnitTest'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:testDebugUnitTest'.
+BUILD FAILED in 8s
