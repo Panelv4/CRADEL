@@ -374,6 +374,8 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                             "Completed · ${outcome.summary}"
                         }
                     is dev.phoneagent.agent.RunOutcome.Failed -> "Failed · ${outcome.reason}"
+                    is dev.phoneagent.agent.RunOutcome.NeedsInput ->
+                        "Waiting for you · ${outcome.question}"
                     is dev.phoneagent.agent.RunOutcome.Aborted -> "Paused for your attention · ${outcome.reason}"
                     is dev.phoneagent.agent.RunOutcome.TimedOut -> "Timed out · ${outcome.reason}"
                     dev.phoneagent.agent.RunOutcome.StoppedByUser -> "Stopped by you"
