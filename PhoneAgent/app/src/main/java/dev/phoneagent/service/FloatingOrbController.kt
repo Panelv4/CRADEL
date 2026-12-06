@@ -39,9 +39,9 @@ class FloatingOrbController(
         if (orbView != null || !Settings.canDrawOverlays(appContext)) return
         val wm = appContext.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
         windowManager = wm
-        val view = OrbView(appContext).apply {
-            contentDescription = "CRADEL voice orb. Tap to talk."
-            setOnTouchListener { touched, event ->
+        val view = OrbView(appContext)
+        view.contentDescription = "CRADEL voice orb. Tap to talk."
+        view.setOnTouchListener { _, event ->
                 val layout = params ?: return@setOnTouchListener false
                 when (event.action) {
                     MotionEvent.ACTION_DOWN -> {
@@ -70,7 +70,6 @@ class FloatingOrbController(
                     MotionEvent.ACTION_CANCEL -> true
                     else -> false
                 }
-            }
         }
         val lp = WindowManager.LayoutParams(
             dp(62),
