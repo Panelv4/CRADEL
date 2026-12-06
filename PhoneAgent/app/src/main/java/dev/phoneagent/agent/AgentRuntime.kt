@@ -5,7 +5,8 @@ import dev.phoneagent.actions.Action
 import dev.phoneagent.actions.ActionExecutor
 import dev.phoneagent.data.AppSettings
 import dev.phoneagent.data.AuditLog
-import dev.phoneagent.llm.OpenAiCompatBackend
+import dev.phoneagent.llm.ProviderProtocol
+import dev.phoneagent.llm.createBackend
 import dev.phoneagent.observation.SettleWatcher
 import dev.phoneagent.observation.UiTreeFormatter
 import dev.phoneagent.policy.ActionDecision
@@ -217,13 +218,18 @@ object AgentRuntime {
             }
         }
 
-        val backend = OpenAiCompatBackend(
+        // One switch point for provider switching (Settings → Providers → Activate):
+        // the profile's base URL selects the wire protocol — OpenAI-compatible or
+        // Gemini native (see ProviderProtocol) — behind the same LlmBackend seam.
+        val backend = createBackend(
+            protocol = ProviderProtocol.fromBaseUrl(settings.baseUrl),
             baseUrl = settings.baseUrl,
             apiKey = apiKey,
             modelName = settings.modelName,
             localOnly = settings.localOnly,
             // Optional GBNF constraint (llama.cpp `grammar` field); null when the user has
             // not opted in, and auto-dropped by the backend if the server rejects it.
+            // Gemini has no GBNF equivalent — createBackend drops it for that protocol.
             grammar = if (settings.grammarConstrained) {
                 dev.phoneagent.llm.ActionGrammar.GBNF
             } else {

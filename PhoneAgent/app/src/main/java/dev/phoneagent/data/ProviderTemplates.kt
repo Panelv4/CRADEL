@@ -19,7 +19,11 @@ object ProviderTemplates {
         val hint: String,
     )
 
-    /** D3 shortlist: Termux llama.cpp (default local), OpenRouter, generic OpenAI-compatible. */
+    /**
+     * D3 shortlist: Termux llama.cpp (default local), OpenRouter, generic
+     * OpenAI-compatible, Google Gemini (native GenerateContent — the base URL selects
+     * the Gemini wire protocol, see ProviderProtocol).
+     */
     val ALL: List<Template> = listOf(
         Template(
             label = "Termux llama.cpp",
@@ -41,6 +45,13 @@ object ProviderTemplates {
             modelName = "",
             kind = ProviderProfile.Kind.CLOUD,
             hint = "Any OpenAI-compatible HTTPS server.",
+        ),
+        Template(
+            label = "Google Gemini",
+            baseUrl = "https://generativelanguage.googleapis.com/v1beta",
+            modelName = "gemini-3.1-flash-lite",
+            kind = ProviderProfile.Kind.CLOUD,
+            hint = "Gemini 3.1 Flash-Lite via Google's native API; set the key after adding.",
         ),
     )
 }

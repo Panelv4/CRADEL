@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -42,6 +43,7 @@ import dev.phoneagent.data.ProviderProfile
 import dev.phoneagent.data.ProviderTemplates
 import dev.phoneagent.llm.EndpointVerdict
 import dev.phoneagent.llm.LocalOnlyPolicy
+import dev.phoneagent.llm.ProviderProtocol
 import kotlinx.coroutines.launch
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -109,7 +111,12 @@ fun SettingsScreen() {
                     "Shortlist templates (D3) — kind is preselected, you confirm it (D17a):",
                     style = MaterialTheme.typography.labelLarge,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Horizontally scrollable: the shortlist grows with new providers
+                // (Google Gemini added) and must not overflow narrow phones.
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     ProviderTemplates.ALL.forEach { template ->
                         FilterChip(
                             selected = false,
@@ -137,7 +144,8 @@ fun SettingsScreen() {
                             style = MaterialTheme.typography.titleSmall,
                         )
                         Text(
-                            "${profile.baseUrl} · ${profile.modelName} · ${profile.kind}",
+                            "${profile.baseUrl} · ${profile.modelName} · ${profile.kind} · " +
+                                ProviderProtocol.fromBaseUrl(profile.baseUrl).display,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

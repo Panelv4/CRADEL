@@ -24,6 +24,7 @@ import dev.phoneagent.PhoneAgentApp
 import dev.phoneagent.data.AppSettings
 import dev.phoneagent.llm.EndpointVerdict
 import dev.phoneagent.llm.LocalOnlyPolicy
+import dev.phoneagent.llm.ProviderProtocol
 import kotlinx.coroutines.launch
 
 /**
@@ -59,6 +60,13 @@ fun ModelEndpointCard() {
             Text(
                 "model: ${profile.modelName} · " +
                     if (settings.localOnly) "local-only ON" else "local-only OFF",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            // Which wire protocol the base URL selects (OpenAI-compatible vs Gemini
+            // native) — provider switching in Settings changes this automatically.
+            Text(
+                "protocol: ${ProviderProtocol.fromBaseUrl(profile.baseUrl).display}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
