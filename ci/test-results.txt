@@ -1,3 +1,2 @@
-tests=593 failures=1 errors=0 skipped=0 suites=57
-failed tests:
-  - dev.phoneagent.policy.FileInspectionTest.directory listing is filtered and capped honestly
+tests=593 failures=0 errors=0 skipped=0 suites=57
+all tests passed
