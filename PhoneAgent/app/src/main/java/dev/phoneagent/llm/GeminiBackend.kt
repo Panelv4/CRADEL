@@ -265,8 +265,15 @@ class GeminiBackend(
      * `params: true` is a no-op, an absent `properties` keeps params free-form).
      * Capability mapping, not weaker validation (R3).
      */
-    private fun geminiSchema(): JsonObject =
-        stripAdditionalProperties(Json.parseToJsonElement(ActionJsonSchema.SCHEMA_JSON).jsonObject)
+    private fun geminiSchema(): JsonObject {
+        val root = Json.parseToJsonElement(ActionJsonSchema.SCHEMA_JSON).jsonObject
+        // The schema root is an object by construction, so stripping it inline keeps
+        // the JsonObject return type without a cast; nested values recurse.
+        return JsonObject(
+            root.filterKeys { it != "additionalProperties" }
+                .mapValues { (_, value) -> stripAdditionalProperties(value) },
+        )
+    }
 
     private fun stripAdditionalProperties(element: JsonElement): JsonElement = when (element) {
         is JsonObject -> JsonObject(
