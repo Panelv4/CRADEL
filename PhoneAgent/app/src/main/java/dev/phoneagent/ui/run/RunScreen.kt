@@ -130,6 +130,19 @@ fun RunScreen(onBack: () -> Unit) {
         item {
             val stepStats = PerfStats.of(PerfStats.stepDurationsMs(snapshot.steps))
             val modelStats = PerfStats.of(PerfStats.modelLatenciesMs(snapshot.steps))
+            val actionStats = PerfStats.of(
+                snapshot.steps.mapNotNull { it.latenciesMs?.get("guarded_action") }
+            )
+            val verifyStats = PerfStats.of(
+                snapshot.steps.mapNotNull { it.latenciesMs?.get("verification") }
+            )
+            val settleSamples = snapshot.steps.flatMap { step ->
+                listOfNotNull(
+                    step.latenciesMs?.get("settle_before"),
+                    step.latenciesMs?.get("settle_after")
+                )
+            }
+            val settleStats = PerfStats.of(settleSamples)
             val remaining = if (snapshot.maxSteps > 0) {
                 (snapshot.maxSteps - snapshot.stepCount).coerceAtLeast(0)
             } else {
@@ -145,6 +158,15 @@ fun RunScreen(onBack: () -> Unit) {
                     Text("Performance", style = MaterialTheme.typography.labelMedium)
                     Text(perfLine("Step duration", stepStats), style = MaterialTheme.typography.bodySmall)
                     Text(perfLine("Model request", modelStats), style = MaterialTheme.typography.bodySmall)
+                    Text(perfLine("Guarded action", actionStats), style = MaterialTheme.typography.bodySmall)
+                    Text(perfLine("UI settle", settleStats), style = MaterialTheme.typography.bodySmall)
+                    Text(perfLine("Verification", verifyStats), style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        "Action includes policy/approval; verification includes observation. " +
+                            "Settle is a component of observation, not additive.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Text(
                         when {
                             snapshot.maxSteps <= 0 -> "ETA: unmeasured (no step budget)"

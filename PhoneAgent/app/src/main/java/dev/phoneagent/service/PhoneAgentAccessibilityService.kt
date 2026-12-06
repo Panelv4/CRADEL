@@ -45,8 +45,10 @@ class PhoneAgentAccessibilityService : AccessibilityService() {
             e.packageName?.let { Exposure.currentPackageFlow.value = it.toString() }
             ActivityTracker.onWindowChanged(e.className?.toString())
         }
-        Exposure.eventCountFlow.value += 1
+        // Publish the timestamp before incrementing the counter: waiters observing the new
+        // count must also see the event time for a correct settle window.
         Exposure.lastEventAtFlow.value = System.currentTimeMillis()
+        Exposure.eventCountFlow.value += 1
     }
 
     override fun onInterrupt() {

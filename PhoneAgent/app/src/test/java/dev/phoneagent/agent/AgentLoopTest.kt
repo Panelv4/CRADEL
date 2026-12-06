@@ -689,12 +689,45 @@ class AgentLoopTest {
             listOf(tapWifi, """{"action":"done","params":{"summary":"ok"}}""")
         )
         // First verify read looks unchanged; the settling re-observe sees the new screen.
+        var lateEventChecks = 0
         val loop = AgentLoop(
-            backend, FakeScreen(listOf("a", "a", "b")), RecordingRunner(), config()
+            backend,
+            FakeScreen(listOf("a", "a", "b")),
+            RecordingRunner(),
+            config(),
+            options = AgentLoopOptions(awaitLateUiEvent = { lateEventChecks++; true })
         )
         val outcome = loop.run()
         assertTrue(outcome is RunOutcome.Success)
+        assertEquals(1, lateEventChecks)
         assertTrue(loop.state.value.steps[0].screenChanged)
+    }
+
+    @Test
+    fun `unchanged screen skips duplicate verification read when no late event arrives`() = runTest {
+        val backend = ScriptedBackend(
+            listOf(tapWifi, """{"action":"done","params":{"summary":"ok"}}""")
+        )
+        val screen = FakeScreen(listOf("a", "a", "a"))
+        var lateEventChecks = 0
+        val loop = AgentLoop(
+            backend,
+            screen,
+            RecordingRunner(),
+            config(),
+            options = AgentLoopOptions(awaitLateUiEvent = { lateEventChecks++; false })
+        )
+
+        val outcome = loop.run()
+
+        assertTrue(outcome is RunOutcome.Success)
+        assertEquals(1, lateEventChecks)
+        assertEquals("first observe + verify + next step; no redundant re-observe", 3, screen.reads)
+        val latencies = loop.state.value.steps.first().latenciesMs.orEmpty()
+        assertTrue(latencies.containsKey("guarded_action"))
+        assertTrue(latencies.containsKey("verification"))
+        assertTrue(latencies.containsKey("observation_before"))
+        assertTrue(latencies.containsKey("settle_before"))
     }
 
 

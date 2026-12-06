@@ -6,10 +6,10 @@ runs on — through the Accessibility API, with a policy layer between the model
 Single APK. No server. No exposed API. No telemetry. Apache-2.0.
 Built entirely from a phone: edit on GitHub → Actions builds → download the APK.
 
-> **Status: feature-complete (Phases 1–7).** Text and vision observation, an agent loop with
-> verification and loop detection, a policy layer with approvals and default-deny lists, a
-> floating STOP, an audit log, and local-model support via llama.cpp in Termux.
-> **274 unit tests, 0 failures, no emulator required.**
+> **Status: active development.** Text and vision observation, a guarded agent loop with
+> verification and loop detection, a policy layer, floating STOP, audit log, and local-model
+> support via llama.cpp in Termux. CI unit tests run without an emulator; passing CI does not
+> substitute for real-device validation.
 
 ---
 
@@ -113,6 +113,26 @@ Rule of thumb: weights + ~30% for context must fit in free RAM. Settings shows y
 tok/s and whether it is fast / workable / slow / unusable — sustained inference heats the SoC and
 the governor throttles, so later steps genuinely are slower.
 
+## Action speed and measurement
+
+The run screen's **Performance** card reports measured p50/p90 times for whole steps, model
+requests, guarded actions, UI settling, and verification. These fields are also kept in the local
+audit record. Guarded-action time includes policy and any approval wait; verification time includes
+post-action observation. Settle time is part of observation/verification, so do not add those
+figures together as if they were independent.
+
+PhoneAgent waits for the accessibility event stream to become quiet before reading the UI (250 ms
+quiet window, with a 3 s safety ceiling). It no longer adds a separate 350/500 ms sleep after every
+action. If a text-only verification looks unchanged, it waits up to 200 ms for a *new* accessibility
+event and only does a second read if one arrives. The initial post-action observation and the
+verification check remain in place; this optimization only avoids redundant waiting and tree walks.
+
+For lower latency, prefer `tap_node` over raw-coordinate taps, use the smallest model profile that
+still completes your tasks reliably, and select **Text only** or **Adaptive** observation when the
+accessibility tree is sufficient. Vision capture and image inference can add substantial cost.
+Performance varies by device, model, thermal state, and app; benchmark on the target phone before
+changing safeguards or treating one run's timings as a guarantee.
+
 ---
 
 ## Safety model
@@ -165,17 +185,19 @@ settings) are **refused outright** rather than run unattended. There is no UI pa
 
 ## Test suite
 
-`./gradlew testDebugUnitTest` — pure JVM, no emulator, **274 tests in 27 suites**:
+`./gradlew testDebugUnitTest` runs the pure JVM test suite without an emulator. The GitHub Actions
+**Build debug APK** workflow runs these tests on each push; see its latest run for the current test
+count and result. Representative suites include:
 
-| Area | Suites |
+| Area | Representative suites |
 |---|---|
-| Agent loop | `AgentLoopTest` (15), `LoopGuardTest` (5), `PromptBuilderTest` (11), `TokenBudgetTest` (5), `VisionPromptTest` (5) |
-| Policy | `PolicyEngineTest` (24), `AppClassificationTest` (8), `GuardedActionRunnerTest` (7), `UntrustedContentTest` (7) |
-| Actions | `ActionParserTest` (18) |
-| Observation | `UiTreeFormatterTest` (12), `CoordinateMapperTest` (9), `SetOfMarksTest` (10) |
-| LLM | `EndpointPolicyTest` (10), `TermuxGuideTest` (10), `ModelCatalogTest` (9), `ThroughputTest` (7) |
-| Data | `AllowListRepositoryTest` (6), `AppSettingsTest` (4), `TaskTemplatesTest` (10) |
-| Shizuku | `ShizukuPolicyTest` (10) |
+| Agent loop | `AgentLoopTest`, `LoopGuardTest`, `PromptBuilderTest`, `TokenBudgetTest`, `VisionPromptTest`, `PerfStatsTest` |
+| Policy | `PolicyEngineTest`, `AppClassificationTest`, `GuardedActionRunnerTest`, `UntrustedContentTest` |
+| Actions | `ActionParserTest`, `ScrollGeometryTest` |
+| Observation | `UiTreeFormatterTest`, `CoordinateMapperTest`, `SetOfMarksTest`, `ObservationStrategyTest` |
+| LLM | `EndpointPolicyTest`, `TermuxGuideTest`, `ModelCatalogTest`, `ThroughputTest` |
+| Data | `AllowListRepositoryTest`, `AppSettingsTest`, `TaskTemplatesTest`, `AuditJsonTest` |
+| Shizuku | `ShizukuPolicyTest` |
 
 The trick that makes this possible: `agent/`, `policy/`, `llm/` logic, `actions/Action*` and the
 observation formatter contain **no `android.*` imports**. Device access arrives through

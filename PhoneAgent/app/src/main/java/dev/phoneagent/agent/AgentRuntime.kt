@@ -93,9 +93,12 @@ object AgentRuntime {
         }
 
         val observer = ScreenObserver {
+            val observationStartedNs = System.nanoTime()
             withContext(Dispatchers.Main) {
                 val builder = service.treeBuilder ?: return@withContext null
+                val settleStartedNs = System.nanoTime()
                 SettleWatcher.awaitSettled()
+                val settleMs = (System.nanoTime() - settleStartedNs) / 1_000_000
                 val snapshot = builder.snapshot(maxNodes = treeNodeLimit(settings))
 
                 var imageBase64: String? = null
@@ -178,7 +181,9 @@ object AgentRuntime {
                     captureEncodeMs = shotEncodeMs,
                     nodeLabels = snapshot.flat.nodes.mapNotNull { node ->
                         node.label?.let { node.nodeId to it }
-                    }.toMap()
+                    }.toMap(),
+                    observationMs = (System.nanoTime() - observationStartedNs) / 1_000_000,
+                    settleMs = settleMs
                 )
             }
         }
@@ -263,14 +268,15 @@ object AgentRuntime {
             ),
             screenBudgetChars = profile.treeBudgetChars,
             options = AgentLoopOptions(
-                delayAfterActionMs = if (settings.observationMode ==
-                    dev.phoneagent.data.ObservationMode.VISION
-                ) 500 else 350,
+                // The observer already waits for a quiet accessibility window. Avoid a
+                // second fixed post-action sleep; a late event triggers a bounded re-read.
+                delayAfterActionMs = 0,
                 screenWidthPx = metrics.widthPixels,
                 screenHeightPx = metrics.heightPixels,
                 modelTimeoutMs = modelTimeoutMs,
                 stopRequested = { StopStore.isStopRequested() },
                 onRequestScreenshot = { forceCaptureOnce = true },
+                awaitLateUiEvent = { SettleWatcher.awaitNewEvent(maxWaitMs = 200) },
             )
         )
 

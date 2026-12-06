@@ -28,7 +28,11 @@ data class Observation(
     /** Wall time of resize + marks + JPEG + base64 for this observation (ms). */
     val captureEncodeMs: Long = 0,
     /** Visible UI labels keyed by snapshot node id; used for target-grounded safety checks. */
-    val nodeLabels: Map<String, String> = emptyMap()
+    val nodeLabels: Map<String, String> = emptyMap(),
+    /** Total screen observation wall time including settle, tree build and optional capture. */
+    val observationMs: Long = 0,
+    /** Time spent waiting for the accessibility event stream to settle. */
+    val settleMs: Long = 0
 ) {
     val isEmpty: Boolean get() = nodeCount == 0
     val hasImage: Boolean get() = !screenshotBase64.isNullOrBlank()

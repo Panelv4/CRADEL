@@ -390,6 +390,8 @@ class AgentLoop(
 
                 // ---- act
                 update { it.copy(status = RunStatus.ACTING) }
+                val actionStartedNs = System.nanoTime()
+                var guardedActionMs: Long? = null
                 val resultLine = if (config.dryRun) {
                     "DRY RUN: not executed"
                 } else {
@@ -401,8 +403,14 @@ class AgentLoop(
                         "action threw ${e::class.simpleName}: ${e.message}"
                     }
                 }
+                if (!config.dryRun) {
+                    guardedActionMs = (System.nanoTime() - actionStartedNs) / 1_000_000
+                }
 
                 // ---- verify
+                val verificationStartedNs = System.nanoTime()
+                var verificationMs: Long? = null
+                var afterObservation: Observation? = null
                 var changed = false
                 var settledOk = false
                 var changeDetail: String? = null
@@ -411,15 +419,22 @@ class AgentLoop(
                 if (!config.dryRun) {
                     delay(options.delayAfterActionMs)
                     var after = withTimeoutOrNull(VERIFY_TIMEOUT_MS) { observer.observe() }
-                    // The interface may still be settling: in text mode (no screenshot to
-                    // re-capture) give it one short extra beat and re-observe once before
-                    // reporting "no change". Vision mode skips this — a re-capture costs
-                    // tokens and risks OEM screenshot rate limits.
+                    // The interface may still be settling: in text mode, only re-observe
+                    // when a late accessibility event indicates that the UI actually moved.
+                    // Vision mode skips this because re-capture is expensive and rate-limited.
                     if (after != null && !before.hasImage &&
                         after.hash == before.hash && after.packageName == before.packageName
                     ) {
-                        delay(options.extraSettleMs)
-                        after = withTimeoutOrNull(VERIFY_TIMEOUT_MS) { observer.observe() }
+                        // Avoid a fixed extra sleep and redundant tree walk. Production waits
+                        // briefly for a late accessibility event; test/custom callers retain the
+                        // previous bounded-delay fallback unless they inject an event watcher.
+                        val lateUiEvent = options.awaitLateUiEvent?.invoke() ?: run {
+                            delay(options.extraSettleMs)
+                            true
+                        }
+                        if (lateUiEvent) {
+                            after = withTimeoutOrNull(VERIFY_TIMEOUT_MS) { observer.observe() }
+                        }
                     }
                     if (after != null) {
                         settledOk = true
@@ -437,6 +452,8 @@ class AgentLoop(
                             null
                         }
                     }
+                    afterObservation = after
+                    verificationMs = (System.nanoTime() - verificationStartedNs) / 1_000_000
                 }
 
                 if (changed) {
@@ -490,7 +507,17 @@ class AgentLoop(
                     retryOf = priorIndex,
                     attemptRetries = attempts,
                     budgetMs = options.modelTimeoutMs,
-                    latenciesMs = stepLatencies,
+                    latenciesMs = buildMap {
+                        stepLatencies?.let { putAll(it) }
+                        put("observation_before", before.observationMs)
+                        put("settle_before", before.settleMs)
+                        guardedActionMs?.let { put("guarded_action", it) }
+                        verificationMs?.let { put("verification", it) }
+                        afterObservation?.let {
+                            put("observation_after", it.observationMs)
+                            put("settle_after", it.settleMs)
+                        }
+                    },
                     requestHash = backend.lastRequestHash,
                     requestChars = backend.lastRequestChars,
                     requestBodyRedacted = backend.lastRequestBodyRedacted
@@ -621,12 +648,13 @@ class AgentLoop(
  * Top-level so callers can reference `AgentLoop.Options`-equivalent without a nested import.
  */
 data class AgentLoopOptions(
-    val delayAfterActionMs: Long = 250,
+    /** Optional fixed floor; production relies on the event-driven settle watcher. */
+    val delayAfterActionMs: Long = 0,
     val modelTimeoutMs: Long = AgentLoop.MODEL_TIMEOUT_MS,
     /** Real screen size, needed to rescale vision coordinates. 0 means "not known". */
     val screenWidthPx: Int = 0,
     val screenHeightPx: Int = 0,
-    /** Extra settle time before the one re-observation of an unchanged text-mode screen. */
+    /** Legacy/test fallback wait before an unchanged text-mode re-observation. */
     val extraSettleMs: Long = 400,
     /**
      * Why the run was cancelled: true = a user STOP (status STOPPED), false = external
@@ -639,5 +667,7 @@ data class AgentLoopOptions(
      * once (password gate + VisionGate still apply). Injected so the loop stays free
      * of Android imports and the hook stays testable.
      */
-    val onRequestScreenshot: () -> Unit = {}
+    val onRequestScreenshot: () -> Unit = {},
+    /** Returns true only if a late UI event arrived and the screen was allowed to settle. */
+    val awaitLateUiEvent: (suspend () -> Boolean)? = null
 )
