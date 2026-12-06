@@ -143,14 +143,22 @@ data class ChatCompletionResponse(
 
 /**
  * The action JSON the parser should see for this response: plain `content` when the
- * model answered in-band, else the first tool call's `function.arguments`
- * (P2-5 experiment). Null when neither carries a payload.
+ * model answered in-band, else a tool call's `function.arguments` (P2-5 experiment).
+ * When several tool calls come back, the call naming [ActionJsonSchema.NAME] wins —
+ * the function name is part of the protocol, not decoration; a hallucinated tool
+ * must not drive the agent. Falls back to the first call that carries arguments so
+ * providers which omit or mangle the name keep working. Null when neither carries
+ * a payload; whatever is returned still goes through ActionParser validation.
  */
 fun ChatCompletionResponse.actionJsonText(): String? {
     val message = choices.firstOrNull()?.message ?: return null
     val fromContent = message.content?.takeIf { it.isNotBlank() }
     if (fromContent != null) return fromContent
-    return message.toolCalls?.firstOrNull()?.function?.arguments?.takeIf { it.isNotBlank() }
+    val calls = message.toolCalls.orEmpty()
+        .filter { !it.function?.arguments.isNullOrBlank() }
+    if (calls.isEmpty()) return null
+    val chosen = calls.firstOrNull { it.function?.name == ActionJsonSchema.NAME } ?: calls.first()
+    return chosen.function?.arguments
 }
 
 /** OpenAI-style error envelope, which most compatible servers reuse. */
