@@ -1,17 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Simple robot-in-a-phone glyph; no external assets so CI stays fast. -->
+<!-- CRADEL mark: a warm ember held inside a phone, framed by a precise orbit. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#4ADE80"
-        android:pathData="M40,30h28a6,6 0,0 1,6 6v36a6,6 0,0 1,-6 6h-28a6,6 0,0 1,-6 -6v-36a6,6 0,0 1,6 -6zM40,36v36h28v-36z" />
+        android:fillColor="#00000000"
+        android:pathData="M54,18 A36,36 0,1 1 54,90 A36,36 0,1 1 54,18"
+        android:strokeColor="#FFFFA13B"
+        android:strokeWidth="2.4"
+        android:strokeAlpha="0.72" />
     <path
-        android:fillColor="#4ADE80"
-        android:pathData="M46,46h5a2,2 0,0 1,2 2v3a2,2 0,0 1,-2 2h-5a2,2 0,0 1,-2 -2v-3a2,2 0,0 1,2 -2zM57,46h5a2,2 0,0 1,2 2v3a2,2 0,0 1,-2 2h-5a2,2 0,0 1,-2 -2v-3a2,2 0,0 1,2 -2zM46,58h16v3h-16z" />
+        android:fillColor="#FF241307"
+        android:pathData="M40,21 L68,21 C73.5,21 78,25.5 78,31 L78,77 C78,82.5 73.5,87 68,87 L40,87 C34.5,87 30,82.5 30,77 L30,31 C30,25.5 34.5,21 40,21 Z"
+        android:strokeColor="#FFFFD179"
+        android:strokeWidth="2.8" />
     <path
-        android:fillColor="#4ADE80"
-        android:pathData="M52,24h4v6h-4z" />
+        android:fillColor="#FF0B0806"
+        android:pathData="M38,34 L70,34 L70,73 C70,75 68.5,76.5 66.5,76.5 L41.5,76.5 C39.5,76.5 38,75 38,73 Z" />
+    <path
+        android:fillColor="#FFFFA13B"
+        android:pathData="M54,39 C57,45 65,48 65,58 C65,66 60,72 53,72 C46,72 41,67 41,60 C41,53 46,49 49,44 C50,49 52,52 55,54 C58,50 57,44 54,39 Z" />
+    <path
+        android:fillColor="#FFFFE6A7"
+        android:pathData="M54,55 C57,59 60,61 58,66 C57,69 54,70 52,69 C48,68 47,64 49,61 C50,59 52,57 54,55 Z" />
+    <path
+        android:fillColor="#FFFFD179"
+        android:pathData="M49,28 L59,28 C60.1,28 61,28.9 61,30 C61,31.1 60.1,32 59,32 L49,32 C47.9,32 47,31.1 47,30 C47,28.9 47.9,28 49,28 Z" />
+    <path
+        android:fillColor="#FFFFE6A7"
+        android:pathData="M51,80 L57,80 C58.1,80 59,80.9 59,82 C59,83.1 58.1,84 57,84 L51,84 C49.9,84 49,83.1 49,82 C49,80.9 49.9,80 51,80 Z" />
+    <path
+        android:fillColor="#FFFFD179"
+        android:pathData="M83,34 C84.1,34 85,34.9 85,36 L85,38 L87,38 C88.1,38 89,38.9 89,40 C89,41.1 88.1,42 87,42 L85,42 L85,44 C85,45.1 84.1,46 83,46 C81.9,46 81,45.1 81,44 L81,42 L79,42 C77.9,42 77,41.1 77,40 C77,38.9 77.9,38 79,38 L81,38 L81,36 C81,34.9 81.9,34 83,34 Z" />
 </vector>

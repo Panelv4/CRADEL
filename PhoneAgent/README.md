@@ -37,6 +37,12 @@ visible with a stop control while you continue chatting; chat does not replace o
 also offers an opt-in floating CRADEL orb that stays above other apps while its foreground notification
 is active. Tap it to open voice input; the microphone is never left listening in the background.
 
+The CRADEL launcher mark pairs a phone outline with an ember core and orbital ring in the app's
+amber-on-charcoal palette. Motion is purposeful and brief in the chat: recent messages ease in,
+the active-task panel expands/collapses, and the typing indicator uses low-key staggered pulses.
+The larger welcome orb remains the ambient animated centerpiece; the logo gently breathes while a
+task is active.
+
 ---
 
 ## Install and build from your phone (no PC)
