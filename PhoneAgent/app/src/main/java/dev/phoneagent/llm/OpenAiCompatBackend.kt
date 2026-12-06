@@ -56,7 +56,10 @@ interface LlmBackend {
 
     /**
      * True when the most recent request actually carried grammar/response_format
-     * constraints. False means the run is unconstrained — recorded in the audit log so
+     * constraints — or a `tools[]` definition embedding the same action schema as
+     * `function.parameters` (the tool-calls rung, which replaces response_format so
+     * Groq's "json mode cannot be combined with tool/function calling" cannot fire).
+     * False means the run is unconstrained — recorded in the audit log so
      * "schema never reached the server" is visible after the fact.
      */
     val lastConstraintsSent: Boolean
@@ -185,7 +188,10 @@ class OpenAiCompatBackend(
 
     /** Records exactly which constraints went onto the wire (updated with constraintsSent). */
     private fun noteConstraints(grammarActive: Boolean, schemaActive: Boolean) {
-        lastConstraintsSent = grammarActive || schemaActive
+        // tools[] embed the SAME action JSON schema as function.parameters, so a
+        // tool_calls request is constrained even when response_format is omitted
+        // (Groq rejects the combination) or schemaEnabled is off.
+        lastConstraintsSent = grammarActive || schemaActive || lastToolCallsSent
         lastRung = when {
             // P2-5: when tools[] went out, the request's decisive rung is tool_calls
             lastToolCallsSent -> "tool_calls"
@@ -236,8 +242,19 @@ class OpenAiCompatBackend(
 
     private fun currentGrammar(): String? = if (grammarDisabled) null else grammar
 
+    /**
+     * The `response_format` for the next request, or null when none should go out.
+     *
+     * Suppressed whenever [toolCallsEnabled] attaches `tools[]`: Groq rejects the
+     * combination with HTTP 400 "json mode cannot be combined with tool/function
+     * calling" (OpenAI's JSON-mode rule too), and the SAME action schema already
+     * travels as the tool's `function.parameters` ([ActionJsonSchema.toolDef]) —
+     * ActionParser still validates every reply client-side either way. Requests
+     * without tools keep the json_schema rung byte-identical to before.
+     */
     private fun currentSchema(): ResponseFormat? =
-        if (!schemaEnabled || schemaDisabled) null else ActionJsonSchema.responseFormat()
+        if (!schemaEnabled || schemaDisabled || toolCallsEnabled) null
+        else ActionJsonSchema.responseFormat()
 
     override suspend fun complete(
         messages: List<ChatMessage>,
@@ -254,7 +271,8 @@ class OpenAiCompatBackend(
             tools = if (toolCallsEnabled) listOf(ActionJsonSchema.toolDef()) else null
         )
         // The JSON schema is attached UNCONDITIONALLY (unless the server already proved it
-        // cannot take it) — it must not depend on the opt-in GBNF grammar setting.
+        // cannot take it, or tools[] are attached — see currentSchema) — it must not
+        // depend on the opt-in GBNF grammar setting.
         var activeGrammar = currentGrammar()
         var activeSchema = currentSchema()
         lastToolCallsSent = toolCallsEnabled
