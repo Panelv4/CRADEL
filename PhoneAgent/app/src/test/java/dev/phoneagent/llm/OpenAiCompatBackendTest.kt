@@ -95,10 +95,11 @@ class OpenAiCompatBackendTest {
     private fun backendTo(
         server: ServerSocket,
         grammar: String? = null,
-        schemaEnabled: Boolean = true
+        schemaEnabled: Boolean = true,
+        apiKey: String? = null
     ) = OpenAiCompatBackend(
         baseUrl = "http://127.0.0.1:${server.localPort}/v1",
-        apiKey = null,
+        apiKey = apiKey,
         modelName = "test-model",
         localOnly = true,
         grammar = grammar,
@@ -123,6 +124,77 @@ class OpenAiCompatBackendTest {
             assertTrue("duration should be measured", backend.lastDurationMs != null)
             assertTrue(backend.lastTtfbMs!! >= 0)
             assertTrue(backend.lastDurationMs!! >= 0)
+        } finally {
+            server.close()
+        }
+    }
+
+    // ---------------------------------------------------- P7 (privacy) tests
+
+    @Test
+    fun `a real api key travels only in the header — never in the body or its redacted audit copy (P7)`() {
+        val secret = "sk-SECRET-VALUE-DO-NOT-LOG"
+        val wireBody = java.util.concurrent.atomic.AtomicReference("")
+        val server = startServer { _, sock ->
+            wireBody.set(readRequestBody(sock))
+            respond(sock, 200, jsonReply("ok"))
+        }
+        try {
+            val backend = backendTo(server, apiKey = secret)
+            runBlocking { backend.complete(listOf(ChatMessage.user("hi"))) }
+            // The bytes on the wire must not carry the credential…
+            assertFalse("wire body must not carry the key", wireBody.get().contains(secret))
+            assertFalse(wireBody.get().contains("Bearer"))
+            // …and neither may the redacted copy the audit log persists.
+            val redacted = backend.lastRequestBodyRedacted
+            assertTrue("body captured", redacted != null)
+            assertFalse(redacted!!.contains(secret))
+            assertFalse(redacted.contains("Bearer"))
+            assertFalse(redacted.contains("Authorization"))
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test
+    fun `every image data-url in the body is redacted, not only the first (P7)`() {
+        val png = "data:image/png;base64,QUJDRA=="
+        val jpg = "data:image/jpeg;base64,SERVBVI="
+        val server = startServer { _, sock ->
+            readRequestBody(sock)
+            respond(sock, 200, jsonReply("ok"))
+        }
+        try {
+            val backend = backendTo(server)
+            runBlocking {
+                backend.complete(
+                    listOf(ChatMessage.user("first $png second $jpg third $png"))
+                )
+            }
+            val redacted = backend.lastRequestBodyRedacted!!
+            assertFalse("no data-url may survive: $redacted", redacted.contains("data:image"))
+            assertFalse(redacted.contains("QUJDRA=="))
+            assertFalse(redacted.contains("SERVBVI="))
+            // Three occurrences were in the body; all three must be replaced.
+            assertEquals(3, Regex("<image redacted:").findAll(redacted).count())
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test
+    fun `redacted body size is bounded even for huge payloads (P7)`() {
+        val server = startServer { _, sock ->
+            readRequestBody(sock)
+            respond(sock, 200, jsonReply("ok"))
+        }
+        try {
+            val backend = backendTo(server)
+            runBlocking { backend.complete(listOf(ChatMessage.user("x".repeat(50_000)))) }
+            val redacted = backend.lastRequestBodyRedacted!!
+            // Contract: MAX_REDACTED_BODY_CHARS (32_000) + truncation marker.
+            assertTrue("ended with marker: …${redacted.takeLast(20)}", redacted.endsWith("...[truncated]"))
+            assertTrue("length ${redacted.length} must stay bounded", redacted.length <= 32_000 + 14)
         } finally {
             server.close()
         }
