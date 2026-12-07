@@ -139,7 +139,7 @@ class AutopilotTrustTest {
         val r = runner(trust = true, asks = asks, executed = executed)
         val result = r.run(Action.Press("back"))
 
-        assertTrue(asks.isEmpty(), "trust mode must never show the approval dialog")
+        assertTrue("trust mode must never show the approval dialog", asks.isEmpty())
         assertEquals(1, executed.size)
         assertEquals("executed press", result)
         val approval = r.lastApproval()
@@ -153,7 +153,7 @@ class AutopilotTrustTest {
         val r = runner(trust = false, asks = asks, executed = executed)
         val result = r.run(Action.Press("back"))
 
-        assertEquals(1, asks.size, "no trust → the human answers")
+        assertEquals("no trust → the human answers", 1, asks.size)
         assertEquals(1, executed.size)
         assertEquals("executed press", result)
         val approval = r.lastApproval()
