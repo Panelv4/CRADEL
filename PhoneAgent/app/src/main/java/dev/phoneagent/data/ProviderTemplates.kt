@@ -60,13 +60,30 @@ object ProviderForm {
 
     /** First validation problem, or null when the form is acceptable. */
     fun validate(label: String, baseUrl: String, modelName: String): String? {
-        if (label.trim().isEmpty()) return "Label is required."
+        // Trimmed values mirror what the save path stores; only INTERIOR whitespace is
+        // a problem — outer padding is fine (the form trims it away).
+        val name = label.trim()
+        if (name.isEmpty()) return "Label is required."
+        if (name.contains('\n') || name.contains('\r')) {
+            return "Label must be a single line."
+        }
         val url = baseUrl.trim()
         if (url.isEmpty()) return "Base URL is required."
+        if (url.contains('\n') || url.contains('\r')) {
+            return "Base URL must be a single line."
+        }
         if (EndpointClassifier.classify(url) == null) {
             return "Base URL must be a valid http(s) URL, e.g. http://127.0.0.1:8080/v1"
         }
-        if (modelName.trim().isEmpty()) return "Model name is required."
+        val model = modelName.trim()
+        if (model.isEmpty()) return "Model name is required."
+        // A model id is ONE token (e.g. openai/gpt-oss-120b). Interior whitespace or
+        // line breaks once shipped a pasted paragraph to the API, which echoed it back
+        // inside a 404 — reject it at the door instead.
+        if (model.any { it.isWhitespace() }) {
+            return "Model name must be a single word with no spaces or line breaks " +
+                "(the exact model id, e.g. openai/gpt-oss-120b)."
+        }
         return null
     }
 

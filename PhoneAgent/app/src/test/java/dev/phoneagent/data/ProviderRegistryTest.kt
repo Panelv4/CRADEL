@@ -47,6 +47,43 @@ class ProviderRegistryTest {
     }
 
     @Test
+    fun `decode heals a model id polluted with pasted multiline junk`() {
+        // The corruption seen in the field: the id on line one, a pasted paragraph
+        // after it. The healed value must be the bare id — otherwise it goes out in
+        // the request and comes back echoed inside the provider's 404.
+        val raw = """[{"id":"g","label":"Groq",
+            "baseUrl":"https://api.groq.com/openai/v1",
+            "modelName":"openai/gpt-oss-120b\nBrow ridge off ...\nrelative to the nose.20b",
+            "kind":"CLOUD"}]""".trimIndent()
+        val decoded = ProviderCodec.decode(raw)
+        assertNotNull(decoded)
+        assertEquals("openai/gpt-oss-120b", decoded!!.single().modelName)
+        // every single-line field is healed, and the rest survives
+        assertEquals("Groq", decoded.single().label)
+        assertEquals("https://api.groq.com/openai/v1", decoded.single().baseUrl)
+        assertEquals(ProviderProfile.Kind.CLOUD, decoded.single().kind)
+    }
+
+    @Test
+    fun `form validation rejects whitespace inside the model id`() {
+        assertNotNull(
+            ProviderForm.validate(
+                "Groq",
+                "https://api.groq.com/openai/v1",
+                "openai/gpt-oss-120b\nrelative to the nose",
+            )
+        )
+        assertNotNull(ProviderForm.validate("Groq", "https://api.groq.com/openai/v1", "two words"))
+        assertNull(
+            ProviderForm.validate("Groq", "https://api.groq.com/openai/v1", "openai/gpt-oss-120b")
+        )
+        // a multi-line label is rejected too — the card renders it inline
+        assertNotNull(
+            ProviderForm.validate("Groq\nextra", "https://api.groq.com/openai/v1", "openai/gpt-oss-120b")
+        )
+    }
+
+    @Test
     fun `malformed registry decodes to null not to a guess`() {
         assertNull(ProviderCodec.decode("not json"))
         assertNull(ProviderCodec.decode("[{\"id\":"))
