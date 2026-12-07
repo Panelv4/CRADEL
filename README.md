@@ -6,10 +6,11 @@ runs on — through the Accessibility API, with a policy layer between the model
 Single APK. No server. No exposed API. No telemetry. Apache-2.0.
 Built entirely from a phone: edit on GitHub → Actions builds → download the APK.
 
-> **Status: feature-complete (Phases 1–7).** Text and vision observation, an agent loop with
-> verification and loop detection, a policy layer with approvals and default-deny lists, a
-> floating STOP, an audit log, and local-model support via llama.cpp in Termux.
-> **274 unit tests, 0 failures, no emulator required.**
+> **Status: feature-complete (Phases 1–7) and hardened.** Text and vision observation, an agent
+> loop with verification and loop detection, a policy layer with approvals and default-deny lists
+> (deep policy audit merged), a floating STOP, an audit log, local-model support via llama.cpp in
+> Termux, and an in-app **Profile & memory** flow that collects only basic facts with per-permission
+> consent. **603 unit tests, 0 failures, no emulator required.**
 
 ---
 
@@ -36,6 +37,12 @@ warns that the installed recognizer may send audio to its cloud service. An in-p
 visible with a stop control while you continue chatting; chat does not replace or interrupt it. Setup
 also offers an opt-in floating CRADEL orb that stays above other apps while its foreground notification
 is active. Tap it to open voice input; the microphone is never left listening in the background.
+
+Routing is deterministic where it matters: a message starting with **`task:`** is always sent to
+the agent loop (the remainder is the task verbatim), whatever the model classified it as. Profile
+and memory goals — *"learn about me"*, *"set up my profile"* — are answered locally by the built-in
+profile flow instead of chat or a scrape. When the agent needs an answer from you, the run shows
+**Waiting for you** with the question, never a failure.
 
 ---
 
@@ -128,6 +135,7 @@ in code, never in the prompt.
 | **Password fields** | Text is dropped before a snapshot exists, and `type_text` is refused whenever a password field is on screen. |
 | **Prompt injection** | Screen text is wrapped in `<<<SCREEN_DATA>>>`; instruction-like text is flagged per step in the run view and audit log. |
 | **Privacy** | Local-only switch blocks non-loopback endpoints; cleartext is loopback-only; API keys in the Android Keystore; nothing logged to logcat. |
+| **Profile memory** | Plain-text facts only — device model, Android version, language, time zone, app names, permission counts/status. Stored in app-private storage, viewable and deletable in Settings → Profile & memory. Never message text, passwords or photos; each permission is requested one at a time with a reason and can never be self-granted. |
 | **Limits** | Max steps, max runtime, and loop detection (same action + same screen 3× → abort). |
 | **Audit** | Append-only JSONL per day with decision, risk and approval outcome; in-app viewer and share-sheet export. |
 
@@ -165,17 +173,19 @@ settings) are **refused outright** rather than run unattended. There is no UI pa
 
 ## Test suite
 
-`./gradlew testDebugUnitTest` — pure JVM, no emulator, **274 tests in 27 suites**:
+`./gradlew testDebugUnitTest` — pure JVM, no emulator, **603 tests in 58 suites**:
 
-| Area | Suites |
-|---|---|
-| Agent loop | `AgentLoopTest` (15), `LoopGuardTest` (5), `PromptBuilderTest` (11), `TokenBudgetTest` (5), `VisionPromptTest` (5) |
-| Policy | `PolicyEngineTest` (24), `AppClassificationTest` (8), `GuardedActionRunnerTest` (7), `UntrustedContentTest` (7) |
-| Actions | `ActionParserTest` (18) |
-| Observation | `UiTreeFormatterTest` (12), `CoordinateMapperTest` (9), `SetOfMarksTest` (10) |
-| LLM | `EndpointPolicyTest` (10), `TermuxGuideTest` (10), `ModelCatalogTest` (9), `ThroughputTest` (7) |
-| Data | `AllowListRepositoryTest` (6), `AppSettingsTest` (4), `TaskTemplatesTest` (10) |
-| Shizuku | `ShizukuPolicyTest` (10) |
+| Area | Tests (suites) | Notable suites |
+|---|---|---|
+| Agent loop & chat routing | 142 (13) | `AgentLoopTest` (43), `PromptBuilderTest` (19), `ConversationIntentParserTest` (16), `TaskStateTest` (16), `LoopGuardTest` (10), `RunStatusTaxonomyTest` (3) |
+| Policy & approvals | 134 (8) | `PolicyEngineTest` (45), `PolicyAuditRegressionTest` (29), `ApprovalLedgerTest` (14), `GuardedActionRunnerTest` (14), `FileInspectionTest` (12) |
+| LLM backends | 111 (13) | `OpenAiCompatBackendTest` (19), `ToolCallsExperimentTest` (11), `TermuxGuideTest` (11), `GeminiBackendTest` (10), `EndpointPolicyTest` (10) |
+| Data & settings | 75 (11) | `RunStateStoreTest` (16), `TaskTemplatesTest` (10), `AuditRetentionTest` (6), `ProfileStoreTest` (4) |
+| Observation | 62 (8) | `UiTreeFormatterTest` (12), `TreeValidatorTest` (10), `SetOfMarksTest` (10), `CoordinateMapperTest` (9) |
+| Actions | 61 (3) | `ActionParserTest` (38), `ActionParserCoverageTest` (19), `ScrollGeometryTest` (4) |
+| Shizuku | 11 (1) | `ShizukuPolicyTest` (11) |
+| UI | 7 (1) | `PermissionStatusTest` (7) |
+| **Total** | **603 (58)** | CI runs the whole suite plus coverage and the prompt benchmark on every push |
 
 The trick that makes this possible: `agent/`, `policy/`, `llm/` logic, `actions/Action*` and the
 observation formatter contain **no `android.*` imports**. Device access arrives through
@@ -200,22 +210,27 @@ Run → **Summary** shows a *Build failed* block with the last 120 log lines; ot
 
 ```
 app/src/main/java/dev/phoneagent/
-├─ agent/        AgentLoop, AgentRuntime, PromptBuilder, LoopGuard, TokenBudget, models
+├─ agent/        AgentLoop, AgentRuntime, PromptBuilder, ConversationIntent (chat/task routing), LoopGuard, TokenBudget, models
 ├─ actions/      Action model, ActionParser, ActionExecutor, gestures, text, launcher
 ├─ observation/  UiTreeBuilder/Formatter, TreeHasher, CoordinateMapper, SetOfMarks, Screenshot
 ├─ policy/       PolicyEngine, AppPolicyEngine, AppClassification, UntrustedContent
 ├─ llm/          LlmBackend, OpenAiCompatBackend, endpoint policy, TermuxGuide, ModelCatalog
 ├─ service/      AgentService, FloatingOrbService (FGS), FloatingOrbController, accessibility, GuardedActionRunner
 ├─ shizuku/      Optional shell integration + allow-list
-├─ data/         SettingsRepository, ConversationRepository, KeyStore, AuditLog, AllowListRepository, TaskTemplates
-└─ ui/           chat/, setup/, task/, run/, settings/, logs/, stop/, voice/, test/, theme/
+├─ data/         SettingsRepository, ConversationRepository, KeyStore, AuditLog, AllowListRepository, TaskTemplates, ProfileStore, RunStateStore, provider registry
+├─ profile/      ProfileSetup — built-in profile fact collector (app code only, no model calls)
+└─ ui/           chat/, components/, files/, logs/, run/, settings/, setup/, stop/, task/, test/, theme/, voice/
 ```
 
 ## Docs
 
-- `docs/PHASE0-PLAN.md` — original design decisions, risks, and what cannot work.
-- `docs/PHASE1-NOTES.md` — verification notes per phase: every compile error and test failure that
-  was caught before it reached you, including the ones where the *test* was wrong.
+- `docs/audit/` — the deep policy audit trail: proposals, reports, and the remediation log
+  (`00-audit.md` … `10-remediation-audit.md`).
+- `docs/audit-missing-action-investigation.md` — investigation of an action the parser never saw.
+- `docs/BENCHMARKS.md`, `docs/LATENCY_BENCHMARK.md` — prompt-shape and latency benchmark notes.
+- `docs/LLAMA_CPP_GUIDE.md` — running the model locally with llama.cpp in Termux.
+- `docs/DEVICE_SMOKE.md`, `docs/ON_DEVICE_GATE.md`, `docs/OPTIMIZATION_REPORT.md` — device
+  testing, the on-device inference gate, and performance notes.
 
 ## License
 
