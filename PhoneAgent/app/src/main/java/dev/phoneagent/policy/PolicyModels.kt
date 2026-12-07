@@ -99,6 +99,14 @@ interface PolicyGate {
         observation: dev.phoneagent.agent.Observation
     ): ActionDecision
 
+    /**
+     * Autopilot trust mode (default off): while true, the runner answers approval
+     * prompts itself with source="autopilot" instead of waiting for a human. Denials
+     * (deny-listed money apps, password fields, secure windows) are NOT affected —
+     * they never reach the approval path.
+     */
+    fun autopilotTrust(): Boolean = false
+
     companion object {
         /** Used by tests and by dry-run-only paths. Never ship this as the default. */
         val Permissive: PolicyGate = object : PolicyGate {

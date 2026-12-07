@@ -131,7 +131,7 @@ fun TaskScreen() {
                     message = "Accessibility is not enabled yet — fix it on the Setup tab."
                     return@Button
                 }
-                if (AgentRuntime.isRunning) {
+                if (AgentRuntime.isRunning && !AgentRuntime.isIdleRun) {
                     message = "A run is already active. Stop it first."
                     return@Button
                 }

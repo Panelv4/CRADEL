@@ -16,9 +16,16 @@ object AppPolicyEngine : PolicyGate {
     @Volatile
     private var engine: PolicyEngine = PolicyEngine(PolicyEngine.PolicyConfig())
 
+    @Volatile
+    private var lastConfig: PolicyEngine.PolicyConfig = PolicyEngine.PolicyConfig()
+
     fun configure(config: PolicyEngine.PolicyConfig) {
+        lastConfig = config
         engine = PolicyEngine(config)
     }
+
+    /** Autopilot trust probe for the runner (PolicyGate default is false). */
+    override fun autopilotTrust(): Boolean = lastConfig.autopilotTrust
 
     fun configFrom(
         settings: AppSettings,
@@ -32,6 +39,7 @@ object AppPolicyEngine : PolicyGate {
             packageName = packageName,
             taskText = taskText,
             stepByStep = settings.stepByStep,
+            autopilotTrust = settings.autopilot,
         )
 
     override fun checkScreen(observation: Observation): ScreenDecision =

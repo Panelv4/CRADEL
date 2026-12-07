@@ -46,6 +46,7 @@ import dev.phoneagent.data.ProviderForm
 import dev.phoneagent.data.ProviderMigration
 import dev.phoneagent.data.ProviderProfile
 import dev.phoneagent.data.ProfileStore
+import dev.phoneagent.ui.setup.PermissionChecks
 import dev.phoneagent.data.ProviderTemplates
 import dev.phoneagent.llm.EndpointVerdict
 import dev.phoneagent.llm.LocalOnlyPolicy
@@ -686,6 +687,9 @@ fun SettingsScreen() {
         // ---------------------------------------------------------------- profile memory (B)
         ProfileMemoryCard()
 
+        // ---------------------------------------------------------------- autopilot
+        AutopilotCard()
+
         // ---------------------------------------------------------------- safety
         PolicySettings(settings)
         RiskSummaryCard()
@@ -697,6 +701,82 @@ fun SettingsScreen() {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+// ---------------------------------------------------------------- autopilot
+
+/**
+ * Autopilot (free hand): idle survey runs + trust-mode approvals while ON.
+ * Enabling requires the same Accessibility + overlay permissions a task needs
+ * (the survey is a run; STOP must always be reachable). STOP pauses the mode
+ * until the user starts a task or toggles this switch again.
+ */
+@Composable
+private fun AutopilotCard() {
+    val app = PhoneAgentApp.instance
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val settings by app.settings.settings.collectAsState(initial = AppSettings())
+    var warning by remember { mutableStateOf<String?>(null) }
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("Autopilot (free hand)", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "While on, with no task running the agent surveys the device on its own — " +
+                    "apps, file names, text files, settings, battery and network — and posts " +
+                    "a one-line notice to chat after each pass. Sensitive actions are " +
+                    "approved automatically (each one still recorded as source=autopilot in " +
+                    "the audit). Password fields, secure windows, deny-listed money apps, " +
+                    "the audit log and STOP are never affected. STOP pauses Autopilot until " +
+                    "you start a task or toggle this switch.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            ToggleRow(
+                title = "Enable Autopilot",
+                description = "Continuous device survey when idle; approvals auto-granted while on.",
+                checked = settings.autopilot,
+                onCheckedChange = { on ->
+                    if (on) {
+                        val perms = PermissionChecks.readAll(context)
+                        when {
+                            !perms.accessibility -> warning =
+                                "Autopilot needs the Accessibility service — enable it in Setup first."
+                            !PermissionChecks.overlayGranted(context) -> warning =
+                                "Autopilot needs the overlay (floating STOP) — grant it in Setup first."
+                            else -> {
+                                warning = null
+                                scope.launch {
+                                    app.settings.update { it.copy(autopilot = true) }
+                                    dev.phoneagent.agent.Autopilot.suspended = false
+                                    dev.phoneagent.service.AgentService.startAutopilot(context)
+                                }
+                            }
+                        }
+                    } else {
+                        warning = null
+                        scope.launch {
+                            app.settings.update { it.copy(autopilot = false) }
+                            if (dev.phoneagent.agent.AgentRuntime.isIdleRun) {
+                                dev.phoneagent.agent.AgentRuntime.stop()
+                            }
+                        }
+                    }
+                },
+            )
+            warning?.let { message ->
+                Text(
+                    message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
     }
 }
 

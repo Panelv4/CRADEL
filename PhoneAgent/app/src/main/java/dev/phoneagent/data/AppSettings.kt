@@ -67,7 +67,14 @@ data class AppSettings(
      * P6-1 (G1): which backend family runs inference. Default keeps the Termux
      * sidecar path; ON_DEVICE honestly refuses to start a run (runRefusal()).
      */
-    val backendKind: BackendKind = BackendKind.LLAMA_SERVER
+    val backendKind: BackendKind = BackendKind.LLAMA_SERVER,
+    /**
+     * Autopilot (free hand): while ON, an idle survey run keeps the loop alive when no
+     * task is running, and policy approvals auto-grant (see PolicyConfig.autopilotTrust).
+     * Password fields, FLAG_SECURE, deny-listed money apps, the audit log and STOP are
+     * NOT affected — those floors hold regardless.
+     */
+    val autopilot: Boolean = false,
 ) {
     companion object {
         /**
