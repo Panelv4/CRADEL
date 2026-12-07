@@ -36,6 +36,15 @@ class PolicyEngine(private val config: PolicyConfig) {
          * routine actions inside an authorized task must not interrupt with prompts.
          */
         val stepByStep: Boolean = false,
+        /**
+         * Autopilot trust mode: while ON, the confirm-off refusal for unrecoverable
+         * classes is lifted (the user explicitly opted into unattended free-hand).
+         * HIGH/MEDIUM approvals are auto-granted by the runner, not silenced here,
+         * so every auto-approved step still lands in the approval ledger + audit.
+         * Denials from deny-lists, password rules and secure windows happen above
+         * this flag and always win.
+         */
+        val autopilotTrust: Boolean = false,
     )
 
     fun checkScreen(observation: Observation): ScreenDecision {
@@ -380,7 +389,8 @@ class PolicyEngine(private val config: PolicyConfig) {
         // HIGH risk: mandatory explicit, informed confirmation IMMEDIATELY before the
         // action — even with routine confirmations are off, and never covered by the
         // general task authorization (P2). ApprovalBroker default-denies on timeout, so
-        // nothing here can auto-approve.
+        // nothing here can auto-approve — unless autopilot trust mode is on, in which
+        // case the runner grants it instantly with source="autopilot" (still audited).
         if (risk.tier == RiskTier.HIGH) {
             return ActionDecision.RequireApproval(
                 risk,
@@ -402,9 +412,10 @@ class PolicyEngine(private val config: PolicyConfig) {
 
         // MEDIUM risk: contextual confirmation informed by the task scope. With routine
         // confirmations off, unrecoverable classes still stop outright (fail closed) —
-        // never silently allowed; ordinary sends remain permitted as before.
+        // never silently allowed; ordinary sends remain permitted as before. Autopilot
+        // trust mode is the one explicit override: the user chose unattended free-hand.
         if (!isConfirmationOn()) {
-            return if (hardBlockedRisks().contains(risk)) {
+            return if (hardBlockedRisks().contains(risk) && !config.autopilotTrust) {
                 ActionDecision.Deny(
                     risk,
                     "Confirmations are off, so PhoneAgent refuses ${risk.label} actions " +

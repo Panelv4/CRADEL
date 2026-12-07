@@ -94,15 +94,24 @@ class GuardedActionRunner(
                 // P1: bind the approval to this exact action + screen before asking.
                 val fingerprint = ActionFingerprint.of(action, observation.hash)
                 val pending = authority.begin(taskId(), fingerprint, System.currentTimeMillis())
-                val approved = approvals.request(
-                    decision.risk,
-                    decision.reason,
-                    describe(action)
-                )
+                // Autopilot trust mode: the user pre-answered every approval prompt.
+                // The dialog is skipped, but the grant still goes through the ledger
+                // with source="autopilot" so the audit shows exactly what was allowed
+                // without a human. Denials never reach this branch.
+                val trustMode = gate.autopilotTrust()
+                val approved = if (trustMode) {
+                    true
+                } else {
+                    approvals.request(
+                        decision.risk,
+                        decision.reason,
+                        describe(action)
+                    )
+                }
                 val record = authority.decide(
                     pending.approvalId,
                     approved,
-                    source = "user",
+                    source = if (trustMode) "autopilot" else "user",
                     nowMs = System.currentTimeMillis(),
                 )
                 if (record == null || record.decision != ApprovalState.GRANTED) {
