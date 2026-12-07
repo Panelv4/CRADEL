@@ -84,6 +84,8 @@ class AgentService : Service() {
             ACTION_STOP -> {
                 StopStore.requestStop()
                 AgentRuntime.stop()
+                // STOP pauses autopilot until the user re-engages (new task or toggle).
+                dev.phoneagent.agent.Autopilot.suspended = true
                 stopSelf()
                 return START_NOT_STICKY
             }
@@ -123,6 +125,7 @@ class AgentService : Service() {
         scope.launch {
             val record = store.load()
             if (record == null) {
+                if (maybeStartAutopilot()) return@launch
                 updateNotification("Idle")
                 return@launch
             }
@@ -133,10 +136,29 @@ class AgentService : Service() {
             if (RunTransitions.canResume(interrupted)) {
                 val line = "Interrupted: ${interrupted.task.take(40)}"
                 updateNotification(line, resumable = interrupted)
+            } else if (maybeStartAutopilot()) {
+                return@launch
             } else {
                 updateNotification("Idle")
             }
         }
+    }
+
+    /**
+     * Process death with autopilot armed: come straight back up as the survey run
+     * (unless STOP paused it). Returns true when a run was started instead of "Idle".
+     */
+    private suspend fun maybeStartAutopilot(): Boolean {
+        val s = runCatching { PhoneAgentApp.instance.settings.settings.first() }.getOrNull()
+        if (s?.autopilot != true || dev.phoneagent.agent.Autopilot.suspended) return false
+        if (AgentRuntime.isRunning) return true
+        startRun(
+            Intent(this, AgentService::class.java)
+                .setAction(ACTION_START)
+                .putExtra(EXTRA_TASK, dev.phoneagent.agent.Autopilot.IDLE_TASK)
+                .putExtra(EXTRA_IDLE, true)
+        )
+        return true
     }
 
     /** P3-2 (D20/D22): user tapped Resume — re-issue the persisted task from step 0. */
@@ -160,13 +182,20 @@ class AgentService : Service() {
         }
     }
 
+    /** Ensures onRunFinished handles each finished run exactly once. */
+    @Volatile
+    private var terminalHandled = false
+
     private fun startRun(intent: Intent?, base: PersistedRun? = null) {
         val task = intent?.getStringExtra(EXTRA_TASK).orEmpty()
+        val idle = intent?.getBooleanExtra(EXTRA_IDLE, false) ?: false
         if (task.isBlank()) {
             updateNotification("Idle")
             return
         }
-
+        // Refresh the wake lock so always-on autopilot sessions are not cut off by
+        // the per-acquisition 1 h cap from the first run.
+        releaseWakeLock()
         acquireWakeLock()
         overlay = OverlayController(this).also { controller ->
             controller.onStop = { StopStore.requestStop() }
@@ -193,6 +222,18 @@ class AgentService : Service() {
         }
 
         scope.launch {
+            // Autopilot starts are no-ops while any run is live: an idle survey is
+            // already doing the job, and a user task keeps priority (the survey
+            // relaunches automatically when the task finishes).
+            if (idle && AgentRuntime.isRunning) return@launch
+            // A real task preempts an idle survey: stop it, then take over.
+            if (!idle && AgentRuntime.isRunning && AgentRuntime.isIdleRun) {
+                AgentRuntime.stop()
+                kotlinx.coroutines.delay(800)
+            }
+            // Re-engaging with a real task clears a STOP pause.
+            if (!idle) dev.phoneagent.agent.Autopilot.suspended = false
+
             val repo = PhoneAgentApp.instance.settings
             // P2-1: the registry is the source of truth for endpoint/model; the legacy
             // single slot seeds it on first run (migration is behavior-preserving).
@@ -237,12 +278,26 @@ class AgentService : Service() {
                 updatedAtMs = now,
                 providerId = active.id,
             )
+            // Reset LAST: a preempt-stop above may have just handled the previous
+            // run's terminal transition, and that handling must not be undone —
+            // only the run about to begin gets a fresh "not yet handled" flag.
+            terminalHandled = false
             val started = AgentRuntime.start(
-                this@AgentService, task, effective, key, provider = active
+                this@AgentService, task, effective, key, provider = active, idle = idle
             )
             val record = if (started) {
                 activeRun
             } else {
+                // An idle run that cannot start (accessibility gone) would otherwise
+                // spin: pause autopilot and say so in chat instead.
+                if (idle) {
+                    dev.phoneagent.agent.Autopilot.suspended = true
+                    appendChatNotice(
+                        "Autopilot couldn't start — enable the Accessibility service " +
+                            "(and the overlay for STOP) in Setup. Paused until you turn " +
+                            "it back on."
+                    )
+                }
                 activeRun?.copy(
                     status = RunStatus.FAILED.name,
                     lastError = "Could not start the run (service not ready).",
@@ -294,12 +349,86 @@ class AgentService : Service() {
             }
         )
         persistIfChanged(snapshot)
-        if (!snapshot.isActive) teardownShortly()
+        if (!snapshot.isActive) {
+            // IDLE means no run has begun (or the state was cleared) — never the
+            // moment to schedule autopilot. Everything else is a finished run.
+            if (snapshot.status == dev.phoneagent.agent.RunStatus.IDLE) {
+                teardownShortly()
+            } else {
+                onRunFinished(snapshot)
+            }
+        }
+    }
+
+    /**
+     * Autopilot's heart: when a run ends, decide — exactly once — whether the survey
+     * comes back (always-running), whether STOP paused the mode, and what the chat
+     * should be told. Pure scheduling rules live in [dev.phoneagent.agent.Autopilot].
+     */
+    private fun onRunFinished(snapshot: RunSnapshot) {
+        if (terminalHandled) return
+        terminalHandled = true
+        val outcome = snapshot.outcome
+        if (snapshot.status == dev.phoneagent.agent.RunStatus.STOPPED ||
+            outcome is dev.phoneagent.agent.RunOutcome.StoppedByUser ||
+            outcome is dev.phoneagent.agent.RunOutcome.Aborted
+        ) {
+            // STOP (or an abort needing attention) pauses autopilot until re-engagement.
+            dev.phoneagent.agent.Autopilot.suspended = true
+        }
+        // One line per idle survey run — the user sees what the free hand has been up to.
+        if (AgentRuntime.isIdleRun) {
+            appendChatNotice(dev.phoneagent.agent.Autopilot.notice(outcome, snapshot.stepCount))
+        }
+        val delayMs = dev.phoneagent.agent.Autopilot.relaunchDelayMs(
+            outcome,
+            System.currentTimeMillis() - snapshot.startedAtMillis
+        )
+        if (delayMs <= 0L) {
+            teardownShortly()
+            return
+        }
+        val gap = "Autopilot: next survey…"
+        overlay?.setStatus(gap)
+        updateNotification(gap)
+        scope.launch {
+            kotlinx.coroutines.delay(delayMs)
+            // A user task started during the gap — it owns the service now.
+            if (AgentRuntime.isRunning) return@launch
+            val s = runCatching { PhoneAgentApp.instance.settings.settings.first() }.getOrNull()
+            if (s?.autopilot != true || dev.phoneagent.agent.Autopilot.suspended) {
+                teardownShortly()
+                return@launch
+            }
+            startRun(
+                Intent(this@AgentService, AgentService::class.java)
+                    .setAction(ACTION_START)
+                    .putExtra(EXTRA_TASK, dev.phoneagent.agent.Autopilot.IDLE_TASK)
+                    .putExtra(EXTRA_IDLE, true)
+            )
+        }
+    }
+
+    private fun appendChatNotice(text: String) {
+        scope.launch {
+            runCatching {
+                PhoneAgentApp.instance.conversation.append(
+                    dev.phoneagent.data.ConversationMessage(
+                        id = System.currentTimeMillis(),
+                        role = "assistant",
+                        text = text,
+                        kind = dev.phoneagent.data.ConversationRepository.KIND_NOTICE,
+                    )
+                )
+            }
+        }
     }
 
     private fun teardownShortly() {
         scope.launch {
             kotlinx.coroutines.delay(1200)
+            // A new run may have taken over during the delay (task preemption).
+            if (AgentRuntime.isRunning) return@launch
             overlay?.hide()
             releaseWakeLock()
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -405,14 +534,20 @@ class AgentService : Service() {
         const val ACTION_PAUSE = "dev.phoneagent.action.PAUSE"
         const val ACTION_RESUME = "dev.phoneagent.action.RESUME"
         const val EXTRA_TASK = "dev.phoneagent.extra.TASK"
+        const val EXTRA_IDLE = "dev.phoneagent.extra.IDLE"
         private const val MAX_RUN_MS = 60 * 60 * 1000L
 
-        fun start(context: Context, task: String) {
+        fun start(context: Context, task: String, idle: Boolean = false) {
             val intent = Intent(context, AgentService::class.java)
                 .setAction(ACTION_START)
                 .putExtra(EXTRA_TASK, task)
+                .putExtra(EXTRA_IDLE, idle)
             context.startForegroundService(intent)
         }
+
+        /** Autopilot: start (or re-arm) the standing device survey. */
+        fun startAutopilot(context: Context) =
+            start(context, dev.phoneagent.agent.Autopilot.IDLE_TASK, idle = true)
 
         fun stop(context: Context) {
             val intent = Intent(context, AgentService::class.java).setAction(ACTION_STOP)

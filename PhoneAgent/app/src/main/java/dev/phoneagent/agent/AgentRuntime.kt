@@ -62,11 +62,22 @@ object AgentRuntime {
 
     val isRunning: Boolean get() = job?.isActive == true
 
+    /**
+     * True while the running task is the autopilot survey (Autopilot.IDLE_TASK).
+     * Idle runs are preemptible — a real task takes over — and they are the only
+     * runs that post completion notices to chat. Cleared by the next non-idle start.
+     */
+    @Volatile
+    var isIdleRun: Boolean = false
+        private set
+
     fun start(
         context: Context,
         task: String,
         settings: AppSettings,
         apiKey: String?,
+        /** Autopilot: the idle survey run (preemptible, notices to chat). */
+        idle: Boolean = false,
         /** P2-4: the provider profile this run executes against (consent + audit fields). */
         provider: dev.phoneagent.data.ProviderProfile =
             dev.phoneagent.data.ProviderMigration.initialProfile(settings.baseUrl, settings.modelName),
@@ -75,6 +86,7 @@ object AgentRuntime {
         val service = PhoneAgentAccessibilityService.instance ?: return false
 
         StopStore.reset()
+        isIdleRun = idle
         activeSettings = settings
         val runId = UUID.randomUUID().toString().take(8)
         // P4: the user's explicit task request IS the authorization scope. It expires
