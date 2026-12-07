@@ -1,18 +1,16 @@
-> Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/settings/SettingsScreen.kt:720:21 Property delegate must have a 'getValue(Nothing?, KProperty0<*>)' method. None of the following functions is applicable:
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/settings/SettingsScreen.kt:720:34 Cannot infer type for this parameter. Please specify it explicitly.
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/settings/SettingsScreen.kt:720:34 Unresolved reference. None of the following candidates is applicable because of a receiver type mismatch:
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/settings/SettingsScreen.kt:743:36 Unresolved reference 'autopilot'.
+> Task :app:compileDebugUnitTestKotlin FAILED
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/AutopilotTrustTest.kt:142:20 Argument type mismatch: actual type is 'kotlin.Boolean', but 'kotlin.String!' was expected.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/AutopilotTrustTest.kt:142:36 Argument type mismatch: actual type is 'kotlin.String', but 'kotlin.Boolean' was expected.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/AutopilotTrustTest.kt:156:9 None of the following candidates is applicable:
 * What went wrong:
-Execution failed for task ':app:compileDebugKotlin'.
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugKotlin'.
-BUILD FAILED in 26s
-> Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/settings/SettingsScreen.kt:720:21 Property delegate must have a 'getValue(Nothing?, KProperty0<*>)' method. None of the following functions is applicable:
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/settings/SettingsScreen.kt:720:34 Cannot infer type for this parameter. Please specify it explicitly.
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/settings/SettingsScreen.kt:720:34 Unresolved reference. None of the following candidates is applicable because of a receiver type mismatch:
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/settings/SettingsScreen.kt:743:36 Unresolved reference 'autopilot'.
+Execution failed for task ':app:compileDebugUnitTestKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugUnitTestKotlin'.
+BUILD FAILED in 52s
+> Task :app:compileDebugUnitTestKotlin FAILED
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/AutopilotTrustTest.kt:142:20 Argument type mismatch: actual type is 'kotlin.Boolean', but 'kotlin.String!' was expected.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/AutopilotTrustTest.kt:142:36 Argument type mismatch: actual type is 'kotlin.String', but 'kotlin.Boolean' was expected.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/test/java/dev/phoneagent/policy/AutopilotTrustTest.kt:156:9 None of the following candidates is applicable:
 * What went wrong:
-Execution failed for task ':app:compileDebugKotlin'.
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugKotlin'.
-BUILD FAILED in 5s
+Execution failed for task ':app:compileDebugUnitTestKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugUnitTestKotlin'.
+BUILD FAILED in 3s
