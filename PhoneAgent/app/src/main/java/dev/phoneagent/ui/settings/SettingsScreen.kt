@@ -717,7 +717,7 @@ private fun AutopilotCard() {
     val app = PhoneAgentApp.instance
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val settings by app.settings.collectAsState()
+    val settings by app.settings.settings.collectAsState(initial = AppSettings())
     var warning by remember { mutableStateOf<String?>(null) }
 
     Card(Modifier.fillMaxWidth()) {
