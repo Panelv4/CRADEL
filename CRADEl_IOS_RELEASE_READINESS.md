@@ -62,22 +62,31 @@ Full table: `CRADEl_IOS_POST_PROTOTYPE_AUDIT.md` §11. Headline:
 
 ## 5. Test evidence (split by kind)
 
-**Unit-tested (CI `CRADELKit swift test (macOS runner)`):**
-command: `swift test --package-path ios/Packages/CRADELKit`.
-Suites: the original 89 tests plus this pass's `AuditPersistenceTests`,
-`SessionContinuityTests`, `UntrustedContentTests`, `TransportPolicyTests`,
-`BackendParityTests`, `StopTimingTests`, `NotificationApprovalTests`,
-`ReferenceBindingTests`, `ConfirmRiskyActionsTests`, `ApprovalLifecycleTests`.
-Exact counts are whatever the green run on the release-candidate commit reports —
-never asserted from memory.
+**Evidence run (release candidate for this pass):**
+GitHub Actions run `48071529816` on `c707225fce6ab47c6a5c512aaa01795535eda3ea`
+(2026-12-08, conclusion **success**):
+
+| Job | Result | Kind |
+|---|---|---|
+| `CRADELKit swift test (macOS runner)` | ✅ success | unit-tested |
+| `CRADELApp xcodebuild (iOS Simulator)` | ✅ success | compile-validated |
+| `CRADELApp simulator launch smoke` | ✅ success — annotation: *"SIMULATOR LAUNCH SMOKE PASSED — CRADELApp stayed alive 8s after launch (first runtime execution in this repo)"* | simulator-tested (launch-level) |
+| `Build debug APK` (Android, same SHA) | ✅ success | no Android regressions |
+
+**Unit tests:** 190 test methods across 17 test files (10 new suites in this pass:
+`AuditPersistenceTests`, `SessionContinuityTests`, `UntrustedContentTests`,
+`TransportPolicyTests`, `BackendParityTests`, `StopTimingTests`,
+`NotificationApprovalTests`, `ReferenceBindingTests`, `ConfirmRiskyActionsTests`,
+`ApprovalLifecycleTests` — plus the pre-existing 89). Command:
+`swift test --package-path ios/Packages/CRADELKit`.
 
 **Compile-validated:** `xcodebuild -project CRADELApp.xcodeproj -scheme CRADELApp
 -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build`
-(job `CRADELApp xcodebuild (iOS Simulator)`).
+(green on the run above).
 
-**Simulator-tested:** launch smoke job `CRADELApp simulator launch smoke` — boot
-iPhone 16, install, launch, verify process alive after 8 s. This is **launch-level
-only**. Deeper scripted walkthrough: roadmap (section 10).
+**Simulator-tested:** launch smoke on the run above — iPhone 16 simulator, install,
+launch, process alive after 8 s. **Launch-level only.** Deeper scripted walkthrough:
+roadmap (section 10).
 
 **Device-tested:** **NONE. No physical device has ever run this app.**
 
@@ -134,9 +143,9 @@ WKWebView ≠ unrestricted iPhone automation.
 
 ## 8. Validation performed vs not performed
 
-**Performed:** package unit tests (CI), simulator-destination app compile (CI),
-simulator launch smoke (CI, launch-level — see job result for the commit in
-question). **Not performed:** any device run; any scripted multi-step walkthrough;
+**Performed (all on run `48071529816` / `c707225`, 2026-12-08):** package unit
+tests (190 methods green), simulator-destination app compile (green), simulator
+launch smoke (green — install + launch + 8 s survival). **Not performed:** any device run; any scripted multi-step walkthrough;
 live-endpoint runs from a simulator/device; notification UI interaction; speech,
 Shortcuts, ScreenCaptureKit spikes (all roadmap with device-first spikes).
 
