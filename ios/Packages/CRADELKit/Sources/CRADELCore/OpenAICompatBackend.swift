@@ -50,14 +50,21 @@ public final class OpenAICompatBackend: ModelBackend, @unchecked Sendable {
         public let apiKey: String?
         public let localOnly: Bool
         public let timeoutSeconds: TimeInterval
+        /// Android RetryPolicy parity: transport errors (unreachable) retry with this
+        /// backoff ladder — total attempts = count (first attempt immediate).
+        /// Read timeouts do NOT retry (Android: read timeout = 1 attempt).
+        public let transportRetryBackoffMs: [Int]
 
         public init(baseUrl: String, modelName: String, apiKey: String?,
-                    localOnly: Bool, timeoutSeconds: TimeInterval = 90) {
+                    localOnly: Bool, timeoutSeconds: TimeInterval = 180,
+                    transportRetryBackoffMs: [Int] = [0, 500, 2000]) {
             self.baseUrl = baseUrl
             self.modelName = modelName
             self.apiKey = apiKey
             self.localOnly = localOnly
             self.timeoutSeconds = timeoutSeconds
+            self.transportRetryBackoffMs = transportRetryBackoffMs.isEmpty
+                ? [0] : transportRetryBackoffMs
         }
     }
 
@@ -66,6 +73,12 @@ public final class OpenAICompatBackend: ModelBackend, @unchecked Sendable {
     public private(set) var lastFinishReason: String?
     public private(set) var lastPromptTokens: Int?
     public private(set) var lastCompletionTokens: Int?
+    /// Which response_format rung the last successful call used: "json_schema"
+    /// (default) or "prompt_only" after the endpoint demonstrated it cannot take
+    /// structured output. Never faked — a fallback is recorded, not hidden.
+    public private(set) var lastResponseFormatRung: String = "json_schema"
+    /// Round-trip latency of the last attempt (metrics parity with Android step timing).
+    public private(set) var lastLatencyMs: Int?
 
     /// - Parameter session: injected only by tests (URLProtocol stubs). Production
     ///   uses an internally owned session whose redirect delegate enforces
@@ -84,6 +97,49 @@ public final class OpenAICompatBackend: ModelBackend, @unchecked Sendable {
 
     public func complete(system: String, user: String,
                          temperature: Double, maxTokens: Int) async throws -> ModelReply {
+        // ---- P0.5 orchestration: transport retries (unreachable only) + honest
+        // response-format capability fallback (json_schema → prompt_only).
+        var attempt = 0
+        while true {
+            do {
+                return try await completeOnce(system: system, user: user,
+                                              temperature: temperature, maxTokens: maxTokens,
+                                              includeResponseFormat: true)
+            } catch let failure as LlmFailure {
+                switch failure {
+                case .http(let code, let detail) where code == 400
+                    && Self.isResponseFormatRejection(detail)
+                    && lastResponseFormatRung == "json_schema":
+                    // Capability detection: the endpoint said it cannot take
+                    // structured output → drop to prompt_only, record it, retry ONCE.
+                    lastResponseFormatRung = "prompt_only"
+                    return try await completeOnce(system: system, user: user,
+                                                  temperature: temperature,
+                                                  maxTokens: maxTokens,
+                                                  includeResponseFormat: false)
+                case .unreachable where attempt < config.transportRetryBackoffMs.count - 1:
+                    attempt += 1
+                    let delayMs = config.transportRetryBackoffMs[attempt]
+                    if delayMs > 0 {
+                        try? await Task.sleep(nanoseconds: UInt64(delayMs) * 1_000_000)
+                    }
+                    continue
+                default:
+                    throw failure
+                }
+            }
+        }
+    }
+
+    private static func isResponseFormatRejection(_ detail: String) -> Bool {
+        let d = detail.lowercased()
+        return d.contains("response_format") || d.contains("json_schema")
+            || d.contains("structured output")
+    }
+
+    private func completeOnce(system: String, user: String,
+                              temperature: Double, maxTokens: Int,
+                              includeResponseFormat: Bool) async throws -> ModelReply {
         if let blocked = EndpointClassifier.blockedByLocalOnly(config.baseUrl, localOnly: config.localOnly) {
             throw LlmFailure.policyBlocked(detail: blocked)
         }
@@ -104,30 +160,56 @@ public final class OpenAICompatBackend: ModelBackend, @unchecked Sendable {
         if let key = config.apiKey, !key.isEmpty {
             request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         }
-        let body: [String: Any] = [
+        var body: [String: Any] = [
             "model": config.modelName,
             "messages": [
                 ["role": "system", "content": system],
                 ["role": "user", "content": user],
             ],
             "temperature": temperature,
+            "top_p": 0.95,
             "max_tokens": maxTokens,
         ]
+        if includeResponseFormat {
+            body["response_format"] = [
+                "type": "json_schema",
+                "json_schema": [
+                    "name": "agent_action",
+                    "schema": [
+                        "type": "object",
+                        "properties": [
+                            "thought": ["type": "string"],
+                            "action": ["type": "string"],
+                            "params": ["type": "object"],
+                        ],
+                        "required": ["thought", "action"],
+                    ],
+                ],
+            ] as [String: Any]
+        }
         request.httpBody = try? JSONSerialization.data(withJSONObject: body)
 
+        let started = Date()
         let data: Data
         let http: HTTPURLResponse
         do {
             (data, http) = try await perform(request)
         } catch let failure as LlmFailure {
+            lastLatencyMs = Int(Date().timeIntervalSince(started) * 1000)
             throw failure
         } catch {
-            if error is URLError {
-                let detail = (error as? URLError)?.localizedDescription ?? "network error"
+            lastLatencyMs = Int(Date().timeIntervalSince(started) * 1000)
+            if let urlError = error as? URLError {
+                if urlError.code == .timedOut {
+                    // Contract: read timeout → .timedOut (distinct from unreachable).
+                    throw LlmFailure.timedOut(seconds: Int(config.timeoutSeconds))
+                }
+                let detail = urlError.localizedDescription
                 throw LlmFailure.unreachable(detail: "The model could not be reached: \(detail). The endpoint may be down or this device may be offline.")
             }
             throw LlmFailure.unreachable(detail: "The model request failed: \(error.localizedDescription)")
         }
+        lastLatencyMs = Int(Date().timeIntervalSince(started) * 1000)
 
         guard (200..<300).contains(http.statusCode) else {
             if (300..<400).contains(http.statusCode) {
