@@ -104,7 +104,7 @@ public final class OpenAICompatBackend: ModelBackend, @unchecked Sendable {
         let data: Data
         let http: HTTPURLResponse
         do {
-            (data, http) = try await data(for: request)
+            (data, http) = try await perform(request)
         } catch let failure as LlmFailure {
             throw failure
         } catch {
@@ -155,7 +155,7 @@ public final class OpenAICompatBackend: ModelBackend, @unchecked Sendable {
                           promptTokens: lastPromptTokens, completionTokens: lastCompletionTokens)
     }
 
-    private func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+    private func perform(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         try await withCheckedThrowingContinuation { continuation in
             let task = session.dataTask(with: request) { data, response, error in
                 if let error {

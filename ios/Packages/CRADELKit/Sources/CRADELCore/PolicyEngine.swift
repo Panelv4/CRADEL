@@ -34,8 +34,7 @@ public struct PolicyEngine: PolicyEvaluating, Sendable {
 
     public func checkScreen(_ observation: ScreenObservation) -> ScreenDecision {
         if observation.isEmpty {
-            return .deny(reason: "The surface has no readable content. It may still be loading or blocked. Handing control back to you.",
-                         rule: "screen.empty")
+            return .deny(reason: "The surface has no readable content (rule: screen.empty). It may still be loading or blocked. Handing control back to you.")
         }
         return .allow
     }

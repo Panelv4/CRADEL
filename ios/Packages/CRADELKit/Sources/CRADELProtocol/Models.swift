@@ -369,7 +369,7 @@ public struct StepRecord: Equatable, Sendable {
 }
 
 extension String {
-    func truncated(_ n: Int) -> String {
+    public func truncated(_ n: Int) -> String {
         count <= n ? self : String(prefix(n)) + "…"
     }
 }
