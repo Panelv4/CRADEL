@@ -251,7 +251,7 @@ public final class AgentLoop: @unchecked Sendable {
                 }
                 let result = try await surface.execute(action)
                 switch result {
-                case .executed(let detail, let changed):
+                case .executed(let detail, _):
                     await emit(.executed, step: stepIndex, [
                         "detail": detail, "policy": decision.auditLabel,
                         "approval": approvalLabel ?? "not-required",
@@ -273,7 +273,8 @@ public final class AgentLoop: @unchecked Sendable {
                     await emit(.stopped, step: stepIndex, ["at": "execute", "reason": reason])
                     return .stoppedByUser
                 }
-                _ = changed  // real verification comes from the re-observe below
+                // Adapter's `changed` hint is advisory only — verification below is
+                // authoritative (fresh observation, id comparison).
             } catch {
                 if stop.isStopRequested {
                     await emit(.stopped, step: stepIndex, ["at": "execute"])
