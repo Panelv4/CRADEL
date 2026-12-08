@@ -55,8 +55,8 @@ public struct PolicyEngine: PolicyEvaluating, Sendable {
         default:
             let hostile = UntrustedContent.scan(action.describe)
             if let finding = hostile.findings.first(where: { $0.severity == .high }) {
-                return .deny(rule: "untrusted.content",
-                             reason: "Untrusted content in proposed action (\(finding.category.rawValue)): \(finding.match)")
+                return .deny(reason: "Untrusted content in proposed action (\(finding.category.rawValue)): \(finding.match)",
+                             rule: "untrusted.content")
             }
         }
 

@@ -141,7 +141,7 @@
     "session_end"
   ],
   "iosProfile": {
-    "note": "iOS writes one JSON object per line to Documents/audit/audit-yyyy-MM-dd.jsonl (append-only, never truncated; reader skips crash-truncated lines and counts them). Additive profile: same shared key names as the Android Entry (timestamp/runId/step), plus seq + kind + flat payload keys. Defined during P0.1 remediation; Android format unchanged.",
+    "note": "iOS writes one JSON object per line to Documents/audit/audit-yyyy-MM-dd.jsonl (append-only, never truncated; reader skips crash-truncated lines and counts them). Additive profile: same shared key names as the Android Entry (timestamp/runId/step), plus seq + kind + flat payload keys. Defined during P0.1 remediation; Android format unchanged. kind values are iOS-specific; 'untrustedInput' was added additively in P0.3 for injection findings (older readers skip unknown kinds via the tolerant reader).",
     "lineKeys": [
       "seq",
       "timestamp",

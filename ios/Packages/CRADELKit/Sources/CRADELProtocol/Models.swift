@@ -290,6 +290,9 @@ public func statusForOutcome(_ outcome: RunOutcome, lastStepVerified: Bool?) -> 
 public enum AuditEventKind: String, Sendable, Codable, CaseIterable {
     case sessionStart, observed, assumed, proposed, approved, denied
     case executed, failed, verified, stopped, error, sessionEnd
+    /// P0.3 additive: an observation carried untrusted-content findings
+    /// (documented in shared/contract audit-schema iosProfile).
+    case untrustedInput
 }
 
 public struct AuditEvent: Equatable, Sendable, Codable {
