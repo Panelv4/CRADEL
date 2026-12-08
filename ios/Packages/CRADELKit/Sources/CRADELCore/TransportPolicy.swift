@@ -89,11 +89,7 @@ public enum TransportPolicy {
     private static func origin(of url: URL) -> String {
         let scheme = url.scheme?.lowercased() ?? ""
         let host = (url.host ?? "").lowercased()
-        let port = url.map { _ in
-            // default ports normalize away so http://x and http://x:80 differ only by scheme
-            if let p = url.port { return ":\(p)" }
-            return ""
-        } ?? ""
+        let port = url.port.map { ":\($0)" } ?? ""
         return "\(scheme)://\(host)\(port)"
     }
 }
