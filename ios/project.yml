@@ -1,0 +1,65 @@
+name: CRADELApp
+# XcodeGen spec — the .xcodeproj is GENERATED (git-ignored), never hand-edited.
+# Build:  cd ios && xcodegen && xcodebuild -scheme CRADELApp \
+#           -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+options:
+  bundleIdPrefix: dev.phoneagent
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    GENERATE_INFOPLIST_FILE: NO
+
+packages:
+  CRADELKit:
+    path: Packages/CRADELKit
+
+targets:
+  CRADELApp:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes:
+          - "Generated/**"
+    dependencies:
+      - package: CRADELKit
+    info:
+      path: App/Generated/Info.plist
+      properties:
+        CFBundleDisplayName: CRADEL
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        # Loopback development endpoints only; https endpoints are unaffected.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSScreenCaptureUsageDescription: >-
+          CRADEL reads screen content only when you explicitly start a capture,
+          for on-device task assistance.
+        NSSpeechRecognitionUsageDescription: >-
+          Speech input is processed on device where possible.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.phoneagent.ios.cradel
+        CODE_SIGN_STYLE: Automatic
+        CURRENT_PROJECT_VERSION: 1
+        MARKETING_VERSION: "0.1.0"
+        INFOPLIST_FILE: App/Generated/Info.plist
+
+schemes:
+  CRADELApp:
+    build:
+      targets:
+        CRADELApp: all
+    run:
+      config: Debug
+    test:
+      config: Debug
