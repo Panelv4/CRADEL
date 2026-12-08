@@ -16,7 +16,20 @@ jobs:
       - name: Show toolchain
         run: swift --version
       - name: Run package tests
-        run: swift test --package-path ios/Packages/CRADELKit
+        # Errors are re-emitted as ::error annotations so they are readable through
+        # the GitHub API even when the log CDN is unreachable from the sandbox.
+        run: |
+          set -o pipefail
+          swift test --package-path ios/Packages/CRADELKit 2>&1 | tee /tmp/swift-test.log || {
+            echo "::error::CRADELKit swift test failed"
+            grep -E "error:" /tmp/swift-test.log | head -60 | while IFS= read -r line; do
+              printf '::error::%s\n' "$line"
+            done
+            grep -E "error: -\[|XCTAssertEqual failed|XCTAssertTrue failed|failed \(" /tmp/swift-test.log | tail -40 | while IFS= read -r line; do
+              printf '::error::%s\n' "$line"
+            done
+            exit 1
+          }
 
   app-compile:
     name: CRADELApp xcodebuild (iOS Simulator)
