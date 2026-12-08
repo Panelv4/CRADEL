@@ -36,7 +36,7 @@ public enum RiskGrounder {
         }
     }
 
-    static func groundText(_ raw: String) -> RiskClass {
+    public static func groundText(_ raw: String) -> RiskClass {
         let text = raw.lowercased()
         guard !text.isEmpty else { return .benign }
         // Order matters: most specific class first (financial beats generic send).
