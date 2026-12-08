@@ -1,0 +1,37 @@
+name: iOS
+
+# Mirrors build.yml triggers. macOS runners are the only Swift toolchain available to
+# this repository, so iOS code is validated here: package unit tests (contract, loop,
+# policy, approvals, STOP, audit, wire) and — once present — the app compile.
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  package-tests:
+    name: CRADELKit swift test (macOS runner)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show toolchain
+        run: swift --version
+      - name: Run package tests
+        run: swift test --package-path ios/Packages/CRADELKit
+
+  app-compile:
+    name: CRADELApp xcodebuild (iOS Simulator)
+    runs-on: macos-15
+    needs: package-tests
+    # Skipped until the XcodeGen spec lands (Checkpoint 4, second commit).
+    if: hashFiles('ios/project.yml') != ''
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate Xcode project
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
+          cd ios && xcodegen
+      - name: Build for iOS Simulator (no signing)
+        run: |
+          cd ios && xcodebuild -project CRADELApp.xcodeproj -scheme CRADELApp \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build
