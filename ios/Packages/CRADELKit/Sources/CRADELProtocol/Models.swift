@@ -81,7 +81,7 @@ public enum AgentAction: Equatable, Sendable {
     case askUser(question: String)
     case done(summary: String)
     case fail(reason: String)
-    case requestObservation()
+    case requestObservation
 
     /// Stable one-line description for prompts, history and audit (contract history line).
     public var describe: String {

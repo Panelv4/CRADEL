@@ -145,7 +145,7 @@ public enum ActionParser {
             return .ok(Parsed(thought: thought, action: .fail(reason: r)))
 
         case "request_screenshot":
-            return .ok(Parsed(thought: thought, action: .requestObservation()))
+            return .ok(Parsed(thought: thought, action: .requestObservation))
 
         case "press", "open_app", "swipe", "read_file":
             return .error(message: "Action \"\(actionName)\" does not exist on iOS permitted surfaces.",

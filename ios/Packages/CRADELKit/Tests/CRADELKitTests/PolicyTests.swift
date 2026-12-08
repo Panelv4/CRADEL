@@ -78,7 +78,7 @@ final class PolicyTests: XCTestCase {
         for action in [AgentAction.askUser(question: "?"),
                        .done(summary: "s"),
                        .fail(reason: "r"),
-                       .requestObservation(),
+                       .requestObservation,
                        .wait(ms: 100)] {
             XCTAssertEqual(engine().checkAction(action, observation: makeObs(), task: "t"), .allow)
         }
