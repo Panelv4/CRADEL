@@ -32,6 +32,23 @@ final class StopTimingTests: XCTestCase {
         }
     }
 
+    /// makeLoop() takes the concrete ScriptedBackend; these timings need other
+    /// backend doubles, so build the loop directly with the same defaults.
+    private func makeDirectLoop(surface: FakeSurface, backend: ModelBackend,
+                                policy: PolicyEngine? = nil,
+                                approvals: ApprovalAuthorizing? = nil,
+                                stop: StopStore? = nil)
+        -> (AgentLoop, AuditLog, StopStore) {
+        let s = stop ?? StopStore()
+        let a = AuditLog(sessionID: "stop-timing-tests")
+        let loop = AgentLoop(surface: surface, backend: backend,
+                             policy: policy ?? PolicyEngine(config: .init(capabilities: [.webSurface])),
+                             approvals: approvals ?? SpyApprovals(results: [true]),
+                             stop: s, audit: a, capabilities: [.webSurface],
+                             config: LoopConfig(task: "stop timing", maxSteps: 10, stepDelayMs: 0))
+        return (loop, a, s)
+    }
+
     // MARK: timing 1 — STOP before the model is ever called
 
     func testStopBeforeModelCallNeverReachesBackend() async throws {
@@ -52,7 +69,7 @@ final class StopTimingTests: XCTestCase {
     func testCancelDuringModelCallStopsWithoutNetworkFailure() async throws {
         let surface = FakeSurface(observations: [makeObs()])
         let backend = BlockingBackend()
-        let (loop, audit, _) = try makeLoop(surface: surface, backend: backend)
+        let (loop, audit, _) = makeDirectLoop(surface: surface, backend: backend)
         let task = Task { await loop.run() }
         try await Task.sleep(nanoseconds: 150_000_000)   // let it enter backend.complete
         task.cancel()                                    // cooperative cancel, no stop flag
@@ -71,8 +88,8 @@ final class StopTimingTests: XCTestCase {
         let surface = FakeSurface(observations: [makeObs()])
         let stopStore = StopStore()
         let backend = StopThenProposeBackend(stop: stopStore)
-        let (loop, audit, _) = try makeLoop(surface: surface, backend: backend,
-                                            stop: stopStore)
+        let (loop, audit, _) = makeDirectLoop(surface: surface, backend: backend,
+                                              stop: stopStore)
         let outcome = await loop.run()
         XCTAssertEqual(outcome, .stoppedByUser)
         XCTAssertTrue(surface.executed.isEmpty,
