@@ -35,6 +35,24 @@ final class BackendTests: XCTestCase {
             client?.urlProtocolDidFinishLoading(self)
         }
         override func stopLoading() {}
+
+        /// URLProtocol hands the request over with the body moved into a stream.
+        static func body(of request: URLRequest) -> Data? {
+            if let data = request.httpBody { return data }
+            guard let stream = request.httpBodyStream else { return nil }
+            stream.open()
+            defer { stream.close() }
+            var data = Data()
+            let size = 1024
+            let buf = UnsafeMutablePointer<UInt8>.allocate(capacity: size)
+            defer { buf.deallocate() }
+            while stream.hasBytesAvailable {
+                let n = stream.read(buf, maxLength: size)
+                if n <= 0 { break }
+                data.append(buf, count: n)
+            }
+            return data
+        }
     }
 
     private func makeBackend(baseUrl: String = "https://api.example.test/v1",
@@ -68,7 +86,8 @@ final class BackendTests: XCTestCase {
         let req = MockProtocol.lastRequest!
         XCTAssertEqual(req.value(forHTTPHeaderField: "Authorization"), "Bearer sk-test")
         XCTAssertEqual(req.value(forHTTPHeaderField: "Content-Type"), "application/json")
-        let payload = try JSONSerialization.jsonObject(with: req.httpBody!) as! [String: Any]
+        let requestBody = try XCTUnwrap(MockProtocol.body(of: req), "request body missing")
+        let payload = try JSONSerialization.jsonObject(with: requestBody) as! [String: Any]
         XCTAssertEqual(payload["model"] as? String, "test-model")
         XCTAssertEqual(payload["max_tokens"] as? Int, 512)
         let messages = payload["messages"] as! [[String: Any]]
