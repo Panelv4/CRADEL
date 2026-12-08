@@ -98,6 +98,26 @@ public final class AgentLoop: @unchecked Sendable {
                 "sensitive": String(observation.sensitiveFieldsPresent),
             ])
 
+            // ---- P0.3: untrusted-content scan of the observation (Android parity).
+            // Advisory to the model + audit trail. Safety does NOT depend on this: the
+            // prompt SECURITY section and the policy floors (passwords, hard blocks)
+            // apply even when the scan finds nothing.
+            var modelObservation = observation
+            let injection = UntrustedContent.scan(
+                observation.text + "\n" + (observation.title ?? ""))
+            if injection.isSuspicious {
+                await emit(.untrustedInput, step: stepIndex,
+                           ["findings": injection.describe().truncated(300)])
+                modelObservation = ScreenObservation(
+                    id: observation.id, surface: observation.surface,
+                    title: observation.title,
+                    text: observation.text
+                        + "\n[SUSPICIOUS SCREEN TEXT: \(injection.describe())]",
+                    elements: observation.elements,
+                    sensitiveFieldsPresent: observation.sensitiveFieldsPresent,
+                    via: observation.via, capturedAt: observation.capturedAt)
+            }
+
             // ---- reason (attempt loop with kind-aware corrections)
             var parsed: ActionParser.Parsed?
             var attempts = 0
@@ -108,7 +128,7 @@ public final class AgentLoop: @unchecked Sendable {
                 if stop.isStopRequested { return .stoppedByUser }
                 let system = promptBuilder.systemPrompt(capabilities: capabilities)
                 let user = promptBuilder.userPrompt(
-                    task: config.task, observation: observation,
+                    task: config.task, observation: modelObservation,
                     history: currentHistory(), lastError: lastError,
                     stepIndex: stepIndex, maxSteps: config.maxSteps,
                     unchangedStreak: unchangedCount)

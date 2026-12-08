@@ -43,6 +43,23 @@ public struct PolicyEngine: PolicyEvaluating, Sendable {
 
     public func checkAction(_ action: AgentAction, observation: ScreenObservation,
                             task: String) -> PolicyDecision {
+        // P0.3 defense-in-depth (iOS-additive, documented): a PROPOSED side-effecting
+        // action carrying HIGH-severity injection text (instruction override, secret
+        // exfiltration, agent-directed command) is denied before any other evaluation.
+        // LOW findings are advisory only; control actions are never scanned so a
+        // benign `done` summary can not be blocked. Safety never depends on this scan —
+        // the prompt SECURITY section and the floors below apply regardless.
+        switch action {
+        case .requestObservation, .askUser, .done, .fail:
+            break
+        default:
+            let hostile = UntrustedContent.scan(action.describe)
+            if let finding = hostile.findings.first(where: { $0.severity == .high }) {
+                return .deny(rule: "untrusted.content",
+                             reason: "Untrusted content in proposed action (\(finding.category.rawValue)): \(finding.match)")
+            }
+        }
+
         switch action {
         case .requestObservation, .askUser, .done, .fail:
             return .allow            // control actions: no device side effect
