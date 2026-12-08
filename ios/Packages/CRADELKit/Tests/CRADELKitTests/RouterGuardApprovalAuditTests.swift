@@ -113,7 +113,7 @@ final class RouterGuardApprovalAuditTests: XCTestCase {
         XCTAssertEqual(events.map(\.kind), [.sessionStart, .observed, .sessionEnd])
     }
 
-    func testAuditJSONLineShape() async {
+    func testAuditJSONLineShape() async throws {
         let log = AuditLog(sessionID: "abc123")
         await log.append(AuditEvent(seq: 0, sessionID: "abc123", step: 2, kind: .executed,
                                     payload: ["detail": "tapped e1", "approval": "granted"]))

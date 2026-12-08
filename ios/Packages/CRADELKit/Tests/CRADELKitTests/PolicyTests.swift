@@ -13,7 +13,7 @@ final class PolicyTests: XCTestCase {
 
     func testEmptyScreenIsDeniedBeforeModel() {
         let d = engine().checkScreen(makeObs(text: "", elements: []))
-        guard case .deny(let reason, _) = d else { return XCTFail("expected deny") }
+        guard case .deny(let reason) = d else { return XCTFail("expected deny") }
         XCTAssertTrue(reason.lowercased().contains("no readable content"))
     }
 
