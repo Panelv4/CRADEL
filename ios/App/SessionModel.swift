@@ -96,6 +96,8 @@ final class SessionModel: ObservableObject {
 
     /// P0.2: durable chat + run-state (Documents/session/), restored on launch.
     let store: SessionStore
+    /// P1.1: id-bound notification approval presentation (the sheet remains primary).
+    let notifications = NotificationApprovalPresenter.shared
     /// Context carried across the answer-and-resume boundary.
     private var runTaskText = ""
     @Published var pendingQuestion: String?
@@ -136,6 +138,16 @@ final class SessionModel: ObservableObject {
             runStatus = .interrupted
             chat.append(ChatItem(kind: .notice,
                                  text: "The previous run ended unexpectedly. No actions were re-executed; the next run re-observes the screen first."))
+        }
+        configureNotificationApprovals()
+    }
+
+    private func configureNotificationApprovals() {
+        notifications.stopCheck = { [weak self] in
+            self?.stop.isStopRequested ?? false
+        }
+        notifications.onStopRequested = { [weak self] in
+            self?.stopRun()
         }
     }
 
@@ -363,6 +375,7 @@ final class SessionModel: ObservableObject {
 
     func stopRun() {
         stop.requestStop()
+        notifications.cancelForStop()   // P1.1: STOP denies any pending notification
         // P0.6: also cancel the running Task so an in-flight URLSession request is
         // cancelled for real (cooperative cancellation → URLError.cancelled →
         // CancellationError → stoppedByUser, never a network failure).
@@ -382,6 +395,17 @@ final class SessionModel: ObservableObject {
             self.approvalResume = continuation
             self.pendingApproval = ApprovalPrompt(risk: risk, reason: reason,
                                                   actionDescription: desc)
+            // P1.1: id-bound notification twin of the sheet. Whichever surface answers
+            // first wins; the other becomes a no-op — one continuation, at most one
+            // resolve, never a duplicate authorization.
+            Task { [weak self] in
+                guard let self else { return }
+                await self.notifications.schedule(
+                    risk: risk, reason: reason, actionDescription: desc,
+                    timeout: 120) { granted in
+                        self.resolveApproval(granted)
+                    }
+            }
             // Local mirror of the coordinator timeout so the sheet never outlives the
             // decision window (sheet taps after this resolve to a no-op denial).
             Task {
@@ -392,6 +416,7 @@ final class SessionModel: ObservableObject {
     }
 
     func resolveApproval(_ granted: Bool) {
+        notifications.abandon()   // drop the notification twin — no second decision
         guard let cont = approvalResume else { return }
         approvalResume = nil
         pendingApproval = nil
