@@ -489,3 +489,59 @@ promises. The distance to a functional iOS release is **not feature work** — i
 persistence (B2/B3), prompt/backend parity (B4/B5), one wiring job (B6), and the
 disciplined execution of Phases A–E on hardware that does not exist in this repository
 yet.
+
+---
+
+## 11. Remediation disposition (2026-12 remediation pass)
+
+Every finding above was re-verified against the code at the remediation base commit
+before changes were made. Status vocabulary: **resolved** (code + tests landed),
+**partial** (core fixed, remainder documented in `CRADEl_IOS_RELEASE_READINESS.md`),
+**open-runtime** (code fixed, needs simulator/device evidence), **open-roadmap**
+(explicitly deferred with rationale).
+
+### 11.1 Blockers (§7)
+
+| # | Blocker | Status | Where |
+|---|---|---|---|
+| B1 | No runtime validation (S=0, D=0) | **open-runtime** | Phase A CI is green-capable; simulator/device execution still required — never claimed otherwise |
+| B2 | Session/conversation/run continuity absent | **partial** | P0.2: chat + run row persist (`Documents/session/`), relaunch classification (INTERRUPTED vs resumable), `ask_user` answer-and-resume with fresh-observation mandate. Multi-turn chat *in the prompt* remains single-shot — documented gap |
+| B3 | Audit not persisted + iOS format unspecified | **resolved** | P0.1: append-only redacted JSONL `Documents/audit/audit-yyyy-MM-dd.jsonl`, tolerant reader, counted failures surfaced in Settings; `iosProfile` added to `shared/contract/audit-schema.json` |
+| B4 | Prompt-injection defenses missing | **resolved** | P0.3: SECURITY section restored; `UntrustedContent` port (3 HIGH + 1 LOW categories, cap 5); observation scan + `untrusted_input` audit; policy `untrusted.content` deny on hostile proposals |
+| B5 | Backend parity gaps (S1) | **resolved** | P0.4+P0.5+P0.6: cleartext-public blocked (loopback-only exception, strict host normalization), redirect downgrade refused + credentials stripped cross-origin, `top_p 0.95`, default `json_schema` rung with honest `prompt_only` fallback recorded, 180 s read → `.timedOut` distinct from `.unreachable`, 0/500/2000 ms transport retries (timeouts never retried), cancellable request (STOP cancels the real URLSession task; cancellation ≠ network failure), `Accept` header |
+| B6 | Background approval surface unwired | **resolved (code) / open-runtime** | P1.1: `ApprovalNotificationPolicy` (id binding, STOP precedence, expiry deny, fail-closed), presenter wired through `AppDelegate` + `UNNotificationDelegate`, Approve/Deny/STOP actions, `abandon()`/`cancelForStop()` lifecycle. Policy layer unit-tested; presentation never run on simulator/device — stated as such |
+| B7 | Dead `Confirmations off` control | **resolved** | P1.3: `RiskGrounder` + `escalation.grounded` rule; confirm ON adds approvals for grounded non-benign proposals, OFF restores routine-touch behavior; floors + always-approval rules untouched in both modes |
+
+### 11.2 Findings (§3)
+
+| Finding | Status | Where |
+|---|---|---|
+| 3.1 Action schema | **resolved** | `run_shortcut` describe includes `input=…` (remote autofix `935e2a8`, preserved); parser taxonomy unchanged |
+| 3.2 Prompt security (S2) | **resolved** | P0.3 (see B4) |
+| 3.3 Backend parity (S1) | **resolved** | P0.4/P0.5/P0.6 (see B5) |
+| 3.4 Tool execution / stale DOM (S6) | **resolved** | P1.2: observation-bound refs, role+label fingerprint recheck in the execute scripts, out-of-scope refs denied before any script runs, stale → `denied` (8 tests). Extra-settle re-observe beat: open-runtime (needs simulator timing evidence) |
+| 3.5 Permission enforcement | **partial → resolved for listed gaps** | Cleartext block + injection scan landed (B4/B5). FLAG_SECURE/VisionGate and package denylist remain N/A by architecture (documented stance) |
+| 3.6 Approval lifecycle (S5) | **partial** | P1.1 id-bound notification twin; P1.4 lifecycle invariants (10 tests); audit `approved` now carries `observationId` + `action` (grant scope = screen hash + action line). Full Android `ActionFingerprint` claim() single-use TTL ledger: open-roadmap — the sequential loop plus DOM fingerprint binding covers the exposure the audit identified; a ledger becomes necessary when iOS grows parallel execution |
+| 3.7 Audit consistency (S3) | **partial** | P0.1 + iosProfile + approval evidence. Contract fields not produced on iOS (`rung`, `constraintsSent`, `requestHash`, `latenciesMs`, `relevance`, `policyExplain`, `packageName`): open-roadmap — each needs loop plumbing that the mission scoped out; `latenciesMs` analog exists as `lastLatencyMs` (backend metric, not yet audit-embedded) |
+| 3.8 Error handling | **resolved** | `.timedOut` reachable (180 s), taxonomy tests (`BackendParityTests`), constraint-rejection retry exists as the response-format fallback ladder |
+| 3.9 STOP/cancellation (S1-adjacent) | **resolved** | P0.6 + 5 STOP-timing tests; `INTERRUPTED` vs `STOPPED` distinction now exists at the persistence layer (P0.2 classification) — audit event for service-teardown remains N/A (no service on iOS) |
+| 3.10 Session continuity (B2) | **partial** | See B2 |
+
+### 11.3 Security findings (§6) and test plan (§9)
+
+- S1–S7 dispositions follow the rows above (S1→B5 resolved, S2→B4 resolved,
+  S3→B3 partial, S4→B7 resolved, S5→3.6 partial, S6→3.4 resolved, S7→resolved:
+  approval detail now shows the element label; `run_shortcut` input visible since
+  `935e2a8`).
+- Phase A (CI): implemented — `ios.yml` package tests + app compile, error
+  annotations re-emitted for API-readable failures.
+- Phase B (simulator): **still required** — app-compile builds for the simulator
+  destination but no simulator run has occurred in this repository.
+- Phase C (device): **device-required**, nothing claimed.
+- Phase D (endpoint matrix): request-shape parity is unit-pinned; live same-endpoint
+  runs remain open-runtime.
+- Phase E (security regression): automated by the new suites — `AuditPersistenceTests`,
+  `SessionContinuityTests`, `UntrustedContentTests`, `TransportPolicyTests`,
+  `BackendParityTests`, `StopTimingTests`, `NotificationApprovalTests`,
+  `ReferenceBindingTests`, `ConfirmRiskyActionsTests`, `ApprovalLifecycleTests`
+  (plus the pre-existing 89).
