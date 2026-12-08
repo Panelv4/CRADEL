@@ -1,0 +1,38 @@
+{
+  "contract": "cadel.action-schema",
+  "version": 1,
+  "source": "PhoneAgent/app/src/main/java/dev/phoneagent/actions/Action.kt + agent/PromptBuilder.kt ACTIONS block",
+  "outputRule": "The model replies with exactly ONE JSON object per step: {\"thought\":\"<short>\",\"action\":\"<name>\",\"params\":{...}} — no markdown, no prose.",
+  "actions": [
+    { "name": "tap_node", "params": { "node_id": "string" }, "terminal": false, "preferred": true,
+      "note": "Node ids come from the CURRENT SCREEN list only; ids change when the screen changes." },
+    { "name": "tap", "params": { "x": "int", "y": "int" }, "terminal": false, "preferred": false,
+      "note": "Raw screen coordinates; in vision mode image pixels are rescaled by the runtime before policy." },
+    { "name": "swipe", "params": { "x1": "int", "y1": "int", "x2": "int", "y2": "int", "duration": "int?" }, "terminal": false },
+    { "name": "scroll", "params": { "direction": "up|down|left|right", "node_id": "string?" }, "terminal": false },
+    { "name": "type_text", "params": { "text": "string", "node_id": "string?" }, "terminal": false,
+      "note": "Never allowed while a password field is on screen (policy floor)." },
+    { "name": "press", "params": { "button": "back|home|recents|notifications|quick_settings|enter|lock" }, "terminal": false,
+      "note": "Android global actions. iOS adapter supports only scoped equivalents (own navigation) — capability-gated." },
+    { "name": "open_app", "params": { "app": "string" }, "terminal": false,
+      "note": "Android: package or label via launcher. iOS: URL-scheme best effort only (no install enumeration)." },
+    { "name": "open_url", "params": { "url": "string" }, "terminal": false,
+      "note": "http(s) only on both platforms (policy floor: url.scheme)." },
+    { "name": "wait", "params": { "ms": "int" }, "terminal": false },
+    { "name": "ask_user", "params": { "question": "string" }, "terminal": true, "outcome": "NeedsInput" },
+    { "name": "done", "params": { "summary": "string" }, "terminal": true, "outcome": "Success" },
+    { "name": "fail", "params": { "reason": "string" }, "terminal": true, "outcome": "Failed" },
+    { "name": "request_screenshot", "params": {}, "terminal": false,
+      "note": "Asks the runtime for a fresh capture on the NEXT observation; password/consent gates still apply." },
+    { "name": "read_file", "params": { "path": "string", "query": "string?" }, "terminal": false,
+      "note": "READ-ONLY inspection; path normalized, sensitive paths denied; result is untrusted data." }
+  ],
+  "iosExtensions": [
+    { "name": "run_shortcut", "params": { "name": "string", "input": "string?" }, "terminal": false, "platform": "ios",
+      "note": "Invokes a user-installed Shortcut. Capability-gated; headless semantics device-validated separately." },
+    { "name": "observe_screen", "params": {}, "terminal": false, "platform": "ios",
+      "note": "Requests a consent-based ScreenCaptureKit/ReplayKit frame for the next observation (iOS 27+ path; device validation required)." }
+  ],
+  "errorKinds": ["EMPTY", "TRUNCATED", "MALFORMED", "UNKNOWN", "MISSING_ACTION", "MISSING_FIELD", "UNSUPPORTED_ACTION", "INVALID_VALUE"],
+  "retryRule": "Kind-aware minimal correction, attempt-tagged; never resend the identical request after the same failure."
+}

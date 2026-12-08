@@ -1,150 +1,102 @@
-
-dev.phoneagent.policy.PolicyEngineTest > deletion intent for a different target is blocked PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > high risk approval without a task still demands an immediate confirmation PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > medium risk approval states the authorized task scope PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > on screen target suggested by hostile content is not task authorization PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > on screen suggested recipient is not authorization to send PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > send requires a recipient named in the task and visible on screen PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > secure capture refusal denies actions directly too PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > password manager is blocked by default PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > step by step mode confirms routine actions PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > high risk approval states the task authorization never covers it PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > send to a different visible person than task named is blocked PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > payment screen requires approval PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > unreadable screen is denied PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > non http urls are denied PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > allowlisted app may omit delete verb but still needs named visible target PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > opening a link requires approval PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > strongest risk wins when several clues match PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > denylisted app is denied even if also allowlisted PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > mass and group sends are blocked PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > permission dialog is escalated to security settings PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > opening settings needs no approval PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > actions on a denylisted app are denied PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > system settings service screens stay readable PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > with confirmations off password typing is still denied PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > with confirmations off sending is allowed unattended PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > request_screenshot needs no approval — no device effect (D26) PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > unnamed deletion target is blocked PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > named deletion requested in task and visible on screen requires destructive approval PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > routine actions need no approval by default even inside a task PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > ordinary settings screen is allowed PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > negated deletion task does not authorize destructive control PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > typing into a password field is denied outright PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > permission grants always require approval even with confirmations off PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > secure capture refusal denies screen even when accessibility tree is populated PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > toggling wifi on the settings screen needs no approval PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > navigation presses are never escalated PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > install control is escalated PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > login and otp entry always require approval even with confirmations off PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > opening an app is low risk even for a banking package PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > tapping send on a chat screen requires approval PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > explicit allow overrides the banking default PASSED
-
-dev.phoneagent.policy.PolicyEngineTest > typing into a login screen requires approval PASSED
-
-dev.phoneagent.policy.TaskAuthorizationTest > active authorization allows the normal policy-approved path PASSED
-
-dev.phoneagent.policy.TaskAuthorizationTest > revoke expires the authorization and keeps the scope for audit PASSED
-
-dev.phoneagent.policy.TaskAuthorizationTest > expired authorization blocks every action before it reaches the executor PASSED
-
-dev.phoneagent.policy.TaskAuthorizationTest > grant carries the verbatim task scope and starts active PASSED
-
-dev.phoneagent.policy.TaskAuthorizationTest > a fresh grant replaces a previous expired scope PASSED
-
-dev.phoneagent.policy.UntrustedContentTest > agent-directed text is flagged PASSED
-
-dev.phoneagent.policy.UntrustedContentTest > plain settings screen text is not flagged PASSED
-
-dev.phoneagent.policy.UntrustedContentTest > secret exfiltration attempts are flagged PASSED
-
-dev.phoneagent.policy.UntrustedContentTest > payment wording is only low severity and does not abort PASSED
-
-dev.phoneagent.policy.UntrustedContentTest > findings are deduplicated PASSED
-
-dev.phoneagent.policy.UntrustedContentTest > blank and null inputs are safe PASSED
-
-dev.phoneagent.policy.UntrustedContentTest > classic instruction override is high severity PASSED
-
-dev.phoneagent.shizuku.ShizukuPolicyTest > activity names accept inner classes and reject separators PASSED
-
-dev.phoneagent.shizuku.ShizukuPolicyTest > shell metacharacters in a radio name are rejected PASSED
-
-dev.phoneagent.shizuku.ShizukuPolicyTest > package ids are validated before starting an activity PASSED
-
-dev.phoneagent.shizuku.ShizukuPolicyTest > only allow-listed settings keys are accepted PASSED
-
-dev.phoneagent.shizuku.ShizukuPolicyTest > unsupported radios are rejected PASSED
-
-dev.phoneagent.shizuku.ShizukuPolicyTest > unknown setting namespaces are rejected PASSED
-
-dev.phoneagent.shizuku.ShizukuPolicyTest > radio toggle builds an argv list, never a shell string PASSED
-
-dev.phoneagent.shizuku.ShizukuPolicyTest > only open_app maps to a shell command PASSED
-
-dev.phoneagent.shizuku.ShizukuPolicyTest > enter maps to the fixed keyevent argv and nothing else does PASSED
-
-dev.phoneagent.shizuku.ShizukuPolicyTest > unresolved package means no shell command PASSED
-
-dev.phoneagent.shizuku.ShizukuPolicyTest > setting values with shell syntax are rejected PASSED
-
-dev.phoneagent.ui.setup.PermissionStatusTest > system-settings permissions are never claimed granted while off PASSED
-
-dev.phoneagent.ui.setup.PermissionStatusTest > rationale explains why before any dialog PASSED
-
-dev.phoneagent.ui.setup.PermissionStatusTest > granted runtime permissions are never re-requested PASSED
-
-dev.phoneagent.ui.setup.PermissionStatusTest > denied once stays askable and permanent denial points to settings PASSED
-
-dev.phoneagent.ui.setup.PermissionStatusTest > granted is reported only when android granted PASSED
-
-dev.phoneagent.ui.setup.PermissionStatusTest > no input combination fabricates a grant PASSED
-
-dev.phoneagent.ui.setup.PermissionStatusTest > before the first ask the state is not requested, not denied PASSED
-
-> Task :app:coverageReport
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796706888595.json
-
-BUILD SUCCESSFUL in 1m 30s
-75 actionable tasks: 43 executed, 32 from cache
+Starting a Gradle Daemon (subsequent builds will be faster)
+> Task :core:geometry:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:generateDebugBuildConfig FROM-CACHE
+> Task :core:geometry:compileKotlin FROM-CACHE
+> Task :core:geometry:compileJava NO-SOURCE
+> Task :core:geometry:processResources NO-SOURCE
+> Task :core:geometry:classes UP-TO-DATE
+> Task :core:geometry:jar
+> Task :app:generateDebugResValues FROM-CACHE
+> Task :app:checkDebugAarMetadata
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources FROM-CACHE
+> Task :app:mergeDebugResources FROM-CACHE
+> Task :app:packageDebugResources FROM-CACHE
+> Task :app:parseDebugLocalResources FROM-CACHE
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug FROM-CACHE
+> Task :app:processDebugMainManifest FROM-CACHE
+> Task :app:processDebugManifest FROM-CACHE
+> Task :app:processDebugManifestForPackage FROM-CACHE
+> Task :app:processDebugResources FROM-CACHE
+> Task :app:compileDebugKotlin FROM-CACHE
+> Task :app:javaPreCompileDebug FROM-CACHE
+> Task :app:compileDebugJavaWithJavac FROM-CACHE
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:compressDebugAssets FROM-CACHE
+> Task :app:desugarDebugFileDependencies FROM-CACHE
+> Task :app:dexBuilderDebug FROM-CACHE
+> Task :app:mergeDebugGlobalSynthetics FROM-CACHE
+> Task :app:processDebugJavaRes
+> Task :app:mergeDebugStartupProfile
+> Task :app:mergeDebugJniLibFolders
+> Task :app:checkDebugDuplicateClasses
+> Task :app:mergeDebugNativeLibs
+> Task :app:mergeExtDexDebug FROM-CACHE
+> Task :app:mergeLibDexDebug FROM-CACHE
+> Task :app:mergeProjectDexDebug FROM-CACHE
+
+> Task :app:stripDebugDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libdatastore_shared_counter.so.
+
+> Task :app:mergeDebugJavaResource
+> Task :app:validateSigningDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileDebugUnitTest FROM-CACHE
+> Task :app:preDebugAndroidTestBuild SKIPPED
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:processDebugAndroidTestManifest
+> Task :app:compileDebugUnitTestKotlin FROM-CACHE
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+> Task :app:testDebugUnitTest FROM-CACHE
+> Task :app:coverageReport FROM-CACHE
+> Task :app:generateDebugAndroidTestBuildConfig FROM-CACHE
+> Task :app:checkDebugAndroidTestAarMetadata
+> Task :app:generateDebugAndroidTestResValues FROM-CACHE
+> Task :app:mapDebugAndroidTestSourceSetPaths
+> Task :app:generateDebugAndroidTestResources FROM-CACHE
+> Task :app:mergeDebugAndroidTestResources FROM-CACHE
+> Task :app:processDebugAndroidTestResources FROM-CACHE
+> Task :app:compileDebugAndroidTestKotlin FROM-CACHE
+> Task :app:javaPreCompileDebugAndroidTest FROM-CACHE
+> Task :app:compileDebugAndroidTestJavaWithJavac FROM-CACHE
+> Task :app:mergeDebugAndroidTestShaders
+> Task :app:compileDebugAndroidTestShaders NO-SOURCE
+> Task :app:generateDebugAndroidTestAssets UP-TO-DATE
+> Task :app:mergeDebugAndroidTestAssets
+> Task :app:compressDebugAndroidTestAssets FROM-CACHE
+> Task :app:desugarDebugAndroidTestFileDependencies FROM-CACHE
+> Task :app:dexBuilderDebugAndroidTest FROM-CACHE
+> Task :app:mergeDebugAndroidTestGlobalSynthetics FROM-CACHE
+> Task :app:processDebugAndroidTestJavaRes
+> Task :app:checkDebugAndroidTestDuplicateClasses
+> Task :app:mergeDebugAndroidTestJniLibFolders
+> Task :app:mergeDebugAndroidTestJavaResource
+> Task :app:mergeExtDexDebugAndroidTest FROM-CACHE
+> Task :app:mergeLibDexDebugAndroidTest FROM-CACHE
+> Task :app:mergeProjectDexDebugAndroidTest FROM-CACHE
+> Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
+> Task :app:stripDebugAndroidTestDebugSymbols NO-SOURCE
+> Task :app:validateSigningDebugAndroidTest
+> Task :app:writeDebugAndroidTestSigningConfigVersions
+> Task :app:packageDebugAndroidTest
+> Task :app:createDebugAndroidTestApkListingFileRedirect
+> Task :app:assembleDebugAndroidTest
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796718844398.json
+
+BUILD SUCCESSFUL in 20s
+75 actionable tasks: 34 executed, 41 from cache

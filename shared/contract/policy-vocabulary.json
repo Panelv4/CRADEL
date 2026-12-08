@@ -1,0 +1,52 @@
+{
+  "contract": "cadel.policy-vocabulary",
+  "version": 1,
+  "source": "PhoneAgent/app/src/main/java/dev/phoneagent/policy/PolicyModels.kt + PolicyEngine.kt",
+  "decisions": {
+    "action": ["Allow", "RequireApproval", "Deny"],
+    "screen": ["Allow", "Deny"]
+  },
+  "riskTiers": ["LOW", "MEDIUM", "HIGH"],
+  "riskClasses": [
+    { "name": "BENIGN", "rank": 0, "tier": "LOW" },
+    { "name": "AUTH", "rank": 1, "tier": "MEDIUM" },
+    { "name": "FINANCIAL", "rank": 2, "tier": "HIGH" },
+    { "name": "SECURITY_SETTINGS", "rank": 3, "tier": "HIGH" },
+    { "name": "SENSITIVE", "rank": 4, "tier": "HIGH" }
+  ],
+  "decisionLabels": ["allow", "deny", "approval:pending", "approval:granted", "approval:denied", "cancelled", "auth-expired", "no-screen", "deny-screen", "dry-run", "end"],
+  "approvalStates": ["PENDING", "GRANTED", "DENIED", "EXPIRED"],
+  "approvalSources": ["user", "autopilot"],
+  "ruleIds": [
+    "app.denylist",
+    "auth.password-field",
+    "url.scheme",
+    "screen.secure-capture",
+    "read.invalid-path",
+    "read.sensitive-path",
+    "read.allow",
+    "screen.financial-category",
+    "screen.security-category",
+    "send.group-mass",
+    "send.recipient-required",
+    "routine.allow",
+    "routine.step-by-step",
+    "<escalation-rule>.confirm-off"
+  ],
+  "floors": [
+    "Deny-listed apps: no actions, ever.",
+    "Password fields: never read, never typed into.",
+    "Secure-capture failure: no action allowed on that screen.",
+    "Non-http(s) URLs are denied.",
+    "read_file: normalized absolute paths only; sensitive paths denied.",
+    "Group/broadcast/multi-recipient sends denied; single recipient must be named in the task and visible on screen.",
+    "Destructive controls require destructive intent in the original task plus a visible named target.",
+    "Approvals default-DENY on timeout, dismissal, or process death (120s on Android).",
+    "Task authorization expires at run exit; no action may execute without a live scope.",
+    "STOP is checked before AND after execution and cancels pending approvals."
+  ],
+  "iosNotes": [
+    "The floors above are carried to iOS unchanged in meaning; the surfaces they guard differ (own-app UI, WKWebView DOM, URL launches).",
+    "Autopilot trust mode has NO iOS equivalent and is not implemented."
+  ]
+}

@@ -1,0 +1,63 @@
+name: iOS
+
+# Mirrors build.yml triggers. macOS runners are the only Swift toolchain available to
+# this repository, so iOS code is validated here: package unit tests (contract, loop,
+# policy, approvals, STOP, audit, wire) and — once present — the app compile.
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  package-tests:
+    name: CRADELKit swift test (macOS runner)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show toolchain
+        run: swift --version
+      - name: Run package tests
+        # Errors are re-emitted as ::error annotations so they are readable through
+        # the GitHub API even when the log CDN is unreachable from the sandbox.
+        run: |
+          set -o pipefail
+          swift test --package-path ios/Packages/CRADELKit 2>&1 | tee /tmp/swift-test.log || {
+            echo "::error::CRADELKit swift test failed"
+            grep -E "error:" /tmp/swift-test.log | head -60 | while IFS= read -r line; do
+              printf '::error::%s\n' "$line"
+            done
+            grep -E "error: -\[|XCTAssertEqual failed|XCTAssertTrue failed|failed \(" /tmp/swift-test.log | tail -40 | while IFS= read -r line; do
+              printf '::error::%s\n' "$line"
+            done
+            exit 1
+          }
+
+  app-compile:
+    name: CRADELApp xcodebuild (iOS Simulator)
+    runs-on: macos-15
+    needs: package-tests
+    steps:
+      - uses: actions/checkout@v4
+      # hashFiles is only valid in step-level conditions — guarded until the
+      # XcodeGen spec lands (Checkpoint 4, second commit).
+      - name: Generate Xcode project
+        if: hashFiles('ios/project.yml') != ''
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
+          cd ios && xcodegen
+      - name: Build for iOS Simulator (no signing)
+        if: hashFiles('ios/project.yml') != ''
+        run: |
+          set -o pipefail
+          cd ios
+          xcodebuild -project CRADELApp.xcodeproj -scheme CRADELApp \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee /tmp/xcodebuild.log || {
+            echo "::error::CRADELApp xcodebuild failed"
+            grep -E "error:|fatal error:" /tmp/xcodebuild.log | head -60 | while IFS= read -r line; do
+              printf '::error::%s\n' "$line"
+            done
+            exit 1
+          }
+      - name: Note
+        if: hashFiles('ios/project.yml') == ''
+        run: echo "ios/project.yml not present yet — app compile skipped."
