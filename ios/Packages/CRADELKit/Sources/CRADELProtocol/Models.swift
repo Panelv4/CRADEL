@@ -250,8 +250,20 @@ public enum RunOutcome: Equatable, Sendable {
 }
 
 public enum RunStatus: String, Sendable {
-    case idle, running, awaitingModel, acting, recovering, awaitingApproval
-    case done, failed, stopped, timedOut, unverified, interrupted, awaitingInput
+    // Raw values are exactly the shared/contract/run-taxonomy.json spellings.
+    case idle = "IDLE"
+    case running = "RUNNING"
+    case awaitingModel = "AWAITING_MODEL"
+    case acting = "ACTING"
+    case recovering = "RECOVERING"
+    case awaitingApproval = "AWAITING_APPROVAL"
+    case done = "DONE"
+    case failed = "FAILED"
+    case stopped = "STOPPED"
+    case timedOut = "TIMED_OUT"
+    case unverified = "UNVERIFIED"
+    case interrupted = "INTERRUPTED"
+    case awaitingInput = "AWAITING_INPUT"
 }
 
 /// Mirrors Kotlin statusForOutcome, including Success→unverified when the last

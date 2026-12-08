@@ -73,7 +73,7 @@ final class DOMSurfaceTests: XCTestCase {
 
     func testTapExecutesScriptForRef() async throws {
         let backing = FakeBacking()
-        backing.next = "true"
+        backing.next = true
         let result = try await makeSurface(backing).execute(.tap(ref: "e3"))
         guard case .executed(let detail, _) = result else { return XCTFail("\(result)") }
         XCTAssertTrue(detail.contains("e3"))
@@ -90,7 +90,7 @@ final class DOMSurfaceTests: XCTestCase {
 
     func testTypeTextNeverTargetsPasswordFields() async throws {
         let backing = FakeBacking()
-        backing.next = "true"
+        backing.next = true
         _ = try await makeSurface(backing).execute(.typeText(ref: "e1", text: "hello"))
         XCTAssertTrue(backing.lastScript.contains("type === 'password'"),
                       "script itself must refuse password inputs")
