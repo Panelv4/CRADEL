@@ -34,7 +34,7 @@ public final class WKScriptBacking: DOMBackingView, @unchecked Sendable {
                 }
             }
             if Thread.isMainThread { work() }
-            else { DispatchQueue.main.async(work) }
+            else { DispatchQueue.main.async(execute: work) }
         }
     }
 }

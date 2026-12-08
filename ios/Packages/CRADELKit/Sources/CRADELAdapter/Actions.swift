@@ -26,7 +26,7 @@ public struct SystemURLLauncher: URLLaunching {
                 }
             }
             if Thread.isMainThread { work() }
-            else { DispatchQueue.main.async(work) }
+            else { DispatchQueue.main.async(execute: work) }
         }
         #elseif os(macOS)
         // macOS path exists only so the type compiles for `swift test` on CI.
