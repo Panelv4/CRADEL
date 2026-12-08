@@ -110,17 +110,33 @@ public final class ApprovalCoordinator: ApprovalAuthorizing, @unchecked Sendable
 
 // MARK: - AuditLog
 
-/// Append-only audit. Every event is sequenced per session; the file sink mirrors the
-/// Android JSONL posture (one JSON object per line, no console logging of payloads).
+/// Append-only audit sink. Every event is sequenced per session; production passes a
+/// file URL so events also reach `Documents/audit/audit-yyyy-MM-dd.jsonl` (Android
+/// naming parity). The in-memory array remains the immediate source of truth for the
+/// UI; disk writes are best-effort but their failures are COUNTED AND EXPOSED — the
+/// app must never pretend events were saved when they were not.
 public actor AuditLog: AuditSink {
     public private(set) var events: [AuditEvent] = []
     private let sessionID: String
     private let fileURL: URL?
     private var seq = 0
+    private var writeFailures = 0
+    private var lastWriteError: String?
 
     public init(sessionID: String, fileURL: URL? = nil) {
         self.sessionID = sessionID
         self.fileURL = fileURL
+        if let fileURL {
+            // Prepare the directory eagerly so a bad location is visible immediately.
+            let dir = fileURL.deletingLastPathComponent()
+            do {
+                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            } catch {
+                writeFailures += 1
+                lastWriteError = AuditStoreError.cannotPrepare(
+                    "cannot create \(dir.path): \(error.localizedDescription)").description
+            }
+        }
     }
 
     public func append(_ event: AuditEvent) async {
@@ -132,31 +148,37 @@ public actor AuditLog: AuditSink {
         }
         events.append(e)
         guard let fileURL else { return }
-        let line = Self.encode(e) + "\n"
-        if let data = line.data(using: .utf8) {
-            if !FileManager.default.fileExists(atPath: fileURL.path) {
-                FileManager.default.createFile(atPath: fileURL.path, contents: data)
-            } else if let handle = try? FileHandle(forWritingTo: fileURL) {
+        writeLine(JSONLAuditCodec.line(for: e), to: fileURL)
+    }
+
+    private func writeLine(_ line: String, to url: URL) {
+        let data = Data((line + "\n").utf8)
+        do {
+            if !FileManager.default.fileExists(atPath: url.path) {
+                guard FileManager.default.createFile(atPath: url.path, contents: data) else {
+                    throw AuditStoreError.cannotWrite("createFile returned false")
+                }
+            } else {
+                let handle = try FileHandle(forWritingTo: url)
                 defer { try? handle.close() }
-                _ = try? handle.seekToEnd()
-                try? handle.write(contentsOf: data)
+                try handle.seekToEnd()
+                try handle.write(contentsOf: data)
             }
+        } catch {
+            writeFailures += 1
+            lastWriteError = AuditStoreError.cannotWrite(error.localizedDescription).description
         }
     }
 
     public func snapshot() -> [AuditEvent] { events }
 
+    /// Persistence health for the Settings screen: a non-zero count means the audit
+    /// trail is incomplete and the user is told so.
+    public func diagnostics() -> (events: Int, writeFailures: Int, lastError: String?) {
+        (events.count, writeFailures, lastWriteError)
+    }
+
     public static func encode(_ e: AuditEvent) -> String {
-        let formatter = ISO8601DateFormatter()
-        var obj: [String: Any] = [
-            "seq": e.seq,
-            "timestamp": formatter.string(from: e.at),
-            "runId": e.sessionID,
-            "step": e.step,
-            "kind": e.kind.rawValue,
-        ]
-        for (k, v) in e.payload { obj[k] = v }
-        let data = (try? JSONSerialization.data(withJSONObject: obj, options: [.sortedKeys])) ?? Data()
-        return String(data: data, encoding: .utf8) ?? "{}"
+        JSONLAuditCodec.line(for: e)
     }
 }

@@ -8,6 +8,7 @@ struct SettingsView: View {
     @State private var keyInput = ""
     @State private var testStatus = ""
     @State private var testing = false
+    @State private var auditHealth = "checking…"
 
     var body: some View {
         Form {
@@ -67,6 +68,11 @@ struct SettingsView: View {
             }
 
             Section("Audit") {
+                LabeledContent("Storage health") {
+                    Text(auditHealth)
+                        .font(.caption)
+                        .foregroundStyle(auditHealth.hasPrefix("⚠") ? .red : .secondary)
+                }
                 Button("Export audit log (JSONL)") {
                     Task {
                         let json = await session.exportAudit()
@@ -89,5 +95,13 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("Settings")
+        .task {
+            let d = await session.auditDiagnostics()
+            if d.writeFailures > 0 {
+                auditHealth = "⚠ \(d.writeFailures) write failure(s): \(d.lastError ?? "unknown") — events may be missing from disk"
+            } else {
+                auditHealth = "ok — \(d.events) event(s) this session, appended to disk"
+            }
+        }
     }
 }

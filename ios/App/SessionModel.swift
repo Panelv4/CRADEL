@@ -81,7 +81,18 @@ final class SessionModel: ObservableObject {
 
     let settings: SettingsStore
     let stop = StopStore()
-    let audit = AuditLog(sessionID: UUID().uuidString.prefix(8).description)
+    /// P0.1: production audit destination — append-only JSONL in Documents/audit/,
+    /// never truncated, one file per day, shared with previous sessions.
+    let audit: AuditLog = AuditLog(
+        sessionID: UUID().uuidString.prefix(8).description,
+        fileURL: SessionModel.auditFileURL()
+    )
+
+    static func auditFileURL() -> URL? {
+        guard let docs = FileManager.default.urls(for: .documentDirectory,
+                                                  in: .userDomainMask).first else { return nil }
+        return AuditFileDestination.dailyFile(root: docs)
+    }
 
     private var approvalResume: CheckedContinuation<Bool, Never>?
     private var runTask: Task<Void, Never>?
@@ -265,10 +276,22 @@ final class SessionModel: ObservableObject {
         cont.resume(returning: granted)
     }
 
-    // MARK: audit export
+    // MARK: audit export / inspection (reads DISK, so past sessions are included)
 
     func exportAudit() async -> String {
+        if let docs = FileManager.default.urls(for: .documentDirectory,
+                                               in: .userDomainMask).first {
+            let (fromDisk, skipped) = AuditInspection.readAll(root: docs)
+            if !fromDisk.isEmpty {
+                return fromDisk.map(AuditLog.encode).joined(separator: "\n")
+                    + (skipped > 0 ? "\n<!-- skipped \(skipped) malformed line(s) -->" : "")
+            }
+        }
         let events = await audit.snapshot()
         return events.map(AuditLog.encode).joined(separator: "\n")
+    }
+
+    func auditDiagnostics() async -> (events: Int, writeFailures: Int, lastError: String?) {
+        await audit.diagnostics()
     }
 }

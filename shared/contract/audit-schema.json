@@ -4,45 +4,158 @@
   "source": "PhoneAgent/app/src/main/java/dev/phoneagent/data/AuditLog.kt (Entry)",
   "storage": "Append-only JSONL, one line per event, chronological; never logged to logcat/console in production.",
   "fields": {
-    "timestamp": { "type": "long", "required": true },
-    "runId": { "type": "string", "required": true },
-    "step": { "type": "int", "required": true },
-    "packageName": { "type": "string?" },
-    "thought": { "type": "string?" },
-    "action": { "type": "string", "required": true },
-    "result": { "type": "string", "required": true },
-    "screenChanged": { "type": "boolean", "required": true },
-    "decision": { "type": "string", "required": true, "note": "see policy-vocabulary.decisionLabels" },
-    "risk": { "type": "string?" },
-    "approval": { "type": "string?" },
-    "rawModelOutput": { "type": "string?" },
-    "parsedJson": { "type": "string?" },
-    "finishReason": { "type": "string?" },
-    "constraintsSent": { "type": "boolean?" },
-    "rung": { "type": "string?", "note": "prompt_only | json_schema | grammar | grammar+json_schema | tools" },
-    "policyDecision": { "type": "string?" },
-    "relevance": { "type": "string?", "note": "on_task | off_task | neutral" },
-    "policyExplain": { "type": "string?", "note": "structured JSON: action/target/rule/category/decision/reason" },
-    "contextContractTokens": { "type": "int?" },
-    "executionStarted": { "type": "boolean?", "note": "true only when execution actually began" },
-    "settled": { "type": "boolean?", "note": "post-action observation obtained" },
-    "verified": { "type": "boolean?", "note": "observation proved an effect — never inferred from the proposal" },
-    "retryOf": { "type": "int?" },
-    "attemptRetries": { "type": "int?" },
-    "budgetMs": { "type": "long?" },
-    "latenciesMs": { "type": "map<string,long>?" },
-    "requestHash": { "type": "string?", "note": "sha-256 prefix (16 hex) of request body — never the body" },
-    "requestChars": { "type": "int?" },
-    "requestBodyRedacted": { "type": "string?" },
-    "providerId": { "type": "string?" },
-    "providerKind": { "type": "string?", "note": "LOCAL | CLOUD" },
-    "visionConsent": { "type": "boolean?" }
+    "timestamp": {
+      "type": "long",
+      "required": true
+    },
+    "runId": {
+      "type": "string",
+      "required": true
+    },
+    "step": {
+      "type": "int",
+      "required": true
+    },
+    "packageName": {
+      "type": "string?"
+    },
+    "thought": {
+      "type": "string?"
+    },
+    "action": {
+      "type": "string",
+      "required": true
+    },
+    "result": {
+      "type": "string",
+      "required": true
+    },
+    "screenChanged": {
+      "type": "boolean",
+      "required": true
+    },
+    "decision": {
+      "type": "string",
+      "required": true,
+      "note": "see policy-vocabulary.decisionLabels"
+    },
+    "risk": {
+      "type": "string?"
+    },
+    "approval": {
+      "type": "string?"
+    },
+    "rawModelOutput": {
+      "type": "string?"
+    },
+    "parsedJson": {
+      "type": "string?"
+    },
+    "finishReason": {
+      "type": "string?"
+    },
+    "constraintsSent": {
+      "type": "boolean?"
+    },
+    "rung": {
+      "type": "string?",
+      "note": "prompt_only | json_schema | grammar | grammar+json_schema | tools"
+    },
+    "policyDecision": {
+      "type": "string?"
+    },
+    "relevance": {
+      "type": "string?",
+      "note": "on_task | off_task | neutral"
+    },
+    "policyExplain": {
+      "type": "string?",
+      "note": "structured JSON: action/target/rule/category/decision/reason"
+    },
+    "contextContractTokens": {
+      "type": "int?"
+    },
+    "executionStarted": {
+      "type": "boolean?",
+      "note": "true only when execution actually began"
+    },
+    "settled": {
+      "type": "boolean?",
+      "note": "post-action observation obtained"
+    },
+    "verified": {
+      "type": "boolean?",
+      "note": "observation proved an effect \u2014 never inferred from the proposal"
+    },
+    "retryOf": {
+      "type": "int?"
+    },
+    "attemptRetries": {
+      "type": "int?"
+    },
+    "budgetMs": {
+      "type": "long?"
+    },
+    "latenciesMs": {
+      "type": "map<string,long>?"
+    },
+    "requestHash": {
+      "type": "string?",
+      "note": "sha-256 prefix (16 hex) of request body \u2014 never the body"
+    },
+    "requestChars": {
+      "type": "int?"
+    },
+    "requestBodyRedacted": {
+      "type": "string?"
+    },
+    "providerId": {
+      "type": "string?"
+    },
+    "providerKind": {
+      "type": "string?",
+      "note": "LOCAL | CLOUD"
+    },
+    "visionConsent": {
+      "type": "boolean?"
+    }
   },
   "invariants": [
     "verified=true requires a post-action observation (settled=true).",
     "executionStarted=true requires a policy decision that was not Deny.",
     "An approval field is present only when an approval step actually happened; the runner is the authority.",
-    "iOS extension: each user-visible lifecycle transition is also emitted as an explicit event kind — observed / assumed / proposed / approved / denied / executed / failed / verified / stopped — so no surface can present a proposal as an execution."
+    "iOS extension: each user-visible lifecycle transition is also emitted as an explicit event kind \u2014 observed / assumed / proposed / approved / denied / executed / failed / verified / stopped \u2014 so no surface can present a proposal as an execution."
   ],
-  "iosEventKinds": ["session_start", "observed", "assumed", "proposed", "approved", "denied", "executed", "failed", "verified", "stopped", "error", "session_end"]
+  "iosEventKinds": [
+    "session_start",
+    "observed",
+    "assumed",
+    "proposed",
+    "approved",
+    "denied",
+    "executed",
+    "failed",
+    "verified",
+    "stopped",
+    "error",
+    "session_end"
+  ],
+  "iosProfile": {
+    "note": "iOS writes one JSON object per line to Documents/audit/audit-yyyy-MM-dd.jsonl (append-only, never truncated; reader skips crash-truncated lines and counts them). Additive profile: same shared key names as the Android Entry (timestamp/runId/step), plus seq + kind + flat payload keys. Defined during P0.1 remediation; Android format unchanged.",
+    "lineKeys": [
+      "seq",
+      "timestamp",
+      "runId",
+      "step",
+      "kind",
+      "<payload keys flattened>"
+    ],
+    "timestampFormat": "ISO8601 with internet date time",
+    "redaction": "payload keys matching api_key/authorization/token/password/secret/credential/cookie/session_id and values containing Bearer tokens or sk- keys are replaced with '[redacted]' before any write",
+    "integrity": [
+      "seq gap-free per runId within a file",
+      "malformed lines skipped and counted on read",
+      "storage failures surfaced via AuditLog.diagnostics()"
+    ]
+  }
 }
