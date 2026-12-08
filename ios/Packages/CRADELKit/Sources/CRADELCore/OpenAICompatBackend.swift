@@ -159,6 +159,7 @@ public final class OpenAICompatBackend: ModelBackend, @unchecked Sendable {
         request.httpMethod = "POST"
         request.timeoutInterval = config.timeoutSeconds
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let key = config.apiKey, !key.isEmpty {
             request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         }

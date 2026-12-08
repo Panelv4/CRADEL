@@ -251,8 +251,10 @@ public final class AgentLoop: @unchecked Sendable {
                     await emit(.stopped, step: stepIndex, ["at": "pre-approval"])
                     return .stoppedByUser
                 }
-                let granted = await approvals.request(risk: risk, reason: reason,
-                                                      actionDescription: action.describe)
+                let granted = await approvals.request(
+                    risk: risk, reason: reason,
+                    actionDescription: Self.groundedDescription(action,
+                                                               observation: observation))
                 if stop.isStopRequested {
                     await emit(.stopped, step: stepIndex, ["at": "approval"])
                     return .stoppedByUser
@@ -418,6 +420,25 @@ public final class AgentLoop: @unchecked Sendable {
                                                    changed: s.verified == true))
         }
         return lines
+    }
+
+    /// Approval detail a human can act on: the element's LABEL as seen in the
+    /// observation, e.g. `tap "Submit" (e3)` — not just the opaque ref (audit S7).
+    static func groundedDescription(_ action: AgentAction,
+                                    observation: ScreenObservation) -> String {
+        switch action {
+        case .tap(let ref):
+            if let el = observation.elements.first(where: { $0.ref == ref }) {
+                return "tap \"\(el.label.truncated(40))\" (\(ref))"
+            }
+        case .typeText(let ref, _):
+            if let el = observation.elements.first(where: { $0.ref == ref }) {
+                return "type into \"\(el.label.truncated(40))\" (\(ref))"
+            }
+        default:
+            break
+        }
+        return action.describe
     }
 
     private func emit(_ kind: AuditEventKind, step: Int, _ payload: [String: String]) async {
