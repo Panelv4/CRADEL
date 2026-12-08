@@ -22,16 +22,21 @@ jobs:
     name: CRADELApp xcodebuild (iOS Simulator)
     runs-on: macos-15
     needs: package-tests
-    # Skipped until the XcodeGen spec lands (Checkpoint 4, second commit).
-    if: hashFiles('ios/project.yml') != ''
     steps:
       - uses: actions/checkout@v4
+      # hashFiles is only valid in step-level conditions — guarded until the
+      # XcodeGen spec lands (Checkpoint 4, second commit).
       - name: Generate Xcode project
+        if: hashFiles('ios/project.yml') != ''
         run: |
           if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
           cd ios && xcodegen
       - name: Build for iOS Simulator (no signing)
+        if: hashFiles('ios/project.yml') != ''
         run: |
           cd ios && xcodebuild -project CRADELApp.xcodeproj -scheme CRADELApp \
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO build
+      - name: Note
+        if: hashFiles('ios/project.yml') == ''
+        run: echo "ios/project.yml not present yet — app compile skipped."
