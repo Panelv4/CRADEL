@@ -99,7 +99,9 @@ final class LoopTests: XCTestCase {
         XCTAssertEqual(outcome, .stoppedByUser)
         XCTAssertEqual(surface.observeCount, 0)
         let seq = await kinds(log)
-        XCTAssertEqual(seq, [.sessionStart, .sessionEnd])
+        // P0.6: the honored stop is now audited (at: loop-top) before sessionEnd —
+        // a stop that never observes must still leave a record of WHERE it stopped.
+        XCTAssertEqual(seq, [.sessionStart, .stopped, .sessionEnd])
     }
 
     func testStopDuringApprovalCancelsAndDenies() async throws {
