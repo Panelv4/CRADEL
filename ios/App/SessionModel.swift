@@ -150,10 +150,10 @@ final class SessionModel: ObservableObject {
     private func friendlyModelMessage(_ failure: LlmFailure) -> String {
         var base = failure.message
         if case .http(let code, _) = failure, code == 404 {
-            base += "\\n\\nCheck Settings → model name and endpoint URL."
+            base += "\n\nCheck Settings → model name and endpoint URL."
         }
         if case .policyBlocked = failure {
-            base += "\\n\\nSettings → Local-only must be OFF for hosted models."
+            base += "\n\nSettings → Local-only must be OFF for hosted models."
         }
         return base
     }
@@ -203,31 +203,31 @@ final class SessionModel: ObservableObject {
         self.steps = recorded
         self.isBusy = false
         self.pendingApproval = nil
-        if let resume = approvalResume { approvalResume = nil; resume(returning: false) }
+        if let cont = approvalResume { approvalResume = nil; cont.resume(returning: false) }
         switch outcome {
         case .success(let summary):
             runStatus = statusForOutcome(outcome, lastStepVerified: recorded.last?.verified)
-            runOutcome = "✅ Done — \\(summary)"
-            chat.append(ChatItem(kind: .assistant, text: "Task complete: \\(summary)"))
+            runOutcome = "✅ Done — \(summary)"
+            chat.append(ChatItem(kind: .assistant, text: "Task complete: \(summary)"))
         case .needsInput(let question):
             runStatus = .awaitingInput
             runOutcome = "⏸ Waiting for your input"
-            chat.append(ChatItem(kind: .assistant, text: "The task needs your input: \\(question)"))
+            chat.append(ChatItem(kind: .assistant, text: "The task needs your input: \(question)"))
         case .stoppedByUser:
             runStatus = .stopped
             runOutcome = "🛑 Stopped by user"
             chat.append(ChatItem(kind: .notice, text: "Run stopped."))
         case .failed(let reason):
             runStatus = .failed
-            runOutcome = "❌ Failed — \\(reason)"
+            runOutcome = "❌ Failed — \(reason)"
             chat.append(ChatItem(kind: .error, text: reason))
         case .aborted(let reason):
             runStatus = .failed
-            runOutcome = "❌ Aborted — \\(reason)"
+            runOutcome = "❌ Aborted — \(reason)"
             chat.append(ChatItem(kind: .error, text: reason))
         case .timedOut(let reason):
             runStatus = .timedOut
-            runOutcome = "⏱ \\(reason)"
+            runOutcome = "⏱ \(reason)"
             chat.append(ChatItem(kind: .error, text: reason))
         }
     }
@@ -235,10 +235,10 @@ final class SessionModel: ObservableObject {
     func stopRun() {
         stop.requestStop()
         // Unstick a waiting sheet immediately (coordinator also denies on STOP).
-        if let resume = approvalResume {
+        if let cont = approvalResume {
             approvalResume = nil
             pendingApproval = nil
-            resume(returning: false)
+            cont.resume(returning: false)
         }
     }
 
@@ -259,16 +259,16 @@ final class SessionModel: ObservableObject {
     }
 
     func resolveApproval(_ granted: Bool) {
-        guard let resume = approvalResume else { return }
+        guard let cont = approvalResume else { return }
         approvalResume = nil
         pendingApproval = nil
-        resume(returning: granted)
+        cont.resume(returning: granted)
     }
 
     // MARK: audit export
 
     func exportAudit() async -> String {
         let events = await audit.snapshot()
-        return events.map(AuditLog.encode).joined(separator: "\\n")
+        return events.map(AuditLog.encode).joined(separator: "\n")
     }
 }
