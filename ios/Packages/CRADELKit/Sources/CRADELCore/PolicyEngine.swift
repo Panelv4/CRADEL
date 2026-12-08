@@ -78,11 +78,34 @@ public struct PolicyEngine: PolicyEvaluating, Sendable {
             if let missing = surfaceCapabilityReason(observation) {
                 return .deny(reason: missing, rule: "capability.missing")
             }
+            // P1.3: same deterministic grounding for typing (floors above still hold
+            // with confirmations OFF — this only ADDS confirmations when ON).
+            if config.confirmRiskyActions {
+                let risk = RiskGrounder.ground(action: action, observation: observation)
+                if risk != .benign {
+                    return .requireApproval(
+                        risk: risk,
+                        reason: "The model proposes \(action.truncatedDescribe) — grounded as \(risk.rawValue) risk.",
+                        rule: "escalation.grounded")
+                }
+            }
             return touchDecision(rule: "routine.type")
 
         case .tap, .scroll:
             if let missing = surfaceCapabilityReason(observation) {
                 return .deny(reason: missing, rule: "capability.missing")
+            }
+            // P1.3: confirmRiskyActions is real — grounded non-benign proposals ask
+            // for approval when confirmations are ON; OFF restores routine-touch
+            // behavior. Floors above already applied and are unaffected either way.
+            if config.confirmRiskyActions {
+                let risk = RiskGrounder.ground(action: action, observation: observation)
+                if risk != .benign {
+                    return .requireApproval(
+                        risk: risk,
+                        reason: "The model proposes \(action.truncatedDescribe) — grounded as \(risk.rawValue) risk.",
+                        rule: "escalation.grounded")
+                }
             }
             return touchDecision(rule: "routine.touch")
 
@@ -139,6 +162,11 @@ public struct PolicyEngine: PolicyEvaluating, Sendable {
 }
 
 extension AgentAction {
+    /// Short, safe description for approval reasons.
+    public var truncatedDescribe: String {
+        String(describe.prefix(120))
+    }
+
     /// URL for openURL actions (safe accessor used by policy + adapter).
     public var urlString: String {
         if case .openURL(let u) = self { return u }
