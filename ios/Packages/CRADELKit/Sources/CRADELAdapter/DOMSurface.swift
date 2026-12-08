@@ -74,7 +74,7 @@ public final class DOMSurface: AgentSurface, @unchecked Sendable {
     private func bind(_ elements: [UIElement]) {
         lock.lock(); defer { lock.unlock() }
         boundFingerprints = Dictionary(uniqueKeysWithValues: elements.map {
-            ($0.ref, fingerprint(role: $0.role, label: $0.label))
+            ($0.ref, DOMSurface.fingerprint(role: $0.role, label: $0.label))
         })
         boundCount = elements.count
     }
