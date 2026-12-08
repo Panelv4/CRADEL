@@ -78,9 +78,12 @@ final class AuditPersistenceTests: XCTestCase {
         // Simulate a crash: a truncated line and foreign garbage appended after.
         var handle = try FileHandle(forWritingTo: dailyFile())
         try handle.seekToEnd()
+        // Trailing newline matters: without it the next append would glue itself to
+        // the garbage line, which is a different (also valid) failure mode to cover.
         try handle.write(contentsOf: Data("""
         {"seq":2,"kind":"obse
         not json at all
+
         """.utf8))
         try handle.close()
         await log.append(makeEvent(.sessionEnd, step: 1))
