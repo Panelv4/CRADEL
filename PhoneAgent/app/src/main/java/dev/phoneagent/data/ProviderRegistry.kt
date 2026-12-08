@@ -55,11 +55,31 @@ object ProviderCodec {
             json.decodeFromString(
                 kotlinx.serialization.builtins.ListSerializer(ProviderProfile.serializer()),
                 raw,
-            )
+            ).map { sanitize(it) }
         } catch (e: Exception) {
             null
         }
     }
+
+    /**
+     * Label/URL/model id are single-line fields. Records written by older builds (or
+     * typed into by an accessibility-driven task) can carry a whole block of pasted
+     * text after the first line — which then goes OUT in the model id and comes back
+     * echoed inside the provider's own 404 ("The model `…` does not exist"), poisoning
+     * both the Settings card and the chat. Keep the first non-blank line: for a model
+     * id that is always the id itself (e.g. "openai/gpt-oss-120b" followed by junk).
+     */
+    fun sanitize(profile: ProviderProfile): ProviderProfile = profile.copy(
+        label = firstLine(profile.label) ?: profile.label.trim(),
+        baseUrl = firstLine(profile.baseUrl) ?: profile.baseUrl.trim(),
+        modelName = firstLine(profile.modelName) ?: profile.modelName.trim(),
+    )
+
+    private fun firstLine(raw: String): String? = raw
+        .replace("\r", "")
+        .lineSequence()
+        .map { it.trim() }
+        .firstOrNull { it.isNotEmpty() }
 }
 
 /** Initial registry built from the pre-Phase-2 single endpoint slot. */
@@ -80,13 +100,15 @@ object ProviderMigration {
     }
 
     fun initialProfile(baseUrl: String, modelName: String): ProviderProfile =
-        ProviderProfile(
-            id = ProviderProfile.DEFAULT_ID,
-            label = "Default endpoint",
-            baseUrl = baseUrl.trim().trimEnd('/'),
-            modelName = modelName.trim(),
-            kind = kindFor(baseUrl),
-            screenshotsConsented = false,
+        ProviderCodec.sanitize(
+            ProviderProfile(
+                id = ProviderProfile.DEFAULT_ID,
+                label = "Default endpoint",
+                baseUrl = baseUrl.trim().trimEnd('/'),
+                modelName = modelName.trim(),
+                kind = kindFor(baseUrl),
+                screenshotsConsented = false,
+            )
         )
 }
 

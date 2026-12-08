@@ -84,6 +84,7 @@ import dev.phoneagent.data.ProfileStore
 import dev.phoneagent.data.ConversationMessage
 import dev.phoneagent.data.ConversationRepository
 import dev.phoneagent.llm.ChatMessage
+import dev.phoneagent.llm.LlmFailure
 import dev.phoneagent.llm.LocalOnlyPolicy
 import dev.phoneagent.llm.ProviderProtocol
 import dev.phoneagent.llm.createBackend
@@ -264,8 +265,15 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                 app.conversation.append(ConversationMessage(System.currentTimeMillis(), "assistant", reply, kind = kind))
                 withContext(Dispatchers.Main) { speak(reply) }
             } catch (e: Exception) {
-                val message = e.message?.takeIf(String::isNotBlank) ?: "Couldn't reach the assistant. Check the model endpoint in Setup."
-                transientError = message
+                val base = e.message?.takeIf(String::isNotBlank) ?: "Couldn't reach the assistant. Check the model endpoint in Setup."
+                // Show the failure ONCE: the persisted notice below is the single copy —
+                // setting transientError too used to render the same text twice.
+                val message = if (e is LlmFailure.Http && e.code == 404 && base.contains("model", ignoreCase = true)) {
+                    base + "\nFix: Settings \u2192 Providers \u2192 Edit \u2014 the Model name must be exactly one " +
+                        "valid model id (e.g. openai/gpt-oss-120b), with no spaces or line breaks."
+                } else {
+                    base
+                }
                 app.conversation.append(
                     ConversationMessage(System.currentTimeMillis(), "assistant", message, kind = "notice")
                 )
