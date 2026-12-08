@@ -212,7 +212,7 @@ public final class DOMSurface: AgentSurface, @unchecked Sendable {
 
     /// Escapes a fingerprint for embedding in a single-quoted JS string literal
     /// (U+001F becomes the \u001F escape so the comparison string is exact).
-    static func jsEscape(_ s: String) -> String {
+    public static func jsEscape(_ s: String) -> String {
         s.replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "'", with: "\\'")
             .replacingOccurrences(of: "\n", with: "\\n")
