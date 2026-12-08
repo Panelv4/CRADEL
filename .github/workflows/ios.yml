@@ -47,9 +47,17 @@ jobs:
       - name: Build for iOS Simulator (no signing)
         if: hashFiles('ios/project.yml') != ''
         run: |
-          cd ios && xcodebuild -project CRADELApp.xcodeproj -scheme CRADELApp \
+          set -o pipefail
+          cd ios
+          xcodebuild -project CRADELApp.xcodeproj -scheme CRADELApp \
             -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO build
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee /tmp/xcodebuild.log || {
+            echo "::error::CRADELApp xcodebuild failed"
+            grep -E "error:|fatal error:" /tmp/xcodebuild.log | head -60 | while IFS= read -r line; do
+              printf '::error::%s\n' "$line"
+            done
+            exit 1
+          }
       - name: Note
         if: hashFiles('ios/project.yml') == ''
         run: echo "ios/project.yml not present yet — app compile skipped."
