@@ -47,34 +47,63 @@ public final class ApprovalCoordinator: ApprovalAuthorizing, @unchecked Sendable
         self.prompt = prompt
     }
 
+    /// Resumes the caller exactly once — timeout, dismissal, STOP and a late user
+    /// answer all funnel through here, so double-resume is impossible.
+    final class ResumeOnce: @unchecked Sendable {
+        private let lock = NSLock()
+        private var continuation: CheckedContinuation<Bool, Never>?
+        private var settledFlag = false
+        var onSettle: (() -> Void)?
+
+        var settled: Bool {
+            lock.lock(); defer { lock.unlock() }
+            return settledFlag
+        }
+
+        func attach(_ c: CheckedContinuation<Bool, Never>) {
+            lock.lock(); continuation = c; lock.unlock()
+        }
+
+        func finish(_ value: Bool) {
+            lock.lock()
+            if settledFlag { lock.unlock(); return }
+            settledFlag = true
+            let c = continuation
+            let hook = onSettle
+            lock.unlock()
+            c?.resume(returning: value)
+            hook?()
+        }
+    }
+
     public func request(risk: RiskClass, reason: String, actionDescription: String) async -> Bool {
         if stop.isStopRequested { return false }        // STOP cancels approvals
         if timeoutSeconds == 0 { return false }         // tests: instant default-deny
 
         let prompt = self.prompt
-        let risk = risk, reason = reason, actionDescription = actionDescription
         let stop = self.stop
         let timeout = self.timeoutSeconds
+        let box = ResumeOnce()
 
-        return await withTaskGroup(of: Bool?.self) { group in
-            group.addTask { await prompt(risk, reason, actionDescription) }   // nil = dismissed
-            group.addTask {
+        return await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+            box.attach(continuation)
+            let work = Task {
+                let answer = await prompt(risk, reason, actionDescription)
+                box.finish(answer ?? false)             // nil = dismissed → deny
+            }
+            let timer = Task {
                 try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
-                return nil                                                   // timeout → deny
+                box.finish(false)                       // timeout → default-deny
             }
-            group.addTask {
-                while !stop.isStopRequested {
-                    try? await Task.sleep(nanoseconds: 50_000_000)           // 50 ms poll
+            let watcher = Task {
+                while !stop.isStopRequested && !box.settled {
+                    try? await Task.sleep(nanoseconds: 50_000_000)
                 }
-                return nil                                                   // STOP → deny
+                if stop.isStopRequested { box.finish(false) }
             }
-            var answer = false
-            for await value in group {
-                if let value { answer = value }
-                group.cancelAll()
-                break
+            box.onSettle = {
+                work.cancel(); timer.cancel(); watcher.cancel()
             }
-            return answer
         }
     }
 }
