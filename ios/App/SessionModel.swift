@@ -363,6 +363,10 @@ final class SessionModel: ObservableObject {
 
     func stopRun() {
         stop.requestStop()
+        // P0.6: also cancel the running Task so an in-flight URLSession request is
+        // cancelled for real (cooperative cancellation → URLError.cancelled →
+        // CancellationError → stoppedByUser, never a network failure).
+        runTask?.cancel()
         // Unstick a waiting sheet immediately (coordinator also denies on STOP).
         if let cont = approvalResume {
             approvalResume = nil

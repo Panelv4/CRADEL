@@ -73,7 +73,10 @@ public final class AgentLoop: @unchecked Sendable {
         let guard_ = LoopGuard(abortAt: config.unchangedAbortStreak + 2)
 
         while stepIndex < config.maxSteps {
-            if stop.isStopRequested { return .stoppedByUser }
+            if stop.isStopRequested {
+                await emit(.stopped, step: stepIndex, ["at": "loop-top"])
+                return .stoppedByUser
+            }
             if Date() > deadline {
                 return .timedOut(reason: "Runtime limit of config.maxRuntimeMs reached.")
             }
@@ -125,7 +128,10 @@ public final class AgentLoop: @unchecked Sendable {
             var stepRetries = 0
 
             while parsed == nil && attempts <= config.maxRetriesPerStep {
-                if stop.isStopRequested { return .stoppedByUser }
+                if stop.isStopRequested {
+                    await emit(.stopped, step: stepIndex, ["at": "pre-model"])
+                    return .stoppedByUser
+                }
                 let system = promptBuilder.systemPrompt(capabilities: capabilities)
                 let user = promptBuilder.userPrompt(
                     task: config.task, observation: modelObservation,
@@ -147,6 +153,11 @@ public final class AgentLoop: @unchecked Sendable {
                     case .policyBlocked: return .failed(reason: failure.message)
                     default: return .failed(reason: failure.message)
                     }
+                } catch is CancellationError {
+                    // P0.6: STOP cancelled the in-flight request — a user stop, never a
+                    // network failure. Audit it as stopped, with where it happened.
+                    await emit(.stopped, step: stepIndex, ["at": "model-request"])
+                    return .stoppedByUser
                 } catch {
                     if stop.isStopRequested { return .stoppedByUser }
                     await emit(.error, step: stepIndex, ["error": error.localizedDescription])
@@ -236,7 +247,10 @@ public final class AgentLoop: @unchecked Sendable {
                 continue
 
             case .requireApproval(let risk, let reason, let rule):
-                if stop.isStopRequested { return .stoppedByUser }
+                if stop.isStopRequested {
+                    await emit(.stopped, step: stepIndex, ["at": "pre-approval"])
+                    return .stoppedByUser
+                }
                 let granted = await approvals.request(risk: risk, reason: reason,
                                                       actionDescription: action.describe)
                 if stop.isStopRequested {
@@ -264,7 +278,10 @@ public final class AgentLoop: @unchecked Sendable {
             }
 
             // ---- execute (only here can `executed` ever be emitted)
-            if stop.isStopRequested { return .stoppedByUser }
+            if stop.isStopRequested {
+                await emit(.stopped, step: stepIndex, ["at": "pre-execute"])
+                return .stoppedByUser
+            }
             do {
                 if config.stepDelayMs > 0 {
                     try? await Task.sleep(nanoseconds: config.stepDelayMs * 1_000_000)
@@ -310,7 +327,10 @@ public final class AgentLoop: @unchecked Sendable {
             }
 
             // ---- verify (fresh observation; ids, not screenshots)
-            if stop.isStopRequested { return .stoppedByUser }
+            if stop.isStopRequested {
+                await emit(.stopped, step: stepIndex, ["at": "pre-verify"])
+                return .stoppedByUser
+            }
             var settled = false
             var verified = false
             var verifyNote = ""

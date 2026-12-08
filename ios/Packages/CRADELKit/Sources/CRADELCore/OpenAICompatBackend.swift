@@ -121,7 +121,9 @@ public final class OpenAICompatBackend: ModelBackend, @unchecked Sendable {
                     attempt += 1
                     let delayMs = config.transportRetryBackoffMs[attempt]
                     if delayMs > 0 {
-                        try? await Task.sleep(nanoseconds: UInt64(delayMs) * 1_000_000)
+                        // Propagates CancellationError: a STOP during backoff must abort
+                        // the retry ladder, not silently fire another request.
+                        try await Task.sleep(nanoseconds: UInt64(delayMs) * 1_000_000)
                     }
                     continue
                 default:
@@ -199,6 +201,10 @@ public final class OpenAICompatBackend: ModelBackend, @unchecked Sendable {
             throw failure
         } catch {
             lastLatencyMs = Int(Date().timeIntervalSince(started) * 1000)
+            // P0.6: cancellation is NOT a network failure.
+            if Task.isCancelled || (error as? URLError)?.code == .cancelled {
+                throw CancellationError()
+            }
             if let urlError = error as? URLError {
                 if urlError.code == .timedOut {
                     // Contract: read timeout → .timedOut (distinct from unreachable).
@@ -258,18 +264,15 @@ public final class OpenAICompatBackend: ModelBackend, @unchecked Sendable {
                           promptTokens: lastPromptTokens, completionTokens: lastCompletionTokens)
     }
 
+    /// P0.6: URLSession's async API is cooperatively cancellable — cancelling this
+    /// Task cancels the REAL URLSessionDataTask in flight. Cancellation surfaces as
+    /// URLError(.cancelled) and is re-thrown as CancellationError so it can never be
+    /// mistaken for a network failure (cancellation ≠ unreachable).
     private func perform(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        try await withCheckedThrowingContinuation { continuation in
-            let task = session.dataTask(with: request) { data, response, error in
-                if let error {
-                    continuation.resume(throwing: error)
-                } else if let http = response as? HTTPURLResponse, let data {
-                    continuation.resume(returning: (data, http))
-                } else {
-                    continuation.resume(throwing: LlmFailure.unreachable(detail: "No HTTP response."))
-                }
-            }
-            task.resume()
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw LlmFailure.unreachable(detail: "No HTTP response.")
         }
+        return (data, http)
     }
 }
