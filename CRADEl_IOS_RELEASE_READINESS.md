@@ -151,6 +151,13 @@ Shortcuts, ScreenCaptureKit spikes (all roadmap with device-first spikes).
    `CRADEL_IOS_ARCHITECTURE.md`).
 6. Verification settle-timing (extra re-observe beat) not yet exercised at runtime.
 7. `Phone-agent-complete.zip` in the workspace is untracked and must never be committed.
+8. **Known contract discrepancy (not silently fixed):** `shared/contract/
+   policy-vocabulary.json` lists AUTH as MEDIUM and SENSITIVE as HIGH and omits the
+   Android source's DESTRUCTIVE/INSTALL classes; the Android implementation ranks
+   AUTH HIGH and SENSITIVE MEDIUM. iOS follows the contract file as written (its
+   five-class enum matches it). Correcting the contract to Android source truth is a
+   coordinated, documented change deferred to a dedicated pass — flagged here so no
+   one mistakes the file for verified Android-source parity.
 
 ## 10. Device-required / roadmap items (with pass criteria)
 
