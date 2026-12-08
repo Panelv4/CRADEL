@@ -147,6 +147,24 @@ jobs:
           python3 scripts/smoke_ui.py self-test
           bash -n scripts/device_smoke.sh
 
+      # P8 inputs: prompt-benchmark.md / image-payload-benchmark.md are written as a
+      # SIDE EFFECT of two unit tests, so a build-cache hit on testDebugUnitTest
+      # (tests restored, not executed) leaves them missing and P8 reports phantom
+      # regressions on any docs-only push. Materialize them if absent (Gradle 8.7
+      # --rerun forces exactly those suites).
+      - name: Materialize benchmark reports (P8 input)
+        if: always() && github.ref == 'refs/heads/arena/c81ef63b-phone-agent'
+        run: |
+          cd ..
+          if [ ! -f PhoneAgent/app/build/reports/prompt-benchmark.md ] || \
+             [ ! -f PhoneAgent/app/build/reports/image-payload-benchmark.md ]; then
+            echo "benchmark reports missing (testDebugUnitTest was cache-restored); re-running the two benchmark suites"
+            cd PhoneAgent
+            ./gradlew testDebugUnitTest --rerun \
+              --tests "dev.phoneagent.agent.PromptBenchmarkTest" \
+              --tests "dev.phoneagent.agent.ImagePayloadBenchmarkTest"
+          fi
+
       # P8: frozen-baseline regression gate. Deterministic benchmark numbers
       # (prompt sizes, JPEG payloads) may only move by a conscious --update +
       # commit of benchmarks/baseline/. Timing columns are noise, never compared.
