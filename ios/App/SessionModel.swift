@@ -94,12 +94,116 @@ final class SessionModel: ObservableObject {
         return AuditFileDestination.dailyFile(root: docs)
     }
 
+    /// P0.2: durable chat + run-state (Documents/session/), restored on launch.
+    let store: SessionStore
+    /// Context carried across the answer-and-resume boundary.
+    private var runTaskText = ""
+    @Published var pendingQuestion: String?
+
     private var approvalResume: CheckedContinuation<Bool, Never>?
     private var runTask: Task<Void, Never>?
     private(set) var backing: WKScriptBacking?
 
     init(settings: SettingsStore) {
         self.settings = settings
+        let docs = FileManager.default.urls(for: .documentDirectory,
+                                            in: .userDomainMask).first
+        self.store = SessionStore(directory: SessionStore.defaultDirectory(
+            root: docs ?? FileManager.default.temporaryDirectory))
+
+        // P0.2 restore — classification only; NOTHING starts executing here. Any later
+        // action requires an explicit user step that begins with a fresh observation.
+        let snapshot = store.load()
+        if !snapshot.chat.isEmpty {
+            chat = snapshot.chat.map { ChatItem(kind: SessionModel.kind(fromRaw: $0.kind),
+                                                text: $0.text) }
+            chat.append(ChatItem(kind: .notice,
+                                 text: "Session restored: \(snapshot.chat.count) message(s) loaded."))
+        }
+        switch SessionRestorer.classify(snapshot.run) {
+        case .none, .restoredTerminal:
+            break
+        case .resumable(let run):
+            pendingQuestion = run.pendingQuestion
+            runTaskText = run.task
+            runOutcome = "⏸ Answer the question below to continue your task."
+            runStatus = .awaitingInput
+            chat.append(ChatItem(kind: .assistant,
+                                 text: "Paused while waiting for your answer: \(run.pendingQuestion ?? "")"))
+        case .interrupted(let run):
+            runTaskText = run.task
+            runOutcome = "Previous run was interrupted mid-execution. Nothing was replayed — start a new run to continue from a fresh observation."
+            runStatus = .interrupted
+            chat.append(ChatItem(kind: .notice,
+                                 text: "The previous run ended unexpectedly. No actions were re-executed; the next run re-observes the screen first."))
+        }
+    }
+
+    private static func kind(fromRaw raw: String) -> ChatItem.Kind {
+        switch raw {
+        case "user": return .user
+        case "ack": return .ack
+        case "notice": return .notice
+        case "error": return .error
+        default: return .assistant
+        }
+    }
+
+    private static func rawKind(_ kind: ChatItem.Kind) -> String {
+        switch kind {
+        case .user: return "user"
+        case .assistant: return "assistant"
+        case .ack: return "ack"
+        case .notice: return "notice"
+        case .error: return "error"
+        }
+    }
+
+    // MARK: chat + run persistence (P0.2)
+
+    /// Single write-path for chat so every message is durable.
+    func appendChat(_ item: ChatItem) {
+        chat.append(item)
+        persistChat()
+    }
+
+    private func persistChat() {
+        let items = chat.suffix(SessionStore.maxPersistedChatItems).map {
+            PersistedChatItem(kind: SessionModel.rawKind($0.kind), text: $0.text)
+        }
+        try? store.saveChat(Array(items))
+    }
+
+    private func persistRun(state: PersistedRun.State, step: Int? = nil,
+                            question: String? = nil, ended: Bool = false) {
+        let now = Date()
+        var run = PersistedRun(sessionId: audit.sessionID, task: runTaskText,
+                               state: state, step: step ?? 0,
+                               pendingQuestion: question,
+                               updatedAt: now)
+        if ended { run.endedAt = now }
+        try? store.saveRun(run)
+    }
+
+    private func terminalState(for outcome: RunOutcome, recorded: [StepRecord]) -> PersistedRun.State {
+        switch outcome {
+        case .success: return recorded.last?.verified == true ? .done : .unverified
+        case .needsInput: return .awaitingInput
+        case .stoppedByUser: return .stopped
+        case .failed, .aborted: return .failed
+        case .timedOut: return .timedOut
+        }
+    }
+
+    /// P0.2 answer-and-resume: the ONLY way a paused run continues. Builds a fresh
+    /// task (context + Q&A + re-observe mandate) and starts a NEW loop — no replay.
+    func resumeWithAnswer(_ answer: String) {
+        let trimmed = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let question = pendingQuestion, !trimmed.isEmpty, !isBusy else { return }
+        pendingQuestion = nil
+        startRun(task: SessionRestorer.resumeTask(original: runTaskText,
+                                                   question: question,
+                                                   answer: trimmed))
     }
 
     // MARK: browser
@@ -117,7 +221,7 @@ final class SessionModel: ObservableObject {
         guard let url = URL(string: browserURL.trimmingCharacters(in: .whitespaces)),
               let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https"
         else {
-            chat.append(ChatItem(kind: .error, text: "Enter a valid http(s) URL."))
+            appendChat(ChatItem(kind: .error, text: "Enter a valid http(s) URL."))
             return
         }
         #if canImport(WebKit)
@@ -131,13 +235,13 @@ final class SessionModel: ObservableObject {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !isBusy else { return }
         input = ""
-        chat.append(ChatItem(kind: .user, text: text))
+        appendChat(ChatItem(kind: .user, text: text))
         switch ChatRouter.route(text) {
         case .startTask(let task, let ack):
-            chat.append(ChatItem(kind: .ack, text: ack))
+            appendChat(ChatItem(kind: .ack, text: ack))
             startRun(task: task)
         case .profileSetup(let message):
-            chat.append(ChatItem(kind: .notice, text: message))
+            appendChat(ChatItem(kind: .notice, text: message))
         case .askModel(let userText):
             isBusy = true
             let backend = settings.makeBackend()
@@ -146,11 +250,11 @@ final class SessionModel: ObservableObject {
                     let reply = try await backend.complete(
                         system: "You are CRADEL's on-device assistant. Be concise and honest about what this iOS prototype can and cannot do (no cross-app control on iOS).",
                         user: userText, temperature: 0.4, maxTokens: 400)
-                    self.chat.append(ChatItem(kind: .assistant, text: reply.text))
+                    self.appendChat(ChatItem(kind: .assistant, text: reply.text))
                 } catch let failure as LlmFailure {
-                    self.chat.append(ChatItem(kind: .error, text: friendlyModelMessage(failure)))
+                    self.appendChat(ChatItem(kind: .error, text: friendlyModelMessage(failure)))
                 } catch {
-                    self.chat.append(ChatItem(kind: .error, text: error.localizedDescription))
+                    self.appendChat(ChatItem(kind: .error, text: error.localizedDescription))
                 }
                 self.isBusy = false
             }
@@ -173,12 +277,12 @@ final class SessionModel: ObservableObject {
 
     func startRun(task: String) {
         guard let backing else {
-            chat.append(ChatItem(kind: .error,
+            appendChat(ChatItem(kind: .error,
                                  text: "Open the Browser tab and load a page first — the observation surface is not attached."))
             return
         }
         guard !isBusy else {
-            chat.append(ChatItem(kind: .notice, text: "A run is already in progress. STOP it first."))
+            appendChat(ChatItem(kind: .notice, text: "A run is already in progress. STOP it first."))
             return
         }
         stop.reset()
@@ -186,6 +290,8 @@ final class SessionModel: ObservableObject {
         runOutcome = nil
         runStatus = .running
         isBusy = true
+        runTaskText = task
+        persistRun(state: .running, step: 0)
 
         let primary = DOMSurface(id: "web", view: backing)
         let surface = RoutingSurface(primary: primary,
@@ -215,31 +321,38 @@ final class SessionModel: ObservableObject {
         self.isBusy = false
         self.pendingApproval = nil
         if let cont = approvalResume { approvalResume = nil; cont.resume(returning: false) }
+        let question: String? = {
+            if case .needsInput(let q) = outcome { return q }
+            return nil
+        }()
+        pendingQuestion = question
+        persistRun(state: terminalState(for: outcome, recorded: recorded),
+                   step: recorded.count, question: question, ended: question == nil)
         switch outcome {
         case .success(let summary):
             runStatus = statusForOutcome(outcome, lastStepVerified: recorded.last?.verified)
             runOutcome = "✅ Done — \(summary)"
-            chat.append(ChatItem(kind: .assistant, text: "Task complete: \(summary)"))
+            appendChat(ChatItem(kind: .assistant, text: "Task complete: \(summary)"))
         case .needsInput(let question):
             runStatus = .awaitingInput
             runOutcome = "⏸ Waiting for your input"
-            chat.append(ChatItem(kind: .assistant, text: "The task needs your input: \(question)"))
+            appendChat(ChatItem(kind: .assistant, text: "The task needs your input: \(question)"))
         case .stoppedByUser:
             runStatus = .stopped
             runOutcome = "🛑 Stopped by user"
-            chat.append(ChatItem(kind: .notice, text: "Run stopped."))
+            appendChat(ChatItem(kind: .notice, text: "Run stopped."))
         case .failed(let reason):
             runStatus = .failed
             runOutcome = "❌ Failed — \(reason)"
-            chat.append(ChatItem(kind: .error, text: reason))
+            appendChat(ChatItem(kind: .error, text: reason))
         case .aborted(let reason):
             runStatus = .failed
             runOutcome = "❌ Aborted — \(reason)"
-            chat.append(ChatItem(kind: .error, text: reason))
+            appendChat(ChatItem(kind: .error, text: reason))
         case .timedOut(let reason):
             runStatus = .timedOut
             runOutcome = "⏱ \(reason)"
-            chat.append(ChatItem(kind: .error, text: reason))
+            appendChat(ChatItem(kind: .error, text: reason))
         }
     }
 
