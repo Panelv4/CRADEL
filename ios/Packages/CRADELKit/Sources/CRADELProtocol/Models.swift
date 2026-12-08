@@ -90,7 +90,9 @@ public enum AgentAction: Equatable, Sendable {
         case .typeText(let ref, let text): return "type_text \"\(text.truncated(40))\" -> \(ref)"
         case .scroll(let dir, let ref): return "scroll \(dir.rawValue)\(ref.map { " \($0)" } ?? "")"
         case .openURL(let url): return "open_url \(url)"
-        case .runShortcut(let name, _): return "run_shortcut \(name)"
+        case .runShortcut(let name, let input):
+            let inputDesc = input.map { "\"\($0.truncated(120))\"" } ?? "null"
+            return "run_shortcut \(name) input=\(inputDesc)"
         case .wait(let ms): return "wait \(ms)ms"
         case .askUser(let q): return "ask_user \"\(q.truncated(60))\""
         case .done(let s): return "done \"\(s.truncated(60))\""
