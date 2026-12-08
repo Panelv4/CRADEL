@@ -67,9 +67,19 @@ public final class OpenAICompatBackend: ModelBackend, @unchecked Sendable {
     public private(set) var lastPromptTokens: Int?
     public private(set) var lastCompletionTokens: Int?
 
-    public init(config: Config, session: URLSession = .shared) {
+    /// - Parameter session: injected only by tests (URLProtocol stubs). Production
+    ///   uses an internally owned session whose redirect delegate enforces
+    ///   TransportPolicy (https→http public downgrades refused, credentials stripped
+    ///   cross-origin).
+    public init(config: Config, session: URLSession? = nil) {
         self.config = config
-        self.session = session
+        if let session {
+            self.session = session
+        } else {
+            self.session = URLSession(configuration: .default,
+                                      delegate: TransportRedirectDelegate(),
+                                      delegateQueue: nil)
+        }
     }
 
     public func complete(system: String, user: String,
@@ -81,6 +91,10 @@ public final class OpenAICompatBackend: ModelBackend, @unchecked Sendable {
             ? config.baseUrl + "chat/completions"
             : config.baseUrl + "/chat/completions") else {
             throw LlmFailure.policyBlocked(detail: "The base URL is not a valid URL.")
+        }
+        // P0.4 pre-bytes validation: refuse cleartext/non-http(s) BEFORE writing bytes.
+        if let violation = TransportPolicy.violation(for: url, localOnly: config.localOnly) {
+            throw LlmFailure.policyBlocked(detail: TransportPolicy.denyReason(violation))
         }
 
         var request = URLRequest(url: url)
@@ -116,6 +130,13 @@ public final class OpenAICompatBackend: ModelBackend, @unchecked Sendable {
         }
 
         guard (200..<300).contains(http.statusCode) else {
+            if (300..<400).contains(http.statusCode) {
+                // A refused redirect (TransportRedirectDelegate) or a redirect with no
+                // usable Location ends here — report it as a policy block, not a generic
+                // HTTP error, so the refusal is visible and honest.
+                throw LlmFailure.policyBlocked(detail:
+                    "Redirect refused by transport policy (HTTP \(http.statusCode)): the endpoint tried to send the request to a destination transport policy does not allow.")
+            }
             var message = ""
             if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
                 if let err = obj["error"] as? [String: Any] {

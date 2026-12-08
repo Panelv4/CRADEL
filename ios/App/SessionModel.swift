@@ -224,6 +224,11 @@ final class SessionModel: ObservableObject {
             appendChat(ChatItem(kind: .error, text: "Enter a valid http(s) URL."))
             return
         }
+        // P0.4 pre-bytes validation (same rule the WKWebView delegate enforces).
+        if let violation = TransportPolicy.violation(for: url) {
+            appendChat(ChatItem(kind: .error, text: TransportPolicy.denyReason(violation)))
+            return
+        }
         #if canImport(WebKit)
         backing?.webView?.load(URLRequest(url: url))
         #endif
