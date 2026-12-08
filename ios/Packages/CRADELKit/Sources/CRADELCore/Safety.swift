@@ -117,7 +117,7 @@ public final class ApprovalCoordinator: ApprovalAuthorizing, @unchecked Sendable
 /// app must never pretend events were saved when they were not.
 public actor AuditLog: AuditSink {
     public private(set) var events: [AuditEvent] = []
-    private let sessionID: String
+    public let sessionID: String
     private let fileURL: URL?
     private var seq = 0
     private var writeFailures = 0

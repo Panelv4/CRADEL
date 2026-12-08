@@ -9,7 +9,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions:
                         [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-        UNUserNotificationCenter.current().delegate = NotificationApprovalPresenter.shared
+        // The AppDelegate IS the notification delegate; it routes id-bound events
+        // into the presenter (which only ever answers, never presents itself as
+        // the system delegate).
+        UNUserNotificationCenter.current().delegate = self
         NotificationApprovalPresenter.shared.registerCategories()
         return true
     }

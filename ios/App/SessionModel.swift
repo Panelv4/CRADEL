@@ -83,10 +83,10 @@ final class SessionModel: ObservableObject {
     let stop = StopStore()
     /// P0.1: production audit destination — append-only JSONL in Documents/audit/,
     /// never truncated, one file per day, shared with previous sessions.
-    let audit: AuditLog = AuditLog(
-        sessionID: UUID().uuidString.prefix(8).description,
-        fileURL: SessionModel.auditFileURL()
-    )
+    /// The id is kept here too so the run row can reference it without reaching
+    /// into the actor from outside its module.
+    let auditSessionID: String
+    let audit: AuditLog
 
     static func auditFileURL() -> URL? {
         guard let docs = FileManager.default.urls(for: .documentDirectory,
@@ -108,6 +108,9 @@ final class SessionModel: ObservableObject {
 
     init(settings: SettingsStore) {
         self.settings = settings
+        let sid = UUID().uuidString.prefix(8).description
+        self.auditSessionID = sid
+        self.audit = AuditLog(sessionID: sid, fileURL: SessionModel.auditFileURL())
         let docs = FileManager.default.urls(for: .documentDirectory,
                                             in: .userDomainMask).first
         self.store = SessionStore(directory: SessionStore.defaultDirectory(
@@ -189,7 +192,7 @@ final class SessionModel: ObservableObject {
     private func persistRun(state: PersistedRun.State, step: Int? = nil,
                             question: String? = nil, ended: Bool = false) {
         let now = Date()
-        var run = PersistedRun(sessionId: audit.sessionID, task: runTaskText,
+        var run = PersistedRun(sessionId: auditSessionID, task: runTaskText,
                                state: state, step: step ?? 0,
                                pendingQuestion: question,
                                updatedAt: now)
