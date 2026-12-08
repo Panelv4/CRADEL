@@ -271,7 +271,14 @@ public final class AgentLoop: @unchecked Sendable {
                     continue
                 }
                 approvalLabel = "granted"
-                await emit(.approved, step: stepIndex, ["rule": rule, "risk": risk.label, "source": "user"])
+                // P1.4/§3.6: bind the grant evidence to WHAT was approved — the
+                // observation id (screen hash) + the exact action line — so an audit
+                // reader can verify the granted scope against the executed step.
+                await emit(.approved, step: stepIndex, [
+                    "rule": rule, "risk": risk.label, "source": "user",
+                    "observationId": observation.id,
+                    "action": action.describe,
+                ])
 
             case .allow:
                 approvalLabel = nil
