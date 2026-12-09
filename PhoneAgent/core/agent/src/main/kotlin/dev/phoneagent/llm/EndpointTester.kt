@@ -58,7 +58,7 @@ object EndpointTester {
      * the Gemini probe asks for free-form text ("ok") — no schema, no tools — so the
      * Test button shows the model's plain reply instead of an action JSON.
      */
-    internal fun backendFor(
+    fun backendFor(
         baseUrl: String,
         apiKey: String?,
         modelName: String,

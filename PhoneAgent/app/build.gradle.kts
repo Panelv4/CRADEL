@@ -19,12 +19,23 @@ tasks.register<JacocoReport>("coverageReport") {
     description = "JaCoCo line coverage over unit tests (P1-10 gate input)."
     dependsOn("testDebugUnitTest")
     val kotlinClasses = layout.buildDirectory.dir("tmp/kotlin-classes/debug").get().asFile
+    // Tri-platform Phase A: parser/policy/loop/backend classes moved to
+    // :core:agent but are still executed by this module's unit tests, so the
+    // gate report must analyse the core module's bytecode too (same packages,
+    // same class names — gate prefixes keep matching).
+    val coreAgentClasses = project(":core:agent").layout.buildDirectory.dir("classes/kotlin/main").get().asFile
     classDirectories.from(
         fileTree(kotlinClasses) {
             exclude("**/R.class", "**/R$*.class", "**/BuildConfig.*", "**/Manifest*.*")
+        },
+        fileTree(coreAgentClasses) {
+            exclude("**/R.class", "**/R$*.class", "**/BuildConfig.*", "**/Manifest*.*")
         }
     )
-    sourceDirectories.from(files("src/main/java", "src/main/kotlin"))
+    sourceDirectories.from(
+        files("src/main/java", "src/main/kotlin"),
+        project(":core:agent").file("src/main/kotlin")
+    )
     executionData.from(
         fileTree(layout.buildDirectory.dir("jacoco").get().asFile) { include("**/*.exec") }
     )
@@ -99,6 +110,9 @@ android {
 dependencies {
     // Phase 9 (G9): first :core:* extraction — packages unchanged, zero import churn.
     implementation(project(":core:geometry"))
+    // Tri-platform Phase A: the extracted pure-JVM brain (policy, llm, loop,
+    // parser, observation, audit retention) — same packages, so no import changed.
+    implementation(project(":core:agent"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
