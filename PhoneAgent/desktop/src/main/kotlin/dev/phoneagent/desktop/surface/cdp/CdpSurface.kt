@@ -54,41 +54,44 @@ class CdpSurface(
         conn = null
     }
 
-    override suspend fun observe(): Observation? = try {
-        val cdp = connection()
-        val result = cdp.send(
-            "Runtime.evaluate",
-            buildJsonObject {
-                put("expression", OBSERVE_JS)
-                put("returnByValue", true)
-            },
-        )
-        val raw = result["result"]?.jsonObject?.get("value")?.jsonPrimitive?.content
-            ?: return null
-        val page = parseObserve(raw) ?: return null
-        val nodes = page.nodes.take(MAX_NODES)
-        val tree = buildTree(nodes)
-        lastNodes = nodes
-        val obs = Observation(
-            packageName = page.host.ifEmpty { null },
-            activityName = page.title.ifEmpty { null },
-            treeText = tree,
-            hash = sha16(page.url + "\n" + tree),
-            nodeCount = nodes.size,
-            truncated = page.nodes.size > MAX_NODES,
-            passwordFieldPresent = nodes.any { it.sensitive },
-            nodeLabels = nodes.mapNotNull { n -> n.label?.let { n.nodeId to it } }.toMap(),
-        )
-        lastObservation = obs
-        obs
-    } catch (e: Exception) {
-        // Honest failure: null observation ⇒ the loop reports it, never a stub.
-        dropConnection()
-        null
+    override suspend fun observe(): Observation? {
+        return try {
+            val cdp = connection()
+            val result = cdp.send(
+                "Runtime.evaluate",
+                buildJsonObject {
+                    put("expression", OBSERVE_JS)
+                    put("returnByValue", true)
+                },
+            )
+            val raw = result["result"]?.jsonObject?.get("value")?.jsonPrimitive?.content
+                ?: return null
+            val page = parseObserve(raw) ?: return null
+            val nodes = page.nodes.take(MAX_NODES)
+            val tree = buildTree(nodes)
+            lastNodes = nodes
+            val obs = Observation(
+                packageName = page.host.ifEmpty { null },
+                activityName = page.title.ifEmpty { null },
+                treeText = tree,
+                hash = sha16(page.url + "\n" + tree),
+                nodeCount = nodes.size,
+                truncated = page.nodes.size > MAX_NODES,
+                passwordFieldPresent = nodes.any { it.sensitive },
+                nodeLabels = nodes.mapNotNull { n -> n.label?.let { n.nodeId to it } }.toMap(),
+            )
+            lastObservation = obs
+            obs
+        } catch (e: Exception) {
+            // Honest failure: null observation ⇒ the loop reports it, never a stub.
+            dropConnection()
+            null
+        }
     }
 
-    override suspend fun execute(action: Action): String = try {
-        when (action) {
+    override suspend fun execute(action: Action): String {
+        return try {
+            when (action) {
             is Action.Tap -> {
                 click(action.x, action.y)
                 "tapped the page at (${action.x}, ${action.y})"
@@ -160,11 +163,12 @@ class CdpSurface(
                 "screenshots are not available on the browser surface (text observation only)"
             is Action.ReadFile ->
                 "file reads are not available on the browser surface"
-            else -> "${action.name} is handled by the loop, not the surface"
+                else -> "${action.name} is handled by the loop, not the surface"
+            }
+        } catch (e: Exception) {
+            dropConnection()
+            "browser surface error: ${e.message ?: e::class.simpleName}"
         }
-    } catch (e: Exception) {
-        dropConnection()
-        "browser surface error: ${e.message ?: e::class.simpleName}"
     }
 
     fun close() {
