@@ -12,7 +12,6 @@ import dev.phoneagent.policy.ApprovalState
 import dev.phoneagent.policy.ClaimResult
 import dev.phoneagent.policy.PolicyGate
 import dev.phoneagent.policy.RiskClass
-import dev.phoneagent.ui.stop.StopStore
 
 /**
  * The single choke point between the agent loop and the device.
@@ -44,6 +43,13 @@ class GuardedActionRunner(
      * loop iteration can never act without a live, user-granted scope.
      */
     private val authorizationActive: () -> Boolean = { true },
+    /**
+     * Tri-platform Phase B: STOP predicate. Android passes
+     * `{ StopStore.isStopRequested() }`; the desktop shell passes `{ false }`
+     * (its stop surface arrives with the Phase D UI). Injected — never a direct
+     * StopStore reference — so this choke point stays pure JVM.
+     */
+    private val stopRequested: () -> Boolean = { false },
 ) : ActionRunner {
 
     @Volatile
@@ -87,7 +93,7 @@ class GuardedActionRunner(
                     "Do not retry this action; choose something else or finish with fail."
             }
             is ActionDecision.RequireApproval -> {
-                if (StopStore.isStopRequested()) {
+                if (stopRequested()) {
                     decisionLabel = "cancelled"
                     return "CANCELLED by user"
                 }
@@ -140,14 +146,14 @@ class GuardedActionRunner(
             ActionDecision.Allow -> Unit
         }
 
-        if (StopStore.isStopRequested()) {
+        if (stopRequested()) {
             decisionLabel = "cancelled"
             return "CANCELLED by user"
         }
 
         val result = execute(action)
 
-        if (StopStore.isStopRequested()) {
+        if (stopRequested()) {
             decisionLabel = "cancelled"
             return "$result (then STOP requested)"
         }

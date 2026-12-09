@@ -1,0 +1,30 @@
+// Tri-platform Phase B: the PC shell — headless CLI that drives the very same
+// :core:agent brain (loop, policy choke point, LLM backends) the Android app
+// uses. Plain JVM on purpose: the Compose Multiplatform UI lands in Phase D;
+// Phase B proves the loop boots, runs, and writes contract-shaped audit JSONL
+// on a machine with no Android SDK at all.
+
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
+    id("application")
+}
+
+kotlin {
+    jvmToolchain(17)
+}
+
+application {
+    mainClass.set("dev.phoneagent.desktop.MainKt")
+}
+
+dependencies {
+    implementation(project(":core:agent"))
+    implementation(project(":core:geometry"))
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.kotlinx.coroutines.core)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlin.test)
+    testImplementation(libs.kotlinx.coroutines.test)
+}
