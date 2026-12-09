@@ -1,1 +1,9 @@
-coverage gate: report not found: PhoneAgent/app/build/reports/jacoco/coverageReport/coverageReport.xml (run ./gradlew coverageReport first)
+coverage gate — line coverage from PhoneAgent/app/build/reports/jacoco/coverageReport/coverageReport.xml
+group       covered   missed    total     pct
+parser          375        5      380   98.7% OK
+loop            509       30      539   94.4% OK
+policy          395       62      457   86.4% OK
+backend         621       84      705   88.1% OK
+core           1900      181     2081   91.3% OK
+app            3157     4716     7873   40.1% (informational)
+PASS: every core group and the combined core coverage >= 80.0%
