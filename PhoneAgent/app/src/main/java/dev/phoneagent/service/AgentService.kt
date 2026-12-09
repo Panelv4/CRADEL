@@ -328,11 +328,14 @@ class AgentService : Service() {
     }
 
     private fun render(snapshot: RunSnapshot) {
+        // Cross-module smart-cast note: RunSnapshot now lives in :core:agent, so
+        // `snapshot.lastThought` can't be smart-cast here — bind it locally first.
+        val thought = snapshot.lastThought
         val line = when {
             snapshot.status == dev.phoneagent.agent.RunStatus.AWAITING_MODEL -> "Thinking…"
             snapshot.status == dev.phoneagent.agent.RunStatus.ACTING -> "Acting…"
             snapshot.status == dev.phoneagent.agent.RunStatus.RECOVERING -> "Recovering…"
-            snapshot.lastThought != null -> snapshot.lastThought.take(80)
+            thought != null -> thought.take(80)
             else -> "Step ${snapshot.stepCount}"
         }
         overlay?.setStatus(line)
