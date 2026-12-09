@@ -139,8 +139,11 @@ class CdpSurfaceTest {
     @Test
     fun `parseObserve rejects malformed payloads`() {
         assertNull(CdpSurface.parseObserve("not json"))
-        assertNull(CdpSurface.parseObserve("{}"))
         assertNull(CdpSurface.parseObserve("[]"))
+        // "{}" IS valid JSON: the parser yields an empty snapshot and the loop
+        // reports nodeCount=0 honestly (Observation.isEmpty fast-fail) instead
+        // of the parser pretending the payload was unreadable.
+        assertEquals(0, CdpSurface.parseObserve("{}")!!.nodes.size)
     }
 
     @Test
