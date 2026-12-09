@@ -1,6 +1,3 @@
-
-dev.phoneagent.data.ProfileStoreTest > upsert adds a fact and replaces it on the next run instead of duplicating PASSED
-
 dev.phoneagent.data.RunStateStoreTest > snapshot with no relevant change returns null — no write per frame PASSED
 
 dev.phoneagent.data.RunStateStoreTest > lastError changes are persisted PASSED
@@ -54,6 +51,12 @@ dev.phoneagent.observation.CoordinateMapperTest > target size never returns zero
 dev.phoneagent.policy.AutopilotTrustTest > trust mode never overrides the password rule PASSED
 
 dev.phoneagent.policy.AutopilotTrustTest > trust mode never overrides the deny-list - money apps stay blocked PASSED
+
+> Task :core:agent:compileTestKotlin
+> Task :core:agent:compileTestJava NO-SOURCE
+> Task :core:agent:testClasses UP-TO-DATE
+
+> Task :app:testDebugUnitTest
 
 dev.phoneagent.policy.AutopilotTrustTest > without trust the runner still asks a human and records source user PASSED
 
@@ -139,12 +142,9 @@ dev.phoneagent.ui.setup.PermissionStatusTest > no input combination fabricates a
 
 dev.phoneagent.ui.setup.PermissionStatusTest > before the first ask the state is not requested, not denied PASSED
 
-> Task :core:agent:compileTestKotlin
-> Task :core:agent:compileTestJava NO-SOURCE
-> Task :core:agent:testClasses UP-TO-DATE
 > Task :core:agent:test
 > Task :app:coverageReport
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796807866567.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796808044100.json
 
-BUILD SUCCESSFUL in 50s
+BUILD SUCCESSFUL in 42s
 79 actionable tasks: 40 executed, 39 from cache
