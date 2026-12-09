@@ -1,3 +1,54 @@
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+
+> Task :app:testDebugUnitTest
+
+dev.phoneagent.actions.ScrollGeometryTest > gesture stays centred and spans exactly the requested distance PASSED
+
+dev.phoneagent.actions.ScrollGeometryTest > horizontal directions are opposite too PASSED
+
+dev.phoneagent.actions.ScrollGeometryTest > scroll_up_and_scroll_down_move_opposite_directions PASSED
+
+dev.phoneagent.actions.ScrollGeometryTest > unknown direction falls back to the historical left mapping PASSED
+
+dev.phoneagent.agent.ImagePayloadBenchmarkTest > benchmark image payload at 1024, 768 and 640 with quality 80 and 70 PASSED
+
+dev.phoneagent.agent.PromptBenchmarkTest > benchmark prompt sizes across representative scenarios PASSED
+
+dev.phoneagent.data.ApiKeyStorageTest > legacy blob key itself is outside every profile namespace PASSED
+
+dev.phoneagent.data.ApiKeyStorageTest > blob keys are distinct per profile PASSED
+
+dev.phoneagent.data.ApiKeyStorageTest > default profile falls back to the legacy single-slot blob PASSED
+
+dev.phoneagent.data.ApiKeyStorageTest > non-default profiles never read the legacy blob PASSED
+
+dev.phoneagent.data.AuditJsonTest > latencies are a flat object keyed by stage PASSED
+
+dev.phoneagent.data.AuditJsonTest > absent fields are explicit nulls not missing keys PASSED
+
+dev.phoneagent.data.AuditJsonTest > strings are escaped like the rest of the log PASSED
+
+dev.phoneagent.data.AuditJsonTest > P1-1 values are written verbatim PASSED
+
+dev.phoneagent.data.AuditJsonTest > every field is present in the written line PASSED
+
+dev.phoneagent.data.ConversationHistoryTest > ordinary conversation and clarifications are preserved in order PASSED
+
+dev.phoneagent.data.ConversationHistoryTest > task exchanges never enter conversation history PASSED
+
+dev.phoneagent.data.ConversationHistoryTest > user messages without a task ack stay in conversation PASSED
+
+dev.phoneagent.data.ConversationHistoryTest > notices never enter conversation history PASSED
+
+dev.phoneagent.data.ProfileStoreTest > summary is a few capped lines not a raw dump PASSED
+
+dev.phoneagent.data.ProfileStoreTest > upsert matches keys case-insensitively and ignores blank lines PASSED
+
+dev.phoneagent.data.ProfileStoreTest > empty memory renders an empty summary PASSED
+
+dev.phoneagent.data.ProfileStoreTest > upsert adds a fact and replaces it on the next run instead of duplicating PASSED
+
 dev.phoneagent.data.RunStateStoreTest > snapshot with no relevant change returns null — no write per frame PASSED
 
 dev.phoneagent.data.RunStateStoreTest > lastError changes are persisted PASSED
@@ -48,64 +99,6 @@ dev.phoneagent.observation.CoordinateMapperTest > 1080p screen scaled to 1024 wi
 
 dev.phoneagent.observation.CoordinateMapperTest > target size never returns zero PASSED
 
-dev.phoneagent.policy.AutopilotTrustTest > trust mode never overrides the password rule PASSED
-
-dev.phoneagent.policy.AutopilotTrustTest > trust mode never overrides the deny-list - money apps stay blocked PASSED
-
-> Task :core:agent:compileTestKotlin
-> Task :core:agent:compileTestJava NO-SOURCE
-> Task :core:agent:testClasses UP-TO-DATE
-
-> Task :app:testDebugUnitTest
-
-dev.phoneagent.policy.AutopilotTrustTest > without trust the runner still asks a human and records source user PASSED
-
-dev.phoneagent.policy.AutopilotTrustTest > confirmations off refuses an unrecoverable action without trust PASSED
-
-dev.phoneagent.policy.AutopilotTrustTest > trust mode lifts the confirm-off refusal - the user chose free hand PASSED
-
-dev.phoneagent.policy.AutopilotTrustTest > trust mode auto-grants without asking and stamps source autopilot PASSED
-
-dev.phoneagent.policy.AutopilotTrustTest > trust mode never overrides the ungrounded destructive guard PASSED
-
-dev.phoneagent.policy.GuardedActionRunnerTest > policy decision labels are exposed for the audit PASSED
-
-dev.phoneagent.policy.GuardedActionRunnerTest > allowed action is executed PASSED
-
-dev.phoneagent.policy.GuardedActionRunnerTest > null decision from the authority is treated as denied, never as granted PASSED
-
-dev.phoneagent.policy.GuardedActionRunnerTest > approval granted means execution happens PASSED
-
-dev.phoneagent.policy.GuardedActionRunnerTest > missing observation refuses to act blind PASSED
-
-dev.phoneagent.policy.GuardedActionRunnerTest > stop during approval prevents execution PASSED
-
-dev.phoneagent.policy.GuardedActionRunnerTest > denied approval records audit evidence and never executes PASSED
-
-dev.phoneagent.policy.GuardedActionRunnerTest > granted approval records audit evidence with id and fingerprint PASSED
-
-dev.phoneagent.policy.GuardedActionRunnerTest > cancellation stops subsequent actions safely PASSED
-
-dev.phoneagent.policy.GuardedActionRunnerTest > approval declined means no execution PASSED
-
-dev.phoneagent.policy.GuardedActionRunnerTest > claim mismatch blocks execution even when the human approved PASSED
-
-dev.phoneagent.policy.GuardedActionRunnerTest > stop requested before the action prevents execution PASSED
-
-dev.phoneagent.policy.GuardedActionRunnerTest > denied action is never executed PASSED
-
-dev.phoneagent.policy.GuardedActionRunnerTest > allow steps carry no approval evidence — and reset any previous label PASSED
-
-dev.phoneagent.policy.TaskAuthorizationTest > active authorization allows the normal policy-approved path PASSED
-
-dev.phoneagent.policy.TaskAuthorizationTest > revoke expires the authorization and keeps the scope for audit PASSED
-
-dev.phoneagent.policy.TaskAuthorizationTest > expired authorization blocks every action before it reaches the executor PASSED
-
-dev.phoneagent.policy.TaskAuthorizationTest > grant carries the verbatim task scope and starts active PASSED
-
-dev.phoneagent.policy.TaskAuthorizationTest > a fresh grant replaces a previous expired scope PASSED
-
 dev.phoneagent.shizuku.ShizukuPolicyTest > activity names accept inner classes and reject separators PASSED
 
 dev.phoneagent.shizuku.ShizukuPolicyTest > shell metacharacters in a radio name are rejected PASSED
@@ -142,9 +135,16 @@ dev.phoneagent.ui.setup.PermissionStatusTest > no input combination fabricates a
 
 dev.phoneagent.ui.setup.PermissionStatusTest > before the first ask the state is not requested, not denied PASSED
 
-> Task :core:agent:test
 > Task :app:coverageReport
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796808044100.json
+> Task :app:dexBuilderDebugAndroidTest FROM-CACHE
+> Task :app:mergeDebugAndroidTestGlobalSynthetics FROM-CACHE
+> Task :app:processDebugAndroidTestJavaRes
+> Task :app:mergeProjectDexDebugAndroidTest FROM-CACHE
+> Task :app:mergeDebugAndroidTestJavaResource
+> Task :app:packageDebugAndroidTest
+> Task :app:createDebugAndroidTestApkListingFileRedirect
+> Task :app:assembleDebugAndroidTest
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796809225253.json
 
-BUILD SUCCESSFUL in 42s
-79 actionable tasks: 40 executed, 39 from cache
+BUILD SUCCESSFUL in 1m 17s
+79 actionable tasks: 48 executed, 31 from cache
