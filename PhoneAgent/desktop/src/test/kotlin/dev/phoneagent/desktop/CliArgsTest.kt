@@ -3,6 +3,7 @@ package dev.phoneagent.desktop
 import dev.phoneagent.llm.ProviderProtocol
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.test.assertFailsWith
 
@@ -77,5 +78,14 @@ class CliArgsTest {
                 arrayOf("--task", "t", "--endpoint", "e", "--model", "m", "--surface", "magic"),
             )
         }
+    }
+
+    @Test fun `suggest session is opt-in`() {
+        val off = CliArgs.parse(arrayOf("--task", "t", "--endpoint", "e", "--model", "m"))
+        assertFalse(off.suggest, "suggestion session must default to off")
+        val on = CliArgs.parse(
+            arrayOf("--task", "t", "--endpoint", "e", "--model", "m", "--suggest"),
+        )
+        assertTrue(on.suggest)
     }
 }
