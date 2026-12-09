@@ -1,6 +1,8 @@
 # CRADEL — Deep Repository Audit & Tri-Platform (iOS · Android · PC) Plan
 
-**Status: PROPOSAL — awaiting approval. No commits have been made for this work.**
+**Status: PROPOSAL + PHASE A EXECUTED & CI-GREEN.** The report was authorized as
+a PR (#25); the user then said "Work", which started Phase A — executed 2026-12-09
+with full evidence in §4. Phases B–E await the next go-ahead.
 **Branch:** `arena/c81ef63b-phone-agent` @ `c2a11f3` (= origin) · **Date:** 2026-12-03
 **Scope:** deep audit of the repository as it stands, then a decided approach to make
 CRADEL run on **three operating systems: iOS, Android, and PC (Windows/macOS/Linux)**.
@@ -185,6 +187,33 @@ coverage gate, explicit safety floors, 1:3 test-to-source ratio.
 - **Gate:** `build.yml` fully green (624 tests must stay green, coverage gate
   intact).
 
+**✅ EXECUTED — 2026-12-09, authorized by "Work":**
+- **Commits:** `b901c3b` (extraction: 49 files renamed with package names unchanged;
+  six `internal` helpers widened to public so the `:app` unit tests that call them
+  still compile across the module boundary; `coverageReport` now also analyzes
+  `:core:agent` bytecode so the gate keeps measuring the same classes under the
+  same names) → `7b6bfd8` (the single defect the boundary surfaced: one
+  cross-module smart-cast in `AgentService.render`, fixed with a local-val
+  binding — identical behavior). Bot CI-results commit `319b495` rebased over.
+- **Android run `48249470753` — success:** Build and test, Coverage gate,
+  Benchmark regression gate, Publish all green. Committed results
+  (`ci/test-results.txt` @ `a01ac57`): **tests=618, failures=0, suites=61 —
+  identical to the pre-extraction baseline** (last campaign green `fc9cf20`
+  also recorded 618/61; the earlier "624" figure came from a different counter —
+  the XML sum is authoritative). Coverage: parser **98.7%**, loop **93.3%**,
+  policy **90.9%**, backend **86.6%**, core **90.8%** — every gated group ≥80%.
+- **iOS run `48249471094` — success:** CRADELKit swift test ✓, xcodebuild ✓,
+  launch smoke "stayed alive 8s after launch" ✓ (iOS untouched by Phase A — the
+  run proves no collateral).
+- **Documented deviations from the wording above:** (1) unit tests **stayed in
+  `:app`** rather than moving, so the CI command, coverage gate, benchmark gate,
+  and test counts are provably unchanged — test relocation folds into Phase B
+  when `desktop.yml` runs core tests anyway; (2) the `AuditLog` Context isolation
+  was unnecessary — `AuditLog` remained in `:app` (still Context-coupled) while
+  `AuditRetention` moved. Final move set: policy 9, llm 14, agent 9, actions 2,
+  observation 8, data 6 = **49 files**; Android glue left behind: AgentRuntime,
+  4 executors, 3 observation capturers, 6 data repositories, profile.
+
 ### Phase B — PC skeleton: JVM desktop app boots the loop headlessly
 - New `PhoneAgent/desktop/` module (Compose Multiplatform desktop, Kotlin 2.0.21 /
   CMP 1.7.x): main window shell later; first deliverable = **headless CLI mode**
@@ -247,9 +276,8 @@ documented).
 zero logic changes); arbitrary-native-app control on PC; any merge/release without
 separate authorization; acting on the third-party scoring email's requests.
 
-**First three actions after approval:** (1) Phase A extraction PR with the full
-624-test gate, (2) `desktop.yml` CI skeleton, (3) Phase B headless loop proof
-against a local endpoint — each pushed only as far as the branch, stopping green.
+**Next after this:** approve Phase B (desktop skeleton + `desktop.yml`) or ask
+for a merge of PR #25 as it stands — Phase A is on that branch, both platforms green.
 
-*Prepared without committing anything: `git status` at time of writing is clean
-except this report file.*
+*Phase A committed as `b901c3b` + `7b6bfd8` on `arena/c81ef63b-phone-agent`;
+bot CI-results commit `a01ac57` carries the green evidence files.*
