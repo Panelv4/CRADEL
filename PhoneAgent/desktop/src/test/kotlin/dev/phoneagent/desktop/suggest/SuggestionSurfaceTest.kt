@@ -99,7 +99,7 @@ class SuggestionSurfaceTest {
     // -------------------------------------------------------- wording (AC2/3)
 
     @Test
-    fun `rendered suggestion is specific evidence-based and asks before acting`() = kotlinx.coroutines.runBlocking {
+    fun `rendered suggestion is specific evidence-based and asks before acting`() = kotlinx.coroutines.runBlocking<Unit> {
         val holder = pipeline()
         val c = controller(holder = holder)
         val turn = c.step(input())
@@ -133,7 +133,7 @@ class SuggestionSurfaceTest {
     // -------------------------------------------------- AC5: prepare-only
 
     @Test
-    fun `accept prepares a proposal that always requires approval`() = kotlinx.coroutines.runBlocking {
+    fun `accept prepares a proposal that always requires approval`() = kotlinx.coroutines.runBlocking<Unit> {
         val holder = pipeline()
         val c = controller(holder = holder)
         val turn = c.step(input())
@@ -159,7 +159,7 @@ class SuggestionSurfaceTest {
     }
 
     @Test
-    fun `dismiss feeds dismissal memory into the next pipeline pass`() = kotlinx.coroutines.runBlocking {
+    fun `dismiss feeds dismissal memory into the next pipeline pass`() = kotlinx.coroutines.runBlocking<Unit> {
         val holder = pipeline()
         val c = controller(holder = holder)
         c.step(input())
@@ -177,7 +177,7 @@ class SuggestionSurfaceTest {
     }
 
     @Test
-    fun `defer records DEFERRED without accepting`() = kotlinx.coroutines.runBlocking {
+    fun `defer records DEFERRED without accepting`() = kotlinx.coroutines.runBlocking<Unit> {
         val holder = pipeline()
         val c = controller(holder = holder)
         c.step(input())
@@ -190,7 +190,7 @@ class SuggestionSurfaceTest {
     // ------------------------------------------------------- §8 controls
 
     @Test
-    fun `pause and resume gate what is shown`() = kotlinx.coroutines.runBlocking {
+    fun `pause and resume gate what is shown`() = kotlinx.coroutines.runBlocking<Unit> {
         val holder = pipeline()
         val c = controller(holder = holder)
         c.handle("pause")
@@ -207,7 +207,7 @@ class SuggestionSurfaceTest {
     }
 
     @Test
-    fun `mute expires at the injected clock`() = kotlinx.coroutines.runBlocking {
+    fun `mute expires at the injected clock`() = kotlinx.coroutines.runBlocking<Unit> {
         val holder = pipeline()
         val c = controller(holder = holder)
         c.handle("mute 5")
@@ -221,7 +221,7 @@ class SuggestionSurfaceTest {
     }
 
     @Test
-    fun `quiet hours hold suggestions at the surface even when the engine surfaced them`() = kotlinx.coroutines.runBlocking {
+    fun `quiet hours hold suggestions at the surface even when the engine surfaced them`() = kotlinx.coroutines.runBlocking<Unit> {
         val holder = pipeline()
         val c = controller(config = SurfaceConfig(quietHours = setOf(23)), hour = 23, holder = holder)
         val turn = c.step(input())
@@ -232,7 +232,7 @@ class SuggestionSurfaceTest {
     }
 
     @Test
-    fun `frequency control holds suggestions beyond the window maximum`() = kotlinx.coroutines.runBlocking {
+    fun `frequency control holds suggestions beyond the window maximum`() = kotlinx.coroutines.runBlocking<Unit> {
         // cooldown off so the engine does not mask the surface-level gate;
         // second pass adds a contract-drift candidate (new id) to be surfaced.
         val holder = pipeline(config = EngineConfig(cooldownMs = 0))
@@ -259,7 +259,7 @@ class SuggestionSurfaceTest {
     // --------------------------------------------------- why / evidence / follow-up
 
     @Test
-    fun `why and evidence answer from the decision record`() = kotlinx.coroutines.runBlocking {
+    fun `why and evidence answer from the decision record`() = kotlinx.coroutines.runBlocking<Unit> {
         val holder = pipeline()
         val c = controller(holder = holder)
         c.step(input())
@@ -273,7 +273,7 @@ class SuggestionSurfaceTest {
     }
 
     @Test
-    fun `follow-up queues a signal merged into the next pass`() = kotlinx.coroutines.runBlocking {
+    fun `follow-up queues a signal merged into the next pass`() = kotlinx.coroutines.runBlocking<Unit> {
         val holder = pipeline()
         val c = controller(holder = holder)
         c.step(input())
@@ -289,7 +289,7 @@ class SuggestionSurfaceTest {
     // ------------------------------------------------------------------- REPL
 
     @Test
-    fun `repl drives why accept quit against a scripted stdin`() = kotlinx.coroutines.runBlocking {
+    fun `repl drives why accept quit against a scripted stdin`() = kotlinx.coroutines.runBlocking<Unit> {
         val holder = pipeline()
         val c = controller(holder = holder)
         val turn = c.step(input())
