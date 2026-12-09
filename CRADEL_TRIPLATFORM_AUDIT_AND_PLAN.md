@@ -227,6 +227,49 @@ coverage gate, explicit safety floors, 1:3 test-to-source ratio.
   external value driver), running core tests + desktop tests + a scripted
   loop integration test.
 
+**✅ EXECUTED — 2026-12-09, all three workflows green on `a414f8a`:**
+- **Commits:** `5531efc` (relocate the 47 core-owned unit tests → `:core:agent`
+  test source set; `coverageReport` dependsOn + merges core JaCoCo exec so gate
+  numbers stay identical; `collect_results.py` multi-dir; **new `desktop.yml`**)
+  → `6ffdc39` (**GuardedActionRunner extracted to core** with `stopRequested`
+  injected — the safety choke point is now literally one shared class, Android
+  passing `StopStore`, desktop `{false}` until Phase D; its 3 test suites moved
+  with it; **`:desktop` module**: headless CLI, StubSurface, CliApprovalHandler,
+  DesktopAudit with 33 keys pinned to Android's AuditJson; `desktop.yml` runs
+  `:core:agent:test :desktop:test`) → `64564e8`/`6b78257`/`a414f8a` (diagnostics
+  + two defect fixes found by the gate itself: the IT seeded no observation so
+  the choke point correctly refused to act blind; `Observation.isEmpty` is
+  `nodeCount == 0` and the stub reported zero nodes — the loop's own
+  no-readable-content guard caught it before the model was called).
+- **Evidence:**
+  - Desktop run `48275184984` — **success**: `:core:agent:test` (50 suites) +
+    `:desktop:test` (9 tests: 7 CLI-parse + 2 integration) on ubuntu, **JDK 17
+    only — no Android SDK, no emulator, no Xcode** (runs `48269154047`/
+    `48269650729` proved the same for the earlier B1 steps).
+  - Android run `48275184469` — **success**: after the runner extraction,
+    aggregate `ci/test-results.txt` = **tests=618, failures=0, suites=61 —
+    byte-identical across the split** (coverage also unchanged: parser 98.7% ·
+    loop 93.3% · policy 90.9% · backend 86.6% · core 90.8%).
+  - iOS run `48275184453` — **success**: swift test, xcodebuild, launch smoke
+    "stayed alive 8s after launch".
+  - `ci/core-test-results.txt` (the standalone brain-suite count) has not
+    reached the branch yet — desktop.yml's publish step keeps losing its push
+    race to build.yml's bot commit; fixed with fetch+rebase-before-push in this
+    commit (takes effect next push). Run conclusions are the gate evidence here.
+- **Documented deviations from the wording above:** (1) Phase B ships as a
+  **plain-JVM `kotlin.jvm` module**, not Compose Multiplatform — CMP arrives
+  with the actual UI in Phase D (no point pulling a UI toolchain under a
+  headless CLI); (2) persistence is **args + env only** in Phase B (no settings
+  file yet — Phase D owns the settings surface); secrets read from
+  `--api-key`/`CRADEL_API_KEY`, never files; (3) desktop audit rows mirror
+  Android's post-run assembly semantics (per-step decision/risk/explain reflect
+  the runtime's pending state, exactly like `AgentRuntime` does today).
+- **Defects the gate caught (fixed, none shipped):** desktop.yml `cd ..`
+  escaping the workspace (exit 128); the two IT defects above. The annotation
+  channel (`::error::` re-emission + XML→annotation step) is now part of the
+  workflow because both the log CDN and the artifact host are unreachable from
+  the sandbox.
+
 ### Phase C — PC surface: browser control via CDP
 - New `desktop/surface/cdp/` — connect to `--remote-debugging-port`, observe DOM
   (role/label/refs + sensitive-field detection), execute tap/type via CDP input

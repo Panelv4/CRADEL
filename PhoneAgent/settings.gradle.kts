@@ -29,3 +29,5 @@ include(":core:geometry")
 // observation, audit retention) extracted as a pure JVM module so the future
 // desktop shell can depend on the exact code the Android app runs.
 include(":core:agent")
+// Tri-platform Phase B: the PC shell — headless CLI first, Compose UI in Phase D.
+include(":desktop")

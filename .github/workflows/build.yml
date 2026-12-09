@@ -112,7 +112,9 @@ jobs:
             tail -n 150 PhoneAgent/gradle-run.log > ci/gradle-log-tail.txt || true
           fi
           python3 .github/collect_results.py \
-            PhoneAgent/app/build/test-results/testDebugUnitTest ci/test-results.txt \
+            PhoneAgent/app/build/test-results/testDebugUnitTest \
+            PhoneAgent/core/agent/build/test-results/test \
+            ci/test-results.txt \
             || echo "collect_results.py failed" > ci/test-results.txt
           if [ -f PhoneAgent/app/build/reports/prompt-benchmark.md ]; then
             cp PhoneAgent/app/build/reports/prompt-benchmark.md benchmark/prompt-benchmark.md

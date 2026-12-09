@@ -3,14 +3,15 @@ package dev.phoneagent.policy
 import dev.phoneagent.actions.Action
 import dev.phoneagent.agent.Observation
 import dev.phoneagent.service.GuardedActionRunner
-import dev.phoneagent.ui.stop.StopStore
 import kotlinx.coroutines.test.runTest
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GuardedActionRunnerTest {
+
+    /** Injected STOP source: the runner is pure JVM now, so tests flip this flag. */
+    private var stopFlag = false
 
     private fun obs(tree: String = "n1 Button \"Send\" tap") = Observation(
         packageName = "com.whatsapp",
@@ -37,6 +38,7 @@ class GuardedActionRunnerTest {
         currentObservation = { observation },
         authority = authority,
         taskId = { "test-task" },
+        stopRequested = { stopFlag },
     )
 
     private fun requireApprovalGate() = object : PolicyGate {
@@ -44,9 +46,6 @@ class GuardedActionRunnerTest {
         override fun checkAction(action: Action, observation: Observation) =
             ActionDecision.RequireApproval(RiskClass.SENSITIVE, "sends something")
     }
-
-    @After
-    fun cleanup() = StopStore.reset()
 
     @Test
     fun `allowed action is executed`() = runTest {
@@ -103,7 +102,7 @@ class GuardedActionRunnerTest {
     @Test
     fun `stop requested before the action prevents execution`() = runTest {
         val executed = mutableListOf<Action>()
-        StopStore.requestStop()
+        stopFlag = true
         val result = runner(PolicyGate.Permissive, ApprovalHandler.AllowAll, executed)
             .run(Action.Press("home"))
         assertTrue(executed.isEmpty())
@@ -165,7 +164,7 @@ class GuardedActionRunnerTest {
                 ActionDecision.RequireApproval(RiskClass.SENSITIVE, "send")
         }
         val approvingThenStop = ApprovalHandler { _, _, _ ->
-            StopStore.requestStop()
+            stopFlag = true
             true
         }
         val result = runner(needsApproval, approvingThenStop, executed)
@@ -258,7 +257,7 @@ class GuardedActionRunnerTest {
         val executed = mutableListOf<Action>()
         val r = runner(PolicyGate.Permissive, ApprovalHandler.AllowAll, executed)
         assertEquals("executed press", r.run(Action.Press("home")))
-        StopStore.requestStop()
+        stopFlag = true
         val second = r.run(Action.Press("back"))
         assertEquals("CANCELLED by user", second)
         assertEquals("no action may execute after cancellation", 1, executed.size)

@@ -1,0 +1,184 @@
+# CRADEL Desktop — Proactive, Context-Aware Assistance
+## CHECKPOINT 1: Reconnaissance Audit & Implementation Plan
+
+**Directive:** `CRADEL_Proactive_Intelligence_Implementation_Directive.txt` (attached)
+**Date:** 2026-12-09 · **Branch:** `arena/c81ef63b-phone-agent` @ `61dcebb` (= origin, clean)
+**Approval status:** *Auto-approved.* The user standing instruction: "all phases are auto
+approved from now after all phases are implemented successfully" — no approval gates
+remain between stages; each stage proceeds once the previous stage's CI is green.
+**Directive rule applied first:** every claim below was verified in source, not README.
+
+---
+
+## 1. VERIFIED EXISTING CAPABILITIES (source references)
+
+| Capability | Where (verified) | Notes |
+|---|---|---|
+| Planning/execution loop | `PhoneAgent/core/agent/…/agent/AgentLoop.kt` | steps, recovery ladder, budgets, `RunOutcome` taxonomy; state exposed as `StateFlow<RunSnapshot>` incl. `steps`, `stepCount`, `metrics` |
+| Safety choke point | `core/agent/…/service/GuardedActionRunner.kt` | policy → approval → STOP → execute; **shared by Android and desktop** (extracted Phase B); `PolicyGate`/`ApprovalHandler`/`ApprovalLedger` all in `core/agent/…/policy/` |
+| Policy engine + risk floors | `core/agent/…/policy/PolicyEngine.kt`, `PolicyModels.kt`, `AppPolicyEngine.kt` | deterministic; parity-pinned by `shared/contract/policy-parity-vectors.json` (22 vectors, Android+iOS CI) |
+| Model abstraction | `core/agent/…/llm/OpenAiCompatBackend.kt` (`interface LlmBackend`), `BackendFactory.kt` (`createBackend`) | cloud/local, OpenAI-compat + Gemini, no hardcoded provider; `localOnly` flag exists |
+| Action/tool set | `core/agent/…/actions/Action.kt` (sealed), `ActionParser.kt`, `llm/ActionGrammar.kt` | **fixed grammar** — no dynamic capability registry exists |
+| Task-state signals | `core/agent/…/agent/TaskState.kt` (`TaskStateTracker`), `LoopGuard.kt` | anchors, relevance, loop-abort detection — *inside a run only* |
+| Evidence/audit | `data/AuditLog.kt` (Android, Context-coupled) + `desktop/DesktopAudit.kt` (33-key JSONL pinned to contract) | `shared/contract/audit-schema.json` defines `fields` + `invariants` |
+| Conversation/memory (Android) | `data/ConversationRepository.kt` (DataStore), `PromptBuilder.memorySummary` (core) | desktop has no persistence yet (Phase B: args+env only) |
+| Event plumbing (Android) | `ui/stop/StopStore.kt` (`stopEvents` StateFlow), `AgentService` watchers | desktop has **no** event bus |
+| Interaction channels | Android: Compose UI + notifications; iOS: SwiftUI + `UNNotificationAction` (approve/deny) | **desktop: headless CLI only** (Phase B), no UI, no voice |
+| CI | `.github/workflows/{build,ios,desktop,emulator,native-engine}.yml` | desktop.yml = plain-JVM gate (no Android SDK) |
+| Cross-device / agent messaging | **none** — greps for `task_started`, `review_finding`, `delegation_*`, peer/relay/sync in `shared/`, `PhoneAgent/`, `ios/` return nothing | directive's "existing connectivity" assumption is false here |
+| Intent Guardian | **none** — no objective/constraint/drift implementation anywhere in core | directive's "existing Intent Guardian work" does not exist in this repo |
+| Voice on desktop | **none** — no TTS/voice stack in `desktop/` or `core/` | text-first is the only honest base (directive §8 allows) |
+
+## 2. PARTIAL IMPLEMENTATIONS
+
+- **Suggestion-like UX:** none. (Android approval dialogs are reactive, not proactive.)
+- **Evidence assessment:** audit rows exist per step, but nothing *queries* them for
+  "completion claim vs evidence" mismatches — the raw material is there.
+- **Blocker detection:** `LoopGuard`/`unchangedAbortStreak` detect in-run loops;
+  nothing observes cross-session or user-visible blockers.
+- **Permissions:** policy floors + approval ledger cover *actions*; there are **no
+  observation/context permissions** (providers don't exist yet).
+
+## 3. MISSING CAPABILITIES (directive scope, all to build)
+
+1. Typed working-context model + freshness/expiry (§5)
+2. Permission-aware context providers (§4) — none exist
+3. Opportunity-detection pipeline stages A–F (§6)
+4. Proactive decision engine with reasons/cooldowns/quiet hours (§7)
+5. Suggestion surface + accept/dismiss/defer/why + pause/mute (§8, text-first)
+6. Cross-device versioned messaging contract + PC-side mailbox (§9)
+7. Intent/objective registry + drift rules (§10)
+8. Privacy controls: observation permissions, exclusions, visible-active indicator (§11)
+9. Metrics for event/candidate/model-call volumes (§12)
+
+## 4. CONTRACTS THAT MUST BE PRESERVED
+
+- `shared/contract/`: action-schema, policy-vocabulary **v1 byte-identical + v2**,
+  audit-schema (33 keys — `DesktopAudit.REQUIRED_KEYS` pins them), run-taxonomy,
+  prompt-contract, **22 policy-parity vectors** (both mobile suites must stay green).
+- Portable-core boundary: **zero `android.*`/`androidx.*` imports in `core/agent` and
+  desktop** (CI-enforced by inspection; keep it that way). Desktop-only APIs stay in
+  `desktop/…` adapters (directive §3.2).
+- `PolicyGate`/`ApprovalLedger`/`GuardedActionRunner` semantics (deny never throws;
+  approvals fingerprint-bound, single-use, audited).
+- `LlmBackend` abstraction — no provider/model/transport hardcoding (§3.1).
+- CI gates: 618/61 aggregate, coverage ≥80% parser/loop/policy/backend, benchmark
+  baselines, iOS 198 tests, desktop plain-JVM suite.
+- Session working rules (user-level, supersede the directive's generic no-push rule
+  for this session): commits/pushes to the session branch only, for CI validation;
+  docs-only `[skip ci]`; rebase over bot commits; **no merges/releases without the
+  user**; never reset/clean working tree; never weaken security for demos.
+
+## 5. RISKS & CONSTRAINTS (and how the plan handles them)
+
+| Risk | Handling |
+|---|---|
+| Covert-surveillance appearance | providers are explicit, typed, bounded, revocable; **no** screenshot/keystroke/FS-index providers in scope; CDP observes only the browser the user pointed CRADEL at |
+| LLM-dependence of decisions | §6/§7 stages deterministic (rules, dedup, cooldowns, evidence checks); LLM only for contextual phrasing/relevance where explicitly invoked; confidence = composite, documented |
+| Noise | conservative defaults: silent when uncertain; cooldowns, dedup, quiet hours, dismissal memory; every suppression gets a reason code |
+| Resource blowups | event-driven + debounce + bounded payloads; deterministic filter BEFORE any model call (§12) |
+| Untrusted agent messages | schema+identity+expiry+capability+**recipient-side** permission validation; idempotency keys (§9, AC9/AC10) |
+| False claims | every suggestion carries evidence refs; "I can't find evidence" wording enforced by tests (AC3) |
+| Scope explosion | directive checkpoints staged below; each stage ships tested and CI-green before the next |
+| No real phone agent | mock-agent integration tests, **explicitly labeled** (directive §9 last paragraph) |
+| Directive assumes Intent Guardian + voice + connectivity exist | verified absent (§1 above) → smallest new foundations, documented as new subsystems, not "integrations" |
+
+## 6. STAGED IMPLEMENTATION PLAN (auto-approved; each stage = CI-green gate)
+
+> Ordering rationale: the directive needs *observation substrate* first. **Stage 0 =
+> tri-platform Phase C (CDP browser surface)** — already the approved next phase, and
+> it doubles as the directive's first real context provider (browser activity).
+
+### Stage 0 — Phase C: CDP browser surface *(started 2026-12-09)*
+`desktop/surface/cdp/`: `CdpClient` (target discovery over HTTP + WebSocket protocol
+on **okhttp — already a dependency, no new deps**), `CdpSurface : ScreenObserver`
+(DOM → the same node grammar Android emits, sensitive-field exclusion, content hash),
+executor mapping Tap/TypeText/Scroll/Press/OpenUrl → CDP input/page events, CLI
+`--surface cdp --cdp-url …` (default stays `stub`). Tests: hand-rolled fake CDP
+server (JDK HttpServer + minimal WebSocket fixture — no new test deps) + parser
+round-trips; `desktop.yml` gate.
+**ACs touched:** AC11 (platform boundary), AC6 (provider failure without state
+corruption), AC7 (cancellation).
+
+### Stage 1 — CHECKPOINT 2: context foundation (§4/§5)
+`desktop/context/`: `ContextRecord` typed + ` freshness/expiry/permission scope;
+providers: **`TaskStateProvider`** (core loop/audit state — zero new permissions) and
+**`CdpBrowserProvider`** (Stage 0 substrate, active-tab URL/title/DOM excerpts with
+user opt-in flag), then **`WorkspaceProvider`** (explicit cwd + git metadata only —
+no FS index). Permission object per provider (observe/scope/exclusions/revocation/
+share-policy). Tests: no-permission ⇒ empty record (AC1), expiry (stale ⇒ never
+"current"), revocation mid-run.
+**Gate:** desktop.yml green, no `android.*` in new code.
+
+### Stage 2 — CHECKPOINT 3: opportunity pipeline (§6/§7)
+`desktop/proactive/`: staged, separately-testable: `SignalIntake` (loop events, task
+state, provider deltas, agent messages — debounced) → `CandidateGenerator`
+(deterministic rules: evidence-gap, contract-drift vs `shared/contract`, repeated
+blocker, overlooked-check … + optional model reasoning behind `LlmBackend`) →
+`EvidenceAssessor` (refs + freshness; "can't find evidence" semantics) →
+`PolicyCheck` (existing `PolicyGate` + new observation permissions) →
+`DecisionEngine` (composite score = evidence quality × freshness × reliability ×
+rule checks; thresholds, cooldown, dedup, quiet hours, focus mode, per-category
+prefs; reason codes `surfaced|deferred|suppressed_*|expired_stale_context`) →
+`OutcomeTracker` (accepted/dismissed/deferred/ignored; dismissal memory; silence ≠
+consent). Persistence: `suggestions.jsonl` (schema in `shared/contract/` — additive
+new file, v1 contract untouched). Audit rows reuse `DesktopAudit` key discipline.
+**ACs:** AC2, AC3, AC4, AC8, AC12 (first controlled-scenario suggestion), AC6.
+
+### Stage 3 — CHECKPOINT 4: suggestion surface (§8)
+Text-first: terminal/CLI surface now + Compose window in Phase D (existing UI
+architecture once it exists; **no new voice stack** — voice only if/when a desktop
+voice channel exists; text works without it). Actions: accept / dismiss / defer /
+inspect-evidence / ask-why / follow-up; immediate pause+mute; quiet hours; frequency
+controls; wording rules (specific, evidence-based, asks before acting) enforced by
+tests. **Suggestion never authorizes action** (AC5) — accept → prepare + show diff,
+human approves (existing approval flow).
+
+### Stage 4 — CHECKPOINT 5: cross-device foundation (§9)
+New **additive** `shared/contract/agent-messaging.v1.json` + `core/agent`-adjacent
+`desktop/collab/` (or `core/agent` if pure): 12 message kinds, ids/correlation/
+expiry/idempotency, capability descriptor, recipient-side permission validation,
+delegation/review state machine (propose→accept/decline→evidence→complete), mailbox
+with bounded queue + audit. **Mock phone agent** integration tests, labeled mock.
+Transport is pluggable (file-drop/local socket later); no real device claimed (AC9,
+AC10, AC12-labeled).
+**Mobile work documented, not faked:** phone side needs the same contract + a
+mailbox service — listed in the final report as remaining work.
+
+### Stage 5 — CHECKPOINT 6: intent guardian (§10)
+Minimal registry: objectives/decisions/constraints as typed records (user-confirmed
+vs inference distinguished), drift rules (constraint-violating change, completion
+without evidence, new requirement vs in-progress work) → emits into Stage 2 pipeline
+as a candidate source with evidence refs. No duplicate "guardian" — one registry.
+**AC:** traceable drift scenario test.
+
+### Stage 6 — CHECKPOINT 7: verification & handoff
+Full sweep: unit+integration+desktop+contract suites, all 5 workflows green, coverage
+gates, parity vectors untouched; final report (files, decisions, test outcomes, CI
+status, demonstrated scenarios incl. the controlled proactive suggestion, security
+behavior, perf observations, limitations, remaining mobile work, risks).
+
+**Sequencing note:** Stage 0 lands as tri-platform Phase C on the existing PR; each
+subsequent stage = its own push + CI cycle + report update, proceeding automatically
+under the standing auto-approval (stopping only for a genuine blocker, contract
+conflict, or destructive ambiguity, per directive §15).
+
+## ACCEPTANCE-CRITERIA MAP
+
+| AC | Stage(s) | Proof |
+|---|---|---|
+| AC1 permission-respecting context | 1 | provider tests: no-permission ⇒ no data |
+| AC2 useful suggestion | 2,3 | controlled-scenario test with fixed evidence |
+| AC3 no unsupported claims | 2 | missing-evidence wording test |
+| AC4 noise suppression | 2 | dedup/cooldown/quiet-hours tests |
+| AC5 user control | 3 | accept ⇒ prepare-only; no side effect w/o approval |
+| AC6 model independence | 0,2 | provider-failure tests; rules run with zero LLM calls |
+| AC7 lifecycle correctness | 0,1 | cancel/shutdown/recovery tests, no orphan jobs |
+| AC8 auditable decisions | 2 | reason codes + evidence refs in suggestions.jsonl |
+| AC9 message validation | 4 | untrusted-message fuzz/fixture tests |
+| AC10 collaboration safety | 4 | dup/unavailable/decline/conflict tests |
+| AC11 platform boundaries | 0–5 | no android imports in core/desktop; contracts green |
+| AC12 demonstrated experience | 0,6 | repeatable demo scenario; mock labeled |
+
+*End of CHECKPOINT 1. Proceeding to Stage 0 (Phase C) implementation — directive §2:
+"Do not stop after writing a proposal."*

@@ -3,9 +3,7 @@ package dev.phoneagent.policy
 import dev.phoneagent.actions.Action
 import dev.phoneagent.agent.Observation
 import dev.phoneagent.service.GuardedActionRunner
-import dev.phoneagent.ui.stop.StopStore
 import kotlinx.coroutines.test.runTest
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -159,7 +157,4 @@ class AutopilotTrustTest {
         val approval = r.lastApproval()
         assertTrue(approval != null && approval.contains("src=user"))
     }
-
-    @After
-    fun cleanup() = StopStore.reset()
 }

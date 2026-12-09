@@ -291,6 +291,9 @@ object AgentRuntime {
             authorizationActive = {
                 dev.phoneagent.policy.TaskAuthorizationTracker.isActive()
             },
+            // Tri-platform: the runner lives in :core:agent now; the Android STOP
+            // store is injected here so the choke point stays pure JVM.
+            stopRequested = { StopStore.isStopRequested() },
         )
 
         val loop = AgentLoop(
