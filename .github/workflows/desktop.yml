@@ -52,6 +52,29 @@ jobs:
             PhoneAgent/desktop/build/test-results/
           if-no-files-found: ignore
 
+      # The log CDN and the artifact CDN are both unreachable from the sandbox;
+      # annotations are the only durable channel — emit failure messages there.
+      - name: Emit failure details as annotations
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import glob
+          import xml.etree.ElementTree as ET
+          for f in glob.glob('PhoneAgent/*/build/test-results/test/*.xml'):
+              try:
+                  root = ET.parse(f).getroot()
+              except Exception:
+                  continue
+              for tc in root.iter('testcase'):
+                  for tag in ('failure', 'error'):
+                      el = tc.find(tag)
+                      if el is None:
+                          continue
+                      msg = (el.get('message') or '').replace('\n', ' | ')
+                      body = ' / '.join((el.text or '').strip().splitlines()[:8])
+                      print(f"::error::{tc.get('classname')}.{tc.get('name')}: {msg} :: {body}")
+          PY
+
       - name: Collect results
         if: always()
         run: |
