@@ -77,7 +77,7 @@ cd PhoneAgent
 ./gradlew assembleDebug testDebugUnitTest assembleDebugAndroidTest
 ```
 
-The last passing saved CI snapshot recorded **454 tests passed (0 failures)** and **91.1% combined core line coverage** ([test report](https://github.com/Panelv4/CRADEL/blob/dfb676390257d37a6e78117417e53d2f622a6dd4/docs/reports/ci/test-results.txt) · [coverage report](https://github.com/Panelv4/CRADEL/blob/dfb676390257d37a6e78117417e53d2f622a6dd4/docs/reports/ci/coverage.txt)). Check the [current Actions runs](https://github.com/Panelv4/CRADEL/actions/workflows/build.yml?query=branch%3Aarena%2Ff6a969b1-phone-agent) for fresh status. The main workflow builds the debug APK, runs JVM tests, and compiles the instrumentation APK; a separate dispatch-only workflow can execute instrumentation tests on an API 30 emulator.
+The latest completed [CI run](https://github.com/Panelv4/CRADEL/actions/runs/48251522958) passed **471 JVM tests** and reported **91.3% combined core line coverage** ([test report](https://github.com/Panelv4/CRADEL/blob/26187c8/docs/reports/ci/test-results.txt) · [coverage report](https://github.com/Panelv4/CRADEL/blob/26187c8/docs/reports/ci/coverage.txt)). The main workflow builds the debug APK, runs JVM tests, and compiles the instrumentation APK; a separate dispatch-only workflow can execute instrumentation tests on an API 30 emulator.
 
 ## Limitations
 
