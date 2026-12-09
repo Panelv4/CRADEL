@@ -23,6 +23,9 @@ dependencies {
     implementation(project(":core:geometry"))
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.core)
+    // Phase C: CDP transport (HTTP discovery + WebSocket protocol). Same
+    // artifact :core:agent already uses — no new dependency coordinates.
+    implementation(libs.okhttp)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test)

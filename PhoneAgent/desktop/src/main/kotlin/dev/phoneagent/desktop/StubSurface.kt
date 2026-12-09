@@ -1,7 +1,6 @@
 package dev.phoneagent.desktop
 
 import dev.phoneagent.agent.Observation
-import dev.phoneagent.agent.ScreenObserver
 import dev.phoneagent.actions.Action
 
 /**
@@ -11,10 +10,10 @@ import dev.phoneagent.actions.Action
  * Phase C as a Chrome DevTools Protocol surface; this stub exists so the brain
  * loop can boot end-to-end on a plain JVM today.
  */
-class StubSurface : ScreenObserver {
+class StubSurface : DesktopSurface {
 
     @Volatile
-    var lastObservation: Observation? = null
+    override var lastObservation: Observation? = null
         private set
 
     /** Every action the loop tried to execute, in order — asserted by tests. */
@@ -38,8 +37,8 @@ class StubSurface : ScreenObserver {
         return obs
     }
 
-    fun execute(action: Action): String {
-        val line = "recorded by stub surface (no OS control in Phase B; CDP lands in Phase C): ${action.name}"
+    override suspend fun execute(action: Action): String {
+        val line = "recorded by stub surface (Phase B fallback; CDP is available via --surface cdp): ${action.name}"
         synchronized(executed) { executed += line }
         println("  [stub] $line")
         return line

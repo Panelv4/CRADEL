@@ -15,6 +15,7 @@ import dev.phoneagent.policy.PolicyEngine
 import dev.phoneagent.policy.PolicyExplainer
 import dev.phoneagent.policy.RiskClass
 import dev.phoneagent.service.GuardedActionRunner
+import dev.phoneagent.desktop.surface.cdp.CdpSurface
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
@@ -40,6 +41,10 @@ data class CliConfig(
     val approveAll: Boolean,
     val auditDir: String,
     val help: Boolean,
+    /** "stub" (Phase B default) or "cdp" (Phase C browser surface). */
+    val surface: String = "stub",
+    /** DevTools HTTP endpoint for --surface cdp. */
+    val cdpUrl: String = "http://localhost:9222",
 )
 
 object CliArgs {
@@ -58,12 +63,16 @@ Options:
   --api-key <k>         API key; falls back to env CRADEL_API_KEY
   --max-steps <n>       loop step budget           (default: 30)
   --audit-dir <path>    audit JSONL output dir     (default: ./audit)
+  --surface <s>         stub | cdp                 (default: stub)
+  --cdp-url <url>       DevTools endpoint for --surface cdp
+                        (default: http://localhost:9222)
   --dry-run             plan only — the loop never executes actions
   --approve-all         auto-approve policy prompts (CI/scripted use only!)
   -h, --help            this text
 
-Surface: Phase B records actions on a stub screen; browser control (CDP)
-lands in Phase C. Approvals without --approve-all prompt on stdin.
+Surface: stub records actions without executing them; cdp observes and drives
+one Chromium page started with --remote-debugging-port=9222.
+Approvals without --approve-all prompt on stdin.
 Exit codes: 0 ok · 1 failed · 2 usage · 3 needs input · 130 stopped."""
 
     fun parse(argv: Array<String>): CliConfig {
@@ -77,6 +86,8 @@ Exit codes: 0 ok · 1 failed · 2 usage · 3 needs input · 130 stopped."""
         var approveAll = false
         var auditDir = "audit"
         var help = false
+        var surface = "stub"
+        var cdpUrl = "http://localhost:9222"
 
         var i = 0
         while (i < argv.size) {
@@ -98,6 +109,11 @@ Exit codes: 0 ok · 1 failed · 2 usage · 3 needs input · 130 stopped."""
                 "--max-steps" -> maxSteps = value().toIntOrNull()
                     ?: throw IllegalArgumentException("--max-steps needs a number")
                 "--audit-dir" -> auditDir = value()
+                "--surface" -> when (val s = value().lowercase()) {
+                    "stub", "cdp" -> surface = s
+                    else -> throw IllegalArgumentException("unknown surface '$s' (stub | cdp)")
+                }
+                "--cdp-url" -> cdpUrl = value()
                 "--dry-run" -> dryRun = true
                 "--approve-all" -> approveAll = true
                 "-h", "--help" -> help = true
@@ -111,6 +127,7 @@ Exit codes: 0 ok · 1 failed · 2 usage · 3 needs input · 130 stopped."""
                 task = "", endpoint = "", protocol = protocol, model = "",
                 apiKey = null, maxSteps = maxSteps, dryRun = dryRun,
                 approveAll = approveAll, auditDir = auditDir, help = true,
+                surface = surface, cdpUrl = cdpUrl,
             )
         }
         val t = task ?: throw IllegalArgumentException("--task is required")
@@ -121,6 +138,7 @@ Exit codes: 0 ok · 1 failed · 2 usage · 3 needs input · 130 stopped."""
             apiKey = apiKey ?: System.getenv("CRADEL_API_KEY"),
             maxSteps = maxSteps, dryRun = dryRun, approveAll = approveAll,
             auditDir = auditDir, help = false,
+            surface = surface, cdpUrl = cdpUrl,
         )
     }
 }
@@ -169,7 +187,10 @@ internal suspend fun execute(cfg: CliConfig): Int {
     // Same defaults Android applies at run start; per-task settings UI = Phase D.
     AppPolicyEngine.configure(PolicyEngine.PolicyConfig())
 
-    val surface = StubSurface()
+    val surface: DesktopSurface = when (cfg.surface) {
+        "cdp" -> CdpSurface(cfg.cdpUrl)
+        else -> StubSurface()
+    }
     var pendingDecision: ActionDecision = ActionDecision.Allow
     var pendingExplain: String? = null
     val runner: ActionRunner = GuardedActionRunner(
@@ -187,7 +208,7 @@ internal suspend fun execute(cfg: CliConfig): Int {
 
     val loop = AgentLoop(
         backend = backend,
-        observer = surface as ScreenObserver,
+        observer = surface,
         runner = runner,
         config = dev.phoneagent.agent.LoopConfig(
             task = cfg.task,
