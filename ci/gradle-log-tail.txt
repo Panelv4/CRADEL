@@ -1,7 +1,7 @@
 Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:preBuild UP-TO-DATE
-> Task :core:geometry:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :core:agent:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:geometry:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :app:preDebugBuild UP-TO-DATE
 > Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
 > Task :core:agent:processResources NO-SOURCE
@@ -16,10 +16,10 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:generateDebugResValues FROM-CACHE
 > Task :app:checkDebugAarMetadata
 > Task :app:mapDebugSourceSetPaths
-> Task :app:generateDebugResources FROM-CACHE
 > Task :core:agent:compileKotlin FROM-CACHE
 > Task :core:agent:compileJava NO-SOURCE
 > Task :core:agent:classes UP-TO-DATE
+> Task :app:generateDebugResources FROM-CACHE
 > Task :app:mergeDebugResources FROM-CACHE
 > Task :app:packageDebugResources FROM-CACHE
 > Task :core:agent:jar
@@ -64,14 +64,11 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
 > Task :app:javaPreCompileDebugUnitTest FROM-CACHE
 > Task :app:preDebugAndroidTestBuild SKIPPED
-> Task :app:bundleDebugClassesToCompileJar
 > Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
 > Task :app:processDebugAndroidTestManifest
 > Task :app:compileDebugUnitTestKotlin FROM-CACHE
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
-> Task :app:packageDebug
-> Task :app:createDebugApkListingFileRedirect
-> Task :app:assembleDebug
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:testDebugUnitTest FROM-CACHE
 > Task :app:coverageReport FROM-CACHE
@@ -83,6 +80,9 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:mergeDebugAndroidTestResources FROM-CACHE
 > Task :app:processDebugAndroidTestResources FROM-CACHE
 > Task :app:compileDebugAndroidTestKotlin FROM-CACHE
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
 > Task :app:javaPreCompileDebugAndroidTest FROM-CACHE
 > Task :app:compileDebugAndroidTestJavaWithJavac FROM-CACHE
 > Task :app:mergeDebugAndroidTestShaders
@@ -96,9 +96,9 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:processDebugAndroidTestJavaRes
 > Task :app:checkDebugAndroidTestDuplicateClasses
 > Task :app:mergeDebugAndroidTestJniLibFolders
-> Task :app:mergeDebugAndroidTestJavaResource
 > Task :app:mergeExtDexDebugAndroidTest FROM-CACHE
 > Task :app:mergeLibDexDebugAndroidTest FROM-CACHE
+> Task :app:mergeDebugAndroidTestJavaResource
 > Task :app:mergeProjectDexDebugAndroidTest FROM-CACHE
 > Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
 > Task :app:stripDebugAndroidTestDebugSymbols NO-SOURCE
@@ -107,7 +107,7 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:packageDebugAndroidTest
 > Task :app:createDebugAndroidTestApkListingFileRedirect
 > Task :app:assembleDebugAndroidTest
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796826515262.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796835269452.json
 
-BUILD SUCCESSFUL in 26s
+BUILD SUCCESSFUL in 15s
 79 actionable tasks: 35 executed, 44 from cache
