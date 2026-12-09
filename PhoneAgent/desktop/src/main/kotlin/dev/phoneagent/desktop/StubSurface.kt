@@ -24,12 +24,14 @@ class StubSurface : ScreenObserver {
 
     override suspend fun observe(): Observation {
         reads += 1
+        // nodeCount must be > 0: Observation.isEmpty (= nodeCount == 0) makes the
+        // loop fail fast with "no readable content" — the stub reports one node.
         val obs = Observation(
             packageName = "dev.phoneagent.desktop",
             activityName = "StubSurface",
             treeText = TREE,
             hash = "stub-$reads",
-            nodeCount = 0,
+            nodeCount = 1,
             truncated = false,
         )
         lastObservation = obs
@@ -44,8 +46,9 @@ class StubSurface : ScreenObserver {
     }
 
     companion object {
+        /** Same node grammar the accessibility tree uses, so prompts parse it. */
         const val TREE =
-            "<desktop-stub> no screen surface wired yet — Phase B proves the brain loop; " +
-                "browser control via CDP lands in Phase C."
+            "n0 Button \"stub control (no OS surface in Phase B; CDP lands in Phase C)\" " +
+                "#stub [10,10][300,90] tap"
     }
 }
