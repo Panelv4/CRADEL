@@ -28,6 +28,7 @@ targets:
           - "Generated/**"
     dependencies:
       - package: CRADELKit
+      - sdk: UserNotifications.framework
     info:
       path: App/Generated/Info.plist
       properties:

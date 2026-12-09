@@ -73,7 +73,10 @@ public final class AgentLoop: @unchecked Sendable {
         let guard_ = LoopGuard(abortAt: config.unchangedAbortStreak + 2)
 
         while stepIndex < config.maxSteps {
-            if stop.isStopRequested { return .stoppedByUser }
+            if stop.isStopRequested {
+                await emit(.stopped, step: stepIndex, ["at": "loop-top"])
+                return .stoppedByUser
+            }
             if Date() > deadline {
                 return .timedOut(reason: "Runtime limit of config.maxRuntimeMs reached.")
             }
@@ -98,6 +101,26 @@ public final class AgentLoop: @unchecked Sendable {
                 "sensitive": String(observation.sensitiveFieldsPresent),
             ])
 
+            // ---- P0.3: untrusted-content scan of the observation (Android parity).
+            // Advisory to the model + audit trail. Safety does NOT depend on this: the
+            // prompt SECURITY section and the policy floors (passwords, hard blocks)
+            // apply even when the scan finds nothing.
+            var modelObservation = observation
+            let injection = UntrustedContent.scan(
+                observation.text + "\n" + (observation.title ?? ""))
+            if injection.isSuspicious {
+                await emit(.untrustedInput, step: stepIndex,
+                           ["findings": injection.describe().truncated(300)])
+                modelObservation = ScreenObservation(
+                    id: observation.id, surface: observation.surface,
+                    title: observation.title,
+                    text: observation.text
+                        + "\n[SUSPICIOUS SCREEN TEXT: \(injection.describe())]",
+                    elements: observation.elements,
+                    sensitiveFieldsPresent: observation.sensitiveFieldsPresent,
+                    via: observation.via, capturedAt: observation.capturedAt)
+            }
+
             // ---- reason (attempt loop with kind-aware corrections)
             var parsed: ActionParser.Parsed?
             var attempts = 0
@@ -105,10 +128,13 @@ public final class AgentLoop: @unchecked Sendable {
             var stepRetries = 0
 
             while parsed == nil && attempts <= config.maxRetriesPerStep {
-                if stop.isStopRequested { return .stoppedByUser }
+                if stop.isStopRequested {
+                    await emit(.stopped, step: stepIndex, ["at": "pre-model"])
+                    return .stoppedByUser
+                }
                 let system = promptBuilder.systemPrompt(capabilities: capabilities)
                 let user = promptBuilder.userPrompt(
-                    task: config.task, observation: observation,
+                    task: config.task, observation: modelObservation,
                     history: currentHistory(), lastError: lastError,
                     stepIndex: stepIndex, maxSteps: config.maxSteps,
                     unchangedStreak: unchangedCount)
@@ -127,6 +153,11 @@ public final class AgentLoop: @unchecked Sendable {
                     case .policyBlocked: return .failed(reason: failure.message)
                     default: return .failed(reason: failure.message)
                     }
+                } catch is CancellationError {
+                    // P0.6: STOP cancelled the in-flight request — a user stop, never a
+                    // network failure. Audit it as stopped, with where it happened.
+                    await emit(.stopped, step: stepIndex, ["at": "model-request"])
+                    return .stoppedByUser
                 } catch {
                     if stop.isStopRequested { return .stoppedByUser }
                     await emit(.error, step: stepIndex, ["error": error.localizedDescription])
@@ -216,9 +247,14 @@ public final class AgentLoop: @unchecked Sendable {
                 continue
 
             case .requireApproval(let risk, let reason, let rule):
-                if stop.isStopRequested { return .stoppedByUser }
-                let granted = await approvals.request(risk: risk, reason: reason,
-                                                      actionDescription: action.describe)
+                if stop.isStopRequested {
+                    await emit(.stopped, step: stepIndex, ["at": "pre-approval"])
+                    return .stoppedByUser
+                }
+                let granted = await approvals.request(
+                    risk: risk, reason: reason,
+                    actionDescription: Self.groundedDescription(action,
+                                                               observation: observation))
                 if stop.isStopRequested {
                     await emit(.stopped, step: stepIndex, ["at": "approval"])
                     return .stoppedByUser
@@ -237,14 +273,24 @@ public final class AgentLoop: @unchecked Sendable {
                     continue
                 }
                 approvalLabel = "granted"
-                await emit(.approved, step: stepIndex, ["rule": rule, "risk": risk.label, "source": "user"])
+                // P1.4/§3.6: bind the grant evidence to WHAT was approved — the
+                // observation id (screen hash) + the exact action line — so an audit
+                // reader can verify the granted scope against the executed step.
+                await emit(.approved, step: stepIndex, [
+                    "rule": rule, "risk": risk.auditPhrase, "source": "user",
+                    "observationId": observation.id,
+                    "action": action.describe,
+                ])
 
             case .allow:
                 approvalLabel = nil
             }
 
             // ---- execute (only here can `executed` ever be emitted)
-            if stop.isStopRequested { return .stoppedByUser }
+            if stop.isStopRequested {
+                await emit(.stopped, step: stepIndex, ["at": "pre-execute"])
+                return .stoppedByUser
+            }
             do {
                 if config.stepDelayMs > 0 {
                     try? await Task.sleep(nanoseconds: config.stepDelayMs * 1_000_000)
@@ -290,7 +336,10 @@ public final class AgentLoop: @unchecked Sendable {
             }
 
             // ---- verify (fresh observation; ids, not screenshots)
-            if stop.isStopRequested { return .stoppedByUser }
+            if stop.isStopRequested {
+                await emit(.stopped, step: stepIndex, ["at": "pre-verify"])
+                return .stoppedByUser
+            }
             var settled = false
             var verified = false
             var verifyNote = ""
@@ -371,6 +420,25 @@ public final class AgentLoop: @unchecked Sendable {
                                                    changed: s.verified == true))
         }
         return lines
+    }
+
+    /// Approval detail a human can act on: the element's LABEL as seen in the
+    /// observation, e.g. `tap "Submit" (e3)` — not just the opaque ref (audit S7).
+    static func groundedDescription(_ action: AgentAction,
+                                    observation: ScreenObservation) -> String {
+        switch action {
+        case .tap(let ref):
+            if let el = observation.elements.first(where: { $0.ref == ref }) {
+                return "tap \"\(el.label.truncated(40))\" (\(ref))"
+            }
+        case .typeText(let ref, _):
+            if let el = observation.elements.first(where: { $0.ref == ref }) {
+                return "type into \"\(el.label.truncated(40))\" (\(ref))"
+            }
+        default:
+            break
+        }
+        return action.describe
     }
 
     private func emit(_ kind: AuditEventKind, step: Int, _ payload: [String: String]) async {

@@ -75,9 +75,12 @@ public enum ExecutionResult: Equatable, Sendable {
 
 ```swift
 public enum RiskTier: String, Sendable { case low, medium, high }
-public enum RiskClass: String, Sendable {   // ranks/tiers per shared/contract/policy-vocabulary.json
-    case benign, auth, financial, securitySettings, sensitive
-    public var tier: RiskTier { … }
+public enum RiskClass: String, Sendable {   // ranks/tiers per shared/contract/policy-vocabulary.v2.json (DEF-2; v1 preserved)
+    case benign, sensitive, financial, destructive, install, securitySettings, auth
+    public var rank: Int { … }              // 0…6, identical to Android PolicyModels.RiskClass
+    public var tier: RiskTier { … }          // benign low; sensitive/destructive/install medium; financial/securitySettings/auth high
+    public var label: String { … }           // UI: enum-style name ("FINANCIAL")
+    public var auditPhrase: String { … }     // audit vocabulary (DEF-3): Android phrase ("money")
 }
 
 public enum PolicyDecision: Equatable, Sendable {
@@ -273,3 +276,78 @@ attempt-tagged corrections (contract: `action-schema.json.errorKinds`).
 Same as `shared/contract/README.md`: behavior changes start in Kotlin (shipping product)
 or are added as `iosExtensions`/iOS-only contracts; this file updates in the same PR as
 the Swift code it describes; CI (`swift test` + `xcodebuild`) must be green before merge.
+
+---
+
+## §9. Remediation addenda (2026-12 pass) — additive only
+
+Nothing above changed; these entries document behavior added by the remediation pass.
+
+### 9.1 Transport policy (`TransportPolicy`)
+- Every network load is validated pre-bytes: `https` allowed; `http` allowed **only**
+  for loopback hosts (`localhost`, `127.0.0.1`, `::1` — normalized: lowercase, no
+  trailing dot; lookalikes such as `127.0.0.1.evil.com` are not loopback); all other
+  schemes refused (`transport.scheme`); local-only mode refuses non-loopback
+  (`transport.local-only`). Rules: `transport.cleartext`, `transport.scheme`,
+  `transport.local-only`.
+- Redirects: https→http public downgrade refused; non-http(s) redirect target refused;
+  cross-origin redirects follow **without** `Authorization`/`Cookie`. A refused
+  redirect surfaces as `LlmFailure.policyBlocked` (never as a generic HTTP error).
+- WKWebView navigations apply the same policy via `decidePolicyFor` (including after
+  server redirects); violations are surfaced on the browser overlay.
+
+### 9.2 Response-format rung
+- Requests send `response_format: {"type":"json_schema","json_schema":{"name":"agent_action",…}}`
+  by default plus `top_p: 0.95`, `Accept: application/json`.
+- If the endpoint rejects it with HTTP 400 mentioning `response_format`/`json_schema`/
+  `structured output`, the backend retries **once** without `response_format` and
+  records `lastResponseFormatRung = "prompt_only"` — the fallback is recorded, never
+  hidden. Unrelated 400s never trigger the fallback.
+- Read timeout default **180 s** → `LlmFailure.timedOut`; other transport failures →
+  `.unreachable` with retries at backoff `[0,500,2000]` ms (timeouts are never retried).
+
+### 9.3 Untrusted content (iOS additive)
+- `UntrustedContent.scan` mirrors Android's categories (`instruction_override`,
+  `secret_exfiltration`, `agent_directed` = HIGH; `payment_or_destructive` = LOW),
+  max 5 findings, dedupe by phrase.
+- Audit kind `untrustedInput` (additive, documented in `audit-schema.json → iosProfile`).
+- Policy rule `untrusted.content`: a **side-effecting** proposal carrying HIGH-severity
+  injection text is denied (control actions are never scanned). iOS-additive defense;
+  Android relies on prompt guidance alone.
+
+### 9.4 Risk grounding / confirmRiskyActions (iOS, DEF-1 = Android parity)
+- Rule ids `escalation.grounded` and `escalation.grounded.confirm-off`
+  (contract v2 `ruleIds`; pattern `<escalation-rule>.confirm-off`).
+- Decision flow mirrors Android `PolicyEngine.decide()` exactly:
+  - LOW (benign) → allow (step-by-step may still confirm).
+  - **HIGH** (`financial`, `securitySettings`, `auth`) → approval required in
+    **both** confirm modes; the flag never bypasses a mandatory category and task
+    text never covers it (DEF-1 fix).
+  - MEDIUM + confirm ON → approval required.
+  - MEDIUM + confirm OFF → `destructive`/`install` refused outright
+    (fail closed, `escalation.grounded.confirm-off`); ordinary `sensitive` sends allowed.
+- Password/scheme/capability/untrusted floors and the always-approval `url.launch` /
+  `shortcut.execute` rules apply identically in both modes.
+- Cross-platform enforcement: `shared/contract/policy-parity-vectors.json` is executed
+  by iOS `PolicyParityTests` **and** Android `PolicyParityVectorsTest` (identical vectors).
+
+### 9.5 Approval evidence
+- `approved` audit events carry `observationId` + `action` (grant scope = screen hash +
+  exact action line), plus `rule`/`risk`/`source`.
+- Audit `risk` field vocabulary (DEF-3): Android phrases (`money`,
+  `login / password`, …) via `RiskClass.auditPhrase` — pinned by contract v2
+  `auditRiskVocabulary`; older iOS audit lines may carry enum-style names (append-only
+  history, readers accept both during migration).
+- Approval prompts render the element label: `tap "Submit" (e3)`.
+
+### 9.6 Notification approvals (iOS)
+- Pure decision core `ApprovalNotificationPolicy`: id binding (stale/duplicate events
+  ignored), STOP precedence, expiry deny, unknown/dismissal → deny.
+- Presentation (`UNUserNotificationCenter`) is compile-validated and policy-unit-tested
+  only — never executed on simulator/device.
+
+### 9.7 Audit JSONL profile
+- See `shared/contract/audit-schema.json → iosProfile`: daily file
+  `Documents/audit/audit-yyyy-MM-dd.jsonl`, flat `{seq,timestamp,runId,step,kind,…}`,
+  redaction of credential-shaped keys/values before write, malformed lines skipped and
+  counted, failures surfaced via `AuditLog.diagnostics()` and in Settings.

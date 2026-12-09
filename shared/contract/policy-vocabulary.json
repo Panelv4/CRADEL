@@ -3,20 +3,71 @@
   "version": 1,
   "source": "PhoneAgent/app/src/main/java/dev/phoneagent/policy/PolicyModels.kt + PolicyEngine.kt",
   "decisions": {
-    "action": ["Allow", "RequireApproval", "Deny"],
-    "screen": ["Allow", "Deny"]
+    "action": [
+      "Allow",
+      "RequireApproval",
+      "Deny"
+    ],
+    "screen": [
+      "Allow",
+      "Deny"
+    ]
   },
-  "riskTiers": ["LOW", "MEDIUM", "HIGH"],
-  "riskClasses": [
-    { "name": "BENIGN", "rank": 0, "tier": "LOW" },
-    { "name": "AUTH", "rank": 1, "tier": "MEDIUM" },
-    { "name": "FINANCIAL", "rank": 2, "tier": "HIGH" },
-    { "name": "SECURITY_SETTINGS", "rank": 3, "tier": "HIGH" },
-    { "name": "SENSITIVE", "rank": 4, "tier": "HIGH" }
+  "riskTiers": [
+    "LOW",
+    "MEDIUM",
+    "HIGH"
   ],
-  "decisionLabels": ["allow", "deny", "approval:pending", "approval:granted", "approval:denied", "cancelled", "auth-expired", "no-screen", "deny-screen", "dry-run", "end"],
-  "approvalStates": ["PENDING", "GRANTED", "DENIED", "EXPIRED"],
-  "approvalSources": ["user", "autopilot"],
+  "riskClasses": [
+    {
+      "name": "BENIGN",
+      "rank": 0,
+      "tier": "LOW"
+    },
+    {
+      "name": "AUTH",
+      "rank": 1,
+      "tier": "MEDIUM"
+    },
+    {
+      "name": "FINANCIAL",
+      "rank": 2,
+      "tier": "HIGH"
+    },
+    {
+      "name": "SECURITY_SETTINGS",
+      "rank": 3,
+      "tier": "HIGH"
+    },
+    {
+      "name": "SENSITIVE",
+      "rank": 4,
+      "tier": "HIGH"
+    }
+  ],
+  "decisionLabels": [
+    "allow",
+    "deny",
+    "approval:pending",
+    "approval:granted",
+    "approval:denied",
+    "cancelled",
+    "auth-expired",
+    "no-screen",
+    "deny-screen",
+    "dry-run",
+    "end"
+  ],
+  "approvalStates": [
+    "PENDING",
+    "GRANTED",
+    "DENIED",
+    "EXPIRED"
+  ],
+  "approvalSources": [
+    "user",
+    "autopilot"
+  ],
   "ruleIds": [
     "app.denylist",
     "auth.password-field",
@@ -31,7 +82,8 @@
     "send.recipient-required",
     "routine.allow",
     "routine.step-by-step",
-    "<escalation-rule>.confirm-off"
+    "<escalation-rule>.confirm-off",
+    "escalation.grounded"
   ],
   "floors": [
     "Deny-listed apps: no actions, ever.",

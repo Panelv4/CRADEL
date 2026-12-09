@@ -139,7 +139,10 @@ final class RouterGuardApprovalAuditTests: XCTestCase {
         for name in mapped {
             XCTAssertNotNil(AuditEventKind(rawValue: name), "missing kind \(name)")
         }
-        XCTAssertEqual(AuditEventKind.allCases.count, 12)
+        // 12 contract kinds + 1 documented iOS-additive kind (untrustedInput, P0.3,
+        // recorded in shared/contract audit-schema iosProfile — never silent).
+        XCTAssertEqual(AuditEventKind.allCases.count, 13)
+        XCTAssertNotNil(AuditEventKind(rawValue: "untrustedInput"))
     }
 
     // MARK: Shortcuts URL construction (pure, unit-tested)

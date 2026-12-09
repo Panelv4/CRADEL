@@ -49,9 +49,43 @@ public final class DOMSurface: AgentSurface, @unchecked Sendable {
     public let capabilities: Set<Capability> = [.webSurface]
     private let view: DOMBackingView
 
+    /// P1.2: ref → fingerprint of the element as seen in the CURRENT observation.
+    /// Fingerprints are computed by the same formula in Swift and in the execute
+    /// scripts (role and label joined by U+001F), so a changed label/role — or a
+    /// page that moved elements around — makes the recheck fail and the action is
+    /// DENIED as stale instead of hitting whatever sits at that index now.
+    /// Empty until the first observe(): the loop always observes before proposing,
+    /// so enforcement is live in every real run.
+    private let lock = NSLock()
+    private var boundFingerprints: [String: String] = [:]
+    private var boundCount = 0
+
     public init(id: String, view: DOMBackingView) {
         self.id = id
         self.view = view
+    }
+
+    /// Swift side of the fingerprint formula — mirrored character-for-character by
+    /// the JS `fingerprintOf()` helper inside the execute scripts.
+    public static func fingerprint(role: String, label: String) -> String {
+        role + "\u{1F}" + label
+    }
+
+    private func bind(_ elements: [UIElement]) {
+        lock.lock(); defer { lock.unlock() }
+        boundFingerprints = Dictionary(uniqueKeysWithValues: elements.map {
+            ($0.ref, DOMSurface.fingerprint(role: $0.role, label: $0.label))
+        })
+        boundCount = elements.count
+    }
+
+    private func binding(for ref: String) -> (fingerprint: String, inScope: Bool)? {
+        lock.lock(); defer { lock.unlock() }
+        guard !boundFingerprints.isEmpty else { return nil }   // never observed → legacy path
+        guard let fp = boundFingerprints[ref] else {
+            return ("", false)                                  // ref outside observation → stale
+        }
+        return (fp, true)
     }
 
     public func observe() async throws -> ScreenObservation {
@@ -86,6 +120,7 @@ public final class DOMSurface: AgentSurface, @unchecked Sendable {
             }
         }
         let surfaceName = "web:\(url)"
+        bind(elements)   // P1.2: refs are now bound to THIS observation
         return ScreenObservation(
             id: ScreenObservation.hash(text: (title ?? "") + "\u{1E}" + url + "\u{1E}" + text, elements: elements),
             surface: surfaceName,
@@ -102,7 +137,22 @@ public final class DOMSurface: AgentSurface, @unchecked Sendable {
             guard ref.hasPrefix("e"), let index = Int(ref.dropFirst()) else {
                 return .denied(reason: "Unknown element id '\(ref)'.")
             }
-            let ok = try await view.runScript(Self.tapScript(index: index)) as? Bool ?? false
+            if let bound = binding(for: ref) {
+                // Bound mode (any surface that has observed): enforce observation binding.
+                guard bound.inScope else { return Self.staleDenied(ref) }
+                let raw = try await view.runScript(
+                    Self.tapScript(index: index, fingerprint: bound.fingerprint))
+                switch Self.triState(raw) {
+                case .ok: return .executed(detail: "tapped \(ref)", changed: nil)
+                case .stale: return Self.staleDenied(ref)
+                case .fail:
+                    return .failed(reason: "Element \(ref) is gone or not clickable (page changed?).")
+                }
+            }
+            // Legacy seam: never observed (unit tests drive execute directly). The loop
+            // always observes first, so production runs are always in bound mode.
+            let legacy = try await view.runScript(Self.tapScript(index: index, fingerprint: nil))
+            let ok = (legacy as? Bool) ?? false
             return ok ? .executed(detail: "tapped \(ref)", changed: nil)
                       : .failed(reason: "Element \(ref) is gone or not clickable (page changed?).")
 
@@ -110,7 +160,19 @@ public final class DOMSurface: AgentSurface, @unchecked Sendable {
             guard ref.hasPrefix("e"), let index = Int(ref.dropFirst()) else {
                 return .denied(reason: "Unknown element id '\(ref)'.")
             }
-            let ok = try await view.runScript(Self.typeScript(index: index, text: text)) as? Bool ?? false
+            if let bound = binding(for: ref) {
+                guard bound.inScope else { return Self.staleDenied(ref) }
+                let raw = try await view.runScript(
+                    Self.typeScript(index: index, text: text, fingerprint: bound.fingerprint))
+                switch Self.triState(raw) {
+                case .ok: return .executed(detail: "typed \(text.count) chars into \(ref)", changed: nil)
+                case .stale: return Self.staleDenied(ref)
+                case .fail:
+                    return .failed(reason: "Element \(ref) rejected the text (gone, read-only, or sensitive).")
+                }
+            }
+            let legacy = try await view.runScript(Self.typeScript(index: index, text: text, fingerprint: nil))
+            let ok = (legacy as? Bool) ?? false
             return ok ? .executed(detail: "typed \(text.count) chars into \(ref)", changed: nil)
                       : .failed(reason: "Element \(ref) rejected the text (gone, read-only, or sensitive).")
 
@@ -128,6 +190,40 @@ public final class DOMSurface: AgentSurface, @unchecked Sendable {
             // rejected here rather than pretended.
             throw DOMSurfaceError.unsupportedAction("The web surface cannot execute \(action.name).")
         }
+    }
+
+    // MARK: P1.2 reference binding helpers
+
+    /// Tri-state script outcome: "ok" / "stale" / "fail" strings when the
+    /// fingerprint-aware script ran; plain Bool tolerated for legacy seams.
+    enum ScriptOutcome: Equatable { case ok, stale, fail }
+
+    static func triState(_ raw: Any?) -> ScriptOutcome {
+        if let s = raw as? String {
+            switch s {
+            case "ok": return .ok
+            case "stale": return .stale
+            default: return .fail
+            }
+        }
+        if let b = raw as? Bool { return b ? .ok : .fail }
+        return .fail
+    }
+
+    /// Escapes a fingerprint for embedding in a single-quoted JS string literal
+    /// (U+001F becomes the \u001F escape so the comparison string is exact).
+    public static func jsEscape(_ s: String) -> String {
+        s.replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "'", with: "\\'")
+            .replacingOccurrences(of: "\n", with: "\\n")
+            .replacingOccurrences(of: "\r", with: "")
+            .replacingOccurrences(of: "\u{1F}", with: "\\u001F")
+    }
+
+    static func staleDenied(_ ref: String) -> ExecutionResult {
+        .denied(reason: "Stale reference '\(ref)': the element no longer matches the "
+                + "observation that produced this id (page changed or label/role moved). "
+                + "Re-observe and choose the element again.")
     }
 
     // MARK: scripts
@@ -171,36 +267,70 @@ public final class DOMSurface: AgentSurface, @unchecked Sendable {
     })()
     """
 
-    static func tapScript(index: Int) -> String {
-        """
-        (function() {
-          try {
-            var sel = 'a, button, input, textarea, select, [role=button], [role=link], [role=checkbox], [role=tab], [onclick]';
-            var n = document.querySelectorAll(sel)[\(index)];
-            if (!n) return false;
-            n.scrollIntoView({block: 'center'});
-            n.click();
-            if (typeof n.click === 'undefined') {
-              n.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true}));
-            }
-            return true;
-          } catch (e) { return false; }
-        })()
-        """
-    }
-
-    static func typeScript(index: Int, text: String) -> String {
-        let escaped = text
-            .replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "'", with: "\\'")
-            .replacingOccurrences(of: "\n", with: "\\n")
-            .replacingOccurrences(of: "\r", with: "")
+    /// P1.2: when `fingerprint` is given, the script re-derives role+label of the
+    /// LIVE element and refuses ("stale") if it no longer matches the observation —
+    /// the same formula as `fingerprint(role:label:)`. nil keeps the legacy Bool.
+    static func tapScript(index: Int, fingerprint: String?) -> String {
+        let verify = fingerprint.map { fp in """
+            var tag0 = (n.tagName || '').toLowerCase();
+            var role = (n.getAttribute('role') || (tag0 === 'a' ? 'link' :
+                        (tag0 === 'button' ? 'button' :
+                        (tag0 === 'input' ? ('' + (n.getAttribute('type') || 'text')) :
+                        (tag0 === 'textarea' ? 'textarea' :
+                        (tag0 === 'select' ? 'select' : tag0))))));
+            var label = (n.getAttribute('aria-label') || (n.innerText || '').trim() ||
+                         n.getAttribute('placeholder') || n.getAttribute('name') ||
+                         n.getAttribute('title') || '').trim().slice(0, 120);
+            if ((role + '\\u001F' + label) !== '\(jsEscape(fp))') return 'stale';
+        """ } ?? ""
+        let out = fingerprint != nil ? "'ok'" : "true"
+        let miss = fingerprint != nil ? "'stale'" : "false"
         return """
         (function() {
           try {
             var sel = 'a, button, input, textarea, select, [role=button], [role=link], [role=checkbox], [role=tab], [onclick]';
             var n = document.querySelectorAll(sel)[\(index)];
-            if (!n) return false;
+            if (!n) return \(miss);
+            \(verify)
+            n.scrollIntoView({block: 'center'});
+            n.click();
+            if (typeof n.click === 'undefined') {
+              n.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true}));
+            }
+            return \(out);
+          } catch (e) { return \(fingerprint != nil ? "'fail'" : "false"); }
+        })()
+        """
+    }
+
+    static func typeScript(index: Int, text: String, fingerprint: String?) -> String {
+        let verify = fingerprint.map { fp in """
+            var tag0 = (n.tagName || '').toLowerCase();
+            var role = (n.getAttribute('role') || (tag0 === 'a' ? 'link' :
+                        (tag0 === 'button' ? 'button' :
+                        (tag0 === 'input' ? ('' + (n.getAttribute('type') || 'text')) :
+                        (tag0 === 'textarea' ? 'textarea' :
+                        (tag0 === 'select' ? 'select' : tag0))))));
+            var label = (n.getAttribute('aria-label') || (n.innerText || '').trim() ||
+                         n.getAttribute('placeholder') || n.getAttribute('name') ||
+                         n.getAttribute('title') || '').trim().slice(0, 120);
+            if ((role + '\\u001F' + label) !== '\(jsEscape(fp))') return 'stale';
+        """ } ?? ""
+        let miss = fingerprint != nil ? "'stale'" : "false"
+        let escaped = text
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "'", with: "\\'")
+            .replacingOccurrences(of: "\n", with: "\\n")
+            .replacingOccurrences(of: "\r", with: "")
+        // Identity failures (gone / moved) are "stale"; a matching element that
+        // refuses input (password, read-only) stays a plain failure.
+        return """
+        (function() {
+          try {
+            var sel = 'a, button, input, textarea, select, [role=button], [role=link], [role=checkbox], [role=tab], [onclick]';
+            var n = document.querySelectorAll(sel)[\(index)];
+            if (!n) return \(miss);
+            \(verify)
             var tag = (n.tagName || '').toLowerCase();
             if (tag !== 'input' && tag !== 'textarea' && n.isContentEditable !== true) return false;
             var type = (n.getAttribute('type') || '').toLowerCase();

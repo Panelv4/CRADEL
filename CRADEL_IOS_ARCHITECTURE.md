@@ -270,3 +270,29 @@ contract**, not refactoring. Backwards compatibility is trivially preserved.
 
 Nothing in this repository claims T5/T6 results. `CRADEL_IOS_TEST_REPORT.md` reports only
 T1–T4 with real CI run ids.
+
+---
+
+## Modules added by the 2026-12 remediation pass
+
+| Module | Layer | Responsibility |
+|---|---|---|
+| `CRADELCore/AuditStore.swift` | core | JSONL codec, redaction, tolerant reader, daily file destination, inspection helpers |
+| `CRADELCore/SessionStore.swift` | core | chat + run-row persistence, fail-safe decode, interruption classification, resume-task construction |
+| `CRADELCore/TransportPolicy.swift` | core | pre-bytes load validation, redirect decisions, URLSession redirect delegate |
+| `CRADELCore/UntrustedContent.swift` | core | injection scanner (Android port, total function) |
+| `CRADELCore/RiskGrounder.swift` | core | deterministic label/payload → risk class (makes confirmRiskyActions real) |
+| `CRADELAdapter` → `ApprovalNotificationPolicy` (in `Notifications.swift`) | adapter | pure notification-approval decisions (id/STOP/expiry) |
+| `App/AppDelegate.swift` | app | `UNUserNotificationCenter` delegate routing (id-bound) |
+| `App/SessionModel` additions | app | persistence wiring, answer-and-resume, notification twin lifecycle, STOP cancel |
+
+Data flow notes:
+- Audit writes are fire-and-forget with counted failures — the UI surface
+  (`Settings → Audit → Storage health`) reports them; nothing pretends a write landed.
+- Session restore runs **classification only** at init; execution starts exclusively
+  from explicit user actions and always begins with a fresh observation.
+- `DOMSurface` binds refs → fingerprints at `observe()`; execute re-derives identity
+  in-page and answers `ok|stale|fail`. Enforcement is live from the first observation
+  (the loop always observes before proposing).
+- The backend's session is owned by `OpenAICompatBackend` (redirect-guarded); tests
+  inject URLProtocol sessions at the declared seam.

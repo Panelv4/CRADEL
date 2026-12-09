@@ -1,4 +1,4 @@
-# CRADEL Shared Agent Contract (v1)
+# CRADEL Shared Agent Contract
 
 Platform-neutral artifacts that both the **Android** (`PhoneAgent/`, Kotlin) and **iOS**
 (`ios/`, Swift) implementations conform to. Extracted during the iOS architecture effort
@@ -11,10 +11,17 @@ each artifact below records the exact shape they already implement.
 | File | Source of truth on Android | Consumers |
 |---|---|---|
 | `action-schema.json` | `actions/Action.kt` + `agent/PromptBuilder.kt` (ACTIONS block) + `actions/ActionParser.kt` | iOS `ActionParser`; future Android conformance test |
-| `policy-vocabulary.json` | `policy/PolicyModels.kt` + `policy/PolicyEngine.kt` rule ids | iOS `PolicyEngine`; audit log consumers |
+| `policy-vocabulary.json` **(v1 — superseded, preserved byte-identical)** | `policy/PolicyModels.kt` + `policy/PolicyEngine.kt` rule ids | historical reference only; see v2 |
+| `policy-vocabulary.v2.json` **(current)** | same, **verified against production source** (DEF-2 correction: 7 risk classes, Android ranks/tiers, permissionCategories, auditRiskVocabulary, per-platform ruleIds) | iOS `RiskClass`/`PolicyEngine` (`PolicyParityTests` reads this file); audit log consumers; spec: `../../DEF2_CONTRACT_V2_SPEC.md` |
+| `policy-parity-vectors.json` | both implementations' decision flows | **identical vectors** run by iOS `PolicyParityTests` and Android `PolicyParityVectorsTest` |
 | `audit-schema.json` | `data/AuditLog.Entry` (field list) | iOS audit writer; any cross-platform audit reader |
 | `run-taxonomy.json` | `agent/AgentModels.kt` (`RunStatus`, `RunOutcome`, `statusForOutcome`) | iOS `RunModels`; status displays |
 | `prompt-contract.md` | `agent/PromptBuilder.kt` | iOS `PromptBuilder` (byte-shape parity where stated) |
+
+> v1's `riskClasses` block contradicted its own declared Android source (AUTH/SENSITIVE
+> tiers inverted, DESTRUCTIVE/INSTALL missing). v2 fixes it **additively** — v1 was left
+> untouched and no persisted data was rewritten. Full discrepancy register and migration
+> path: `DEF2_CONTRACT_V2_SPEC.md` + `DEF2_MIGRATION_REPORT.md`.
 
 ## Change process
 

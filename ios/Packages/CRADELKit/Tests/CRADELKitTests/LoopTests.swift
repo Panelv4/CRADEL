@@ -99,7 +99,9 @@ final class LoopTests: XCTestCase {
         XCTAssertEqual(outcome, .stoppedByUser)
         XCTAssertEqual(surface.observeCount, 0)
         let seq = await kinds(log)
-        XCTAssertEqual(seq, [.sessionStart, .sessionEnd])
+        // P0.6: the honored stop is now audited (at: loop-top) before sessionEnd —
+        // a stop that never observes must still leave a record of WHERE it stopped.
+        XCTAssertEqual(seq, [.sessionStart, .stopped, .sessionEnd])
     }
 
     func testStopDuringApprovalCancelsAndDenies() async throws {
@@ -158,6 +160,53 @@ final class LoopTests: XCTestCase {
         XCTAssertTrue(seq.contains(.denied))
         XCTAssertFalse(seq.contains(.executed))
         XCTAssertTrue(backend.requests[1].user.contains("BLOCKED by policy"))
+    }
+
+    // MARK: DEF-1 — mandatory approval can never be bypassed at loop level
+
+    func testConfirmOffHighRiskProposalStillRequiresApproval() async throws {
+        // Confirmations OFF + grounded HIGH proposal → the loop must still ask,
+        // and a denial must keep the action away from the adapter (DEF-1).
+        let buyObs = makeObs(elements: [UIElement(ref: "e0", role: "button", label: "Buy now")])
+        let surface = FakeSurface(observations: [buyObs])
+        let backend = ScriptedBackend(texts: [
+            #"{"thought":"buy","action":"tap_node","params":{"node_id":"e0"}}"#,
+            #"{"thought":"stop","action":"done","params":{"summary":"gave up"}}"#,
+        ])
+        let approvals = SpyApprovals(results: [false])
+        let confirmOff = PolicyEngine(config: .init(capabilities: [.webSurface],
+                                                    stepByStep: false,
+                                                    confirmRiskyActions: false))
+        let (loop, log, _) = try makeLoop(surface: surface, backend: backend,
+                                          policy: confirmOff, approvals: approvals)
+        let outcome = await loop.run()
+
+        guard case .success = outcome else { return XCTFail("\(outcome)") }
+        XCTAssertEqual(approvals.calls.count, 1, "mandatory category must prompt exactly once")
+        XCTAssertEqual(approvals.calls[0].risk, .financial)
+        XCTAssertEqual(surface.executed, [], "denied mandatory action must never execute")
+        let seq = await kinds(log)
+        XCTAssertTrue(seq.contains(.approved) || seq.contains(.denied))
+        XCTAssertFalse(seq.contains(.executed), "no execution without authorization")
+    }
+
+    func testDuplicateDeniedProposalNeverExecutes() async throws {
+        // A denied proposal re-proposed verbatim must be denied again and must
+        // never reach the adapter — duplicate attempts cannot smuggle execution.
+        let surface = FakeSurface(observations: [makeObs(id: "A", sensitive: true)])
+        let backend = ScriptedBackend(texts: [
+            #"{"action":"type_text","params":{"text":"secret","node_id":"e0"}}"#,
+            #"{"action":"type_text","params":{"text":"secret","node_id":"e0"}}"#,
+            #"{"thought":"stop","action":"done","params":{"summary":"gave up"}}"#,
+        ])
+        let (loop, log, _) = try makeLoop(surface: surface, backend: backend)
+        let outcome = await loop.run()
+
+        guard case .success = outcome else { return XCTFail("\(outcome)") }
+        XCTAssertEqual(surface.executed, [], "duplicate denied proposals must never execute")
+        let seq = await kinds(log)
+        XCTAssertEqual(seq.filter { $0 == .denied }.count, 2, "each attempt denied on its own")
+        XCTAssertFalse(seq.contains(.executed))
     }
 
     // MARK: failure & recovery

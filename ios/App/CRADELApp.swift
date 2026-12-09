@@ -3,6 +3,7 @@ import CRADELProtocol
 
 @main
 struct CRADELApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var settings: SettingsStore
     @StateObject private var session: SessionModel
 

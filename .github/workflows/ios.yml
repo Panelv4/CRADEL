@@ -61,3 +61,57 @@ jobs:
       - name: Note
         if: hashFiles('ios/project.yml') == ''
         run: echo "ios/project.yml not present yet — app compile skipped."
+
+  # Phase B step 1 (audit §9): the FIRST real runtime execution in this repository —
+  # boot a simulator, install the built app, launch it, and verify the process stays
+  # alive. Launch-level only: this is NOT the scripted walkthrough (that needs UI
+  # automation and a live endpoint — documented as device/simulator roadmap).
+  simulator-smoke:
+    name: CRADELApp simulator launch smoke
+    runs-on: macos-15
+    needs: app-compile
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate Xcode project
+        if: hashFiles('ios/project.yml') != ''
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
+          cd ios && xcodegen
+      - name: Build app bundle (simulator destination)
+        if: hashFiles('ios/project.yml') != ''
+        run: |
+          set -o pipefail
+          cd ios
+          xcodebuild -project CRADELApp.xcodeproj -scheme CRADELApp \
+            -destination 'platform=iOS Simulator,name=iPhone 16' \
+            -derivedDataPath /tmp/cradel-dd CODE_SIGNING_ALLOWED=NO build \
+            2>&1 | tee /tmp/sim-build.log || {
+              echo "::error::simulator build failed"
+              grep -E "error:" /tmp/sim-build.log | head -40 | while IFS= read -r line; do
+                printf '::error::%s\n' "$line"
+              done
+              exit 1
+            }
+      - name: Boot, install, launch and verify process survives
+        if: hashFiles('ios/project.yml') != ''
+        run: |
+          set -o pipefail
+          APP=$(find /tmp/cradel-dd/Build/Products -maxdepth 3 -name "*.app" | head -1)
+          if [ -z "$APP" ]; then echo "::error::built .app not found"; exit 1; fi
+          echo "app bundle: $APP"
+          xcrun simctl boot "iPhone 16" 2>/dev/null || true
+          xcrun simctl bootstatus "iPhone 16" -b
+          xcrun simctl install booted "$APP"
+          xcrun simctl launch booted dev.phoneagent.ios.cradel
+          # Give the process a moment to crash if it is going to.
+          sleep 8
+          if xcrun simctl spawn booted launchctl list | grep -q "dev.phoneagent.ios.cradel"; then
+            echo "::notice::SIMULATOR LAUNCH SMOKE PASSED — CRADELApp stayed alive 8s after launch (first runtime execution in this repo)"
+            xcrun simctl terminate booted dev.phoneagent.ios.cradel || true
+            xcrun simctl shutdown "iPhone 16" || true
+          else
+            echo "::error::SIMULATOR LAUNCH SMOKE FAILED — process not running 8s after launch (crashed at startup)"
+            xcrun simctl spawn booted log show --last 2m --predicate 'process == "CRADELApp"' 2>/dev/null | tail -40 || true
+            xcrun simctl shutdown "iPhone 16" || true
+            exit 1
+          fi

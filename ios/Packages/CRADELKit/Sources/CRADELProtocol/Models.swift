@@ -133,40 +133,71 @@ public enum RiskTier: String, Sendable {
 }
 
 public enum RiskClass: String, Sendable, CaseIterable {
+    // DEF-2 (contract v2): mirrors Android PolicyModels.RiskClass exactly —
+    // seven classes, Android ranks and tiers. v1 (five classes, AUTH/SENSITIVE
+    // tiers inverted) is preserved untouched in shared/contract/policy-vocabulary.json;
+    // the corrected authority is shared/contract/policy-vocabulary.v2.json.
     case benign
-    case auth
-    case financial
-    case securitySettings
     case sensitive
+    case financial
+    case destructive
+    case install
+    case securitySettings
+    case auth
 
-    /// Ranks/tiers per shared/contract/policy-vocabulary.json.
+    /// Ranks per contract v2 — identical to Android `RiskClass.rank`
+    /// (strongest-wins comparisons rely on these being order-identical).
     public var rank: Int {
         switch self {
         case .benign: return 0
-        case .auth: return 1
+        case .sensitive: return 1
         case .financial: return 2
-        case .securitySettings: return 3
-        case .sensitive: return 4
+        case .destructive: return 3
+        case .install: return 4
+        case .securitySettings: return 5
+        case .auth: return 6
         }
     }
 
+    /// Tiers per contract v2 — identical to Android `RiskClass.tier`.
     public var tier: RiskTier {
         switch self {
         case .benign: return .low
-        case .auth: return .medium
+        case .sensitive: return .medium
+        case .destructive: return .medium
+        case .install: return .medium
         case .financial: return .high
         case .securitySettings: return .high
-        case .sensitive: return .high
+        case .auth: return .high
         }
     }
 
+    /// Display label (UI): enum-style name.
     public var label: String {
         switch self {
         case .benign: return "BENIGN"
-        case .auth: return "AUTH"
-        case .financial: return "FINANCIAL"
-        case .securitySettings: return "SECURITY_SETTINGS"
         case .sensitive: return "SENSITIVE"
+        case .financial: return "FINANCIAL"
+        case .destructive: return "DESTRUCTIVE"
+        case .install: return "INSTALL"
+        case .securitySettings: return "SECURITY_SETTINGS"
+        case .auth: return "AUTH"
+        }
+    }
+
+    /// Audit vocabulary (DEF-3): the phrase Android writes into the audit `risk`
+    /// field (`RiskClass.label` there), pinned by contract v2
+    /// `auditRiskVocabulary`. Audit lines must be cross-platform comparable, so
+    /// the audit writer uses this — never `label`.
+    public var auditPhrase: String {
+        switch self {
+        case .benign: return "routine"
+        case .sensitive: return "sends something"
+        case .financial: return "money"
+        case .destructive: return "deletes data"
+        case .install: return "installs/uninstalls"
+        case .securitySettings: return "changes security settings"
+        case .auth: return "login / password"
         }
     }
 }
@@ -290,6 +321,9 @@ public func statusForOutcome(_ outcome: RunOutcome, lastStepVerified: Bool?) -> 
 public enum AuditEventKind: String, Sendable, Codable, CaseIterable {
     case sessionStart, observed, assumed, proposed, approved, denied
     case executed, failed, verified, stopped, error, sessionEnd
+    /// P0.3 additive: an observation carried untrusted-content findings
+    /// (documented in shared/contract audit-schema iosProfile).
+    case untrustedInput
 }
 
 public struct AuditEvent: Equatable, Sendable, Codable {

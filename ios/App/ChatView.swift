@@ -21,11 +21,39 @@ struct ChatView: View {
                 }
             }
             Divider()
+            if let question = session.pendingQuestion {
+                answerBar(question: question)
+                Divider()
+            }
             inputBar
         }
         .navigationTitle("CRADEL")
         .navigationBarTitleDisplayMode(.inline)
     }
+
+    /// P0.2: the answer path for a paused run. Submitting starts a FRESH run that
+    /// re-observes first — the interrupted run's steps are never replayed.
+    private func answerBar(question: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("⏸ \(question)")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                TextField("Your answer…", text: $answerText)
+                    .textFieldStyle(.roundedBorder)
+                Button("Answer & resume") {
+                    session.resumeWithAnswer(answerText)
+                    answerText = ""
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(answerText.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+        .padding(10)
+        .background(.bar)
+    }
+
+    @State private var answerText = ""
 
     private var inputBar: some View {
         HStack(spacing: 8) {
