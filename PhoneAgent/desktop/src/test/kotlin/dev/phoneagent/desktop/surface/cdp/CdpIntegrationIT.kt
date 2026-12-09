@@ -90,7 +90,7 @@ class CdpIntegrationIT {
         )
 
         val outcome = runBlocking { loop.run() }
-        assertTrue("outcome was $outcome", outcome is RunOutcome.Success)
+        assertTrue(outcome is RunOutcome.Success, "outcome was $outcome")
         assertEquals("clicked buy", (outcome as RunOutcome.Success).summary)
 
         // The page actually received a click at the Buy-now center (160, 262).
@@ -130,7 +130,7 @@ class CdpIntegrationIT {
         assertEquals(snapshot.steps.size + 1, fileLines.size)
         val first = Json.parseToJsonElement(fileLines.first()).jsonObject
         for (key in DesktopAudit.REQUIRED_KEYS) {
-            assertTrue("step row missing contract key '$key'", first.containsKey(key))
+            assertTrue(first.containsKey(key), "step row missing contract key '$key'")
         }
         assertEquals(runId, first.getValue("run").jsonPrimitive.content)
     }

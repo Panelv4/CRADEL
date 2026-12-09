@@ -2,7 +2,6 @@ package dev.phoneagent.desktop.surface.cdp
 
 import java.io.BufferedInputStream
 import java.io.OutputStream
-import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.security.MessageDigest
@@ -23,8 +22,9 @@ class FakeCdpServer(
     /** What Runtime.evaluate returns for the observation script. */
     var observeJson: String = DEFAULT_OBSERVE_JSON,
 ) {
-    private val serverSocket: ServerSocket =
-        ServerSocket(0, 50, InetAddress.getLoopback())
+    private val serverSocket: ServerSocket = ServerSocket().apply {
+        bind(java.net.InetSocketAddress("127.0.0.1", 0))
+    }
     private val running = java.util.concurrent.atomic.AtomicBoolean(true)
 
     val port: Int get() = serverSocket.localPort
@@ -211,7 +211,9 @@ class FakeCdpServer(
         if (opcode == 0x8) return null // close
         if (opcode == 0x9) return ""   // ping: ignore (tests do not send pings)
         maskKey?.let { key ->
-            for (i in 0 until read) payload[i] = (payload[i].code xor key[i and 3].code).toByte()
+            for (i in 0 until read) {
+                payload[i] = (payload[i].toInt() xor key[i and 3].toInt()).toByte()
+            }
         }
         return String(payload, 0, read, Charsets.UTF_8)
     }
