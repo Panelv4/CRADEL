@@ -281,6 +281,56 @@ coverage gate, explicit safety floors, 1:3 test-to-source ratio.
   spin page fixtures, run loop with ScriptedBackend-equivalent); desktop parity
   vectors green (same 22 shared vectors).
 
+#### Phase C — EXECUTED (2026-12-09, head `02d2591`)
+
+**Shipped**
+- `DesktopSurface` interface (`ScreenObserver` + `lastObservation` + `execute`) —
+  the Android-shaped observation/execution seam; `StubSurface` now implements it.
+- `desktop/surface/cdp/CdpClient.kt` — target discovery via HTTP `/json/list`
+  plus one WebSocket per page; id-correlated request/response with 15 s bounds;
+  okhttp via the existing `libs.okhttp` catalog alias (no new coordinates).
+- `desktop/surface/cdp/CdpSurface.kt` — observe: page script returns labels +
+  boxes only (no input values, no page text, no screenshots — directive
+  data-minimization), mapped into `Observation` with **`passwordFieldPresent`
+  and `nodeLabels` set** so `PolicyEngine`'s password floor and label rules
+  work unchanged; tree lines share the `UiTreeFormatter` grammar with `n<digits>`
+  ids. execute: tap/type/scroll/back/enter/open_url/wait via CDP input events;
+  swipe/open_app/screenshot/read_file return honest unsupported strings.
+  `observe()` returns **null on any failure** — the loop reports it instead of
+  inventing state.
+- CLI: `--surface stub|cdp` (default stub) + `--cdp-url` (default
+  `http://localhost:9222`); help text updated.
+- Tests: `FakeCdpServer` (JDK sockets + hand-rolled RFC 6455 framing — no new
+  test dependencies), `CdpSurfaceTest` (observe fields, grammar, event dispatch,
+  honest failures, pure parsers), `CdpIntegrationIT` (REAL loop + REAL surface
+  against the fixture: scripted `tap_node n2 → done` succeeds only if a mouse
+  press lands at the button's center; audit rows contract-checked).
+
+**CI evidence (three green on `02d2591`)**
+- Desktop `48308753042` ✅ (`:core:agent:test` + `:desktop:test` pass — Gradle
+  fails the task on any test failure)
+- Build debug APK `48308752461` ✅
+- iOS `48308753249` ✅ (CRADELKit swift test green; xcodebuild job was
+  *cancelled* by concurrency on first attempt — rerun green; iOS untouched)
+
+**CI-driven defect log (fixed before green)**
+expression-body `return` prohibition in `observe`/`execute`; missing
+`buildJsonObject`/`put` imports in `CdpClient`; `CliArgsTest` written against a
+nonexistent `env` parameter and wrong enum casing (`OPENAI_COMPAT`/`GEMINI`);
+`kotlin.Byte.code` doesn't exist (`.toInt()`); `InetAddress.getLoopback()`
+unresolved (bound via `InetSocketAddress("127.0.0.1", 0)` instead);
+message-first `assertTrue` (org.junit order) vs kotlin.test order;
+`parseObserve("{}")` correctly returns an empty snapshot, not null.
+
+**Deviations from the planned gate (honest)**
+- The gate planned a *real headless Chromium* in CI; Phase C ships an
+  in-process DevTools fixture instead. The fixture exercises discovery, WS
+  handshake, frame codec, surface mapping, policy integration, and the full
+  loop — but **real-browser validation has NOT been performed** and is deferred
+  (documented, not claimed).
+- The 22 shared parity vectors were not re-run on the desktop shell; they remain
+  covered by the Android suite (`618/61`, PR #27 evidence).
+
 ### Phase D — PC UI: Compose Desktop window
 - Chat, run steps, approvals dialog (approve/deny/STOP with expiry), settings
   (endpoint, local-only, confirmations, step-by-step), logs/audit export viewer —
