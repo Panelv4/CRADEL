@@ -8,9 +8,10 @@ package dev.phoneagent.desktop.context
  */
 class TaskStateProvider(
     private val permissions: ContextPermissionRegistry,
-    private val state: () -> TaskStateView?,
     override val id: String = ID,
     private val ttlMs: Long = 10_000,
+    // Last parameter on purpose: trailing-lambda call sites.
+    private val state: () -> TaskStateView?,
 ) : ContextProvider {
 
     override fun get(nowMs: Long): ContextRecord =
