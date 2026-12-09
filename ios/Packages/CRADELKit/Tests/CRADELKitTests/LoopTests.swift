@@ -197,7 +197,7 @@ final class LoopTests: XCTestCase {
         let backend = ScriptedBackend(texts: [
             #"{"action":"type_text","params":{"text":"secret","node_id":"e0"}}"#,
             #"{"action":"type_text","params":{"text":"secret","node_id":"e0"}}"#,
-            #"{\"action\":\"done\",\"params\":{\"summary\":\"done\"}}"#,
+            #"{"thought":"stop","action":"done","params":{"summary":"gave up"}}"#,
         ])
         let (loop, log, _) = try makeLoop(surface: surface, backend: backend)
         let outcome = await loop.run()
