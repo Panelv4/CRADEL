@@ -1,0 +1,12 @@
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/service/AgentService.kt:335:45 Smart cast to 'kotlin.String' is impossible, because 'lastThought' is a public API property declared in different module.
+> Task :app:compileDebugKotlin FAILED
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugKotlin'.
+BUILD FAILED in 2m 30s
+> Task :app:compileDebugKotlin FAILED
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/service/AgentService.kt:335:45 Smart cast to 'kotlin.String' is impossible, because 'lastThought' is a public API property declared in different module.
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugKotlin'.
+BUILD FAILED in 7s
