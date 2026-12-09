@@ -138,6 +138,9 @@ class DesktopLoopIT {
             execute = { action -> executed.add(action); "executed" },
             currentObservation = { surface.lastObservation },
         )
+        // Seed a screen first: the choke point refuses to act blind, and that
+        // refusal would mask the policy-deny assertion below.
+        surface.observe()
         val result = runner.run(Action.TypeText("hunter2"))
         assertTrue(executed.isEmpty())
         assertTrue(result.startsWith("BLOCKED by policy"))
