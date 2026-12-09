@@ -16,7 +16,7 @@ import org.junit.Test
  * a live model and are collected on-device via RunMetrics / the audit log. No timing numbers
  * are fabricated in this file.
  *
- * Output: `build/reports/prompt-benchmark.md` (the CI workflow copies it to `benchmark/`).
+ * Output: `build/reports/prompt-benchmark.md` (the CI workflow copies it to `docs/reports/benchmark/`).
  */
 class PromptBenchmarkTest {
 

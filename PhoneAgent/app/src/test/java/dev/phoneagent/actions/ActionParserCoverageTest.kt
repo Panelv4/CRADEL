@@ -8,7 +8,7 @@ import org.junit.Test
 /**
  * P1-10 coverage-gate tests: the JaCoCo baseline for ActionParser.kt was 77.8%
  * (threshold 80). These tests target exactly the lines the gate reported as
- * missed (ci/coverage.txt) — every assertion is a real behavior of the parser,
+ * missed (docs/reports/ci/coverage.txt) — every assertion is a real behavior of the parser,
  * never a threshold tweak (R3).
  */
 class ActionParserCoverageTest {

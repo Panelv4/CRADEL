@@ -40,7 +40,7 @@ class OverlayController(private val context: Context) {
 
     fun canDraw(): Boolean = Settings.canDrawOverlays(context)
 
-    fun show(initialStatus: String = "PhoneAgent running") {
+    fun show(initialStatus: String = "CRADEL running") {
         if (root != null) return
         if (!canDraw()) return
 

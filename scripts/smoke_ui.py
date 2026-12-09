@@ -161,7 +161,7 @@ def self_test() -> int:
     assert c is not None and c == (540, 2100), c
     c = find_center(dump, "Task")  # nav label exact
     assert c is not None and c == (135, 2300), c
-    c = find_center(dump, "What should PhoneAgent do?")
+    c = find_center(dump, "What should CRADEL do?")
     assert c is not None and c == (540, 400), c
     assert find_center(dump, "no-such-node") is None
     # report generation with a synthetic audit tar

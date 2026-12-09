@@ -9,7 +9,7 @@
 #   ./scripts/device_smoke.sh ["task text"]        # default: Open the Settings app
 #
 # Env:
-#   APK         default dist/PhoneAgent-debug.apk (skipped if absent and the
+#   APK         default dist/CRADEL-debug.apk (skipped if absent and the
 #               app is already installed)
 #   STEPS       screenshot count, default 10
 #   STEP_DELAY  seconds between screenshots, default 12 (a real model step is
@@ -25,7 +25,7 @@ set -euo pipefail
 
 PKG="dev.phoneagent"
 TASK="${1:-Open the Settings app}"
-APK="${APK:-dist/PhoneAgent-debug.apk}"
+APK="${APK:-dist/CRADEL-debug.apk}"
 STEPS="${STEPS:-10}"
 STEP_DELAY="${STEP_DELAY:-12}"
 OUT="${SMOKE_OUT:-smoke-artifacts/$(date -u +%Y%m%dT%H%M%SZ)}"
@@ -77,7 +77,7 @@ tap_text "Task" || true
 sleep 1
 
 # --- 4. enter the task and start -------------------------------------------
-if tap_text "What should PhoneAgent do?"; then
+if tap_text "What should CRADEL do?"; then
   sleep 1
   adb shell input text "${TASK// /%s}"
   log "typed task: $TASK"

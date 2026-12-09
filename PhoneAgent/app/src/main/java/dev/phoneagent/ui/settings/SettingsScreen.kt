@@ -670,7 +670,7 @@ fun SettingsScreen() {
         status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 
         Text(
-            "PhoneAgent 0.1.0 · Phase 1 · no telemetry, no analytics",
+            "CRADEL 0.1.0 · Phase 1 · no telemetry, no analytics",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

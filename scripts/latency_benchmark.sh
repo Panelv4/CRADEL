@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PhoneAgent × llama.cpp — image-size latency benchmark (768 px vs 640 px vs 1024 px).
+# CRADEL × llama.cpp — image-size latency benchmark (768 px vs 640 px vs 1024 px).
 #
 # Runs the SAME task prompt against the same server with the same schema and output
 # budget as the app, varying only the screenshot size, and compares:
@@ -79,7 +79,7 @@ SCHEMA = {
     "additionalProperties": False,
 }
 
-DEFAULT_SYSTEM = """You are PhoneAgent, an Android automation agent. You control one phone by emitting exactly
+DEFAULT_SYSTEM = """You are CRADEL, an Android automation agent. You control one phone by emitting exactly
 ONE JSON action per step.
 
 OUTPUT — exactly ONE JSON object, no markdown, no prose:

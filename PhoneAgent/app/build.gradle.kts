@@ -12,6 +12,22 @@ jacoco {
     toolVersion = "0.8.11"
 }
 
+// Release credentials are supplied by CI from repository Actions secrets. Never check a
+// keystore or signing passwords into this repository or gradle.properties.
+val releaseKeystorePath = providers.environmentVariable("CRADEL_KEYSTORE_FILE").orNull
+val releaseStorePassword = providers.environmentVariable("CRADEL_KEYSTORE_PASSWORD").orNull
+val releaseKeyAlias = providers.environmentVariable("CRADEL_KEY_ALIAS").orNull
+val releaseKeyPassword = providers.environmentVariable("CRADEL_KEY_PASSWORD").orNull
+val releaseSigningValues = listOf(
+    releaseKeystorePath,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword
+)
+require(releaseSigningValues.all { it.isNullOrBlank() } || releaseSigningValues.all { !it.isNullOrBlank() }) {
+    "Set all CRADEL release-signing environment variables, or leave all unset."
+}
+
 // P1-10: line coverage for the Phase-1 core packages. Input to
 // scripts/coverage_gate.py (CI-enforced >=80% on parser/policy/loop/backend).
 tasks.register<JacocoReport>("coverageReport") {
@@ -36,6 +52,17 @@ tasks.register<JacocoReport>("coverageReport") {
 }
 
 android {
+    signingConfigs {
+        create("release") {
+            if (!releaseKeystorePath.isNullOrBlank()) {
+                storeFile = file(releaseKeystorePath)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     namespace = "dev.phoneagent"
     compileSdk = 34
 
@@ -56,6 +83,9 @@ android {
         }
         release {
             isMinifyEnabled = false
+            if (!releaseKeystorePath.isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

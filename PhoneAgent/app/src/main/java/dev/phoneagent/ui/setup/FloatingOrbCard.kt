@@ -58,7 +58,7 @@ fun FloatingOrbCard() {
                 Column(Modifier.weight(1f)) {
                     Text("Floating CRADEL orb", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Keep the ember orb below the camera while PhoneAgent is in the background. Tap it to open voice input. The microphone stays off until you tap; an ongoing notification lets you turn it off.",
+                        "Keep the ember orb below the camera while CRADEL is in the background. Tap it to open voice input. The microphone stays off until you tap; an ongoing notification lets you turn it off.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -69,7 +69,7 @@ fun FloatingOrbCard() {
                         if (turnOn) {
                             if (!PermissionChecks.overlayGranted(context)) {
                                 waitingForOverlayPermission = true
-                                message = "Allow PhoneAgent to display over other apps, then return here."
+                                message = "Allow CRADEL to display over other apps, then return here."
                                 runCatching { context.startActivity(PermissionChecks.overlaySettingsIntent(context)) }
                             } else {
                                 enabled = FloatingOrbService.enable(context)

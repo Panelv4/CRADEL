@@ -75,7 +75,7 @@ fun TaskScreen() {
     ) {
         Text("New task", style = MaterialTheme.typography.headlineSmall)
         Text(
-            "Describe the goal in plain language. PhoneAgent plans it step by step and asks " +
+            "Describe the goal in plain language. CRADEL plans it step by step and asks " +
                 "before anything sensitive.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -110,7 +110,7 @@ fun TaskScreen() {
             value = task,
             onValueChange = { task = it },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("What should PhoneAgent do?") },
+            label = { Text("What should CRADEL do?") },
             placeholder = { Text("e.g. Open Settings and turn on Wi-Fi") },
             minLines = 3
         )

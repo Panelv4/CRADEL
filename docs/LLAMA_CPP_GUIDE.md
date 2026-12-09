@@ -1,4 +1,4 @@
-# Running PhoneAgent with llama.cpp in Termux
+# Running CRADEL with llama.cpp in Termux
 
 A practical setup guide for the two model families this app is tuned for: **SmolVLM-500M**
 (a tiny vision model that fits almost anything) and **Qwen2.5-VL** (a capable 2–4B

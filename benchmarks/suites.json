@@ -4,7 +4,7 @@
     {
       "id": "image-payload",
       "kind": "markdown",
-      "report": "benchmark/image-payload-benchmark.md",
+      "report": "reports/benchmark/image-payload-benchmark.md",
       "unit": "bytes",
       "description": "JPEG/base64 payload per screenshot scale (Pillow, deterministic synthetic 1080x2400 screen).",
       "labels": {
@@ -16,7 +16,7 @@
     {
       "id": "prompt",
       "kind": "markdown",
-      "report": "benchmark/prompt-benchmark.md",
+      "report": "reports/benchmark/prompt-benchmark.md",
       "unit": "chars",
       "description": "PromptBuilder output sizes per scenario (single measurement per cell).",
       "labels": {
@@ -28,7 +28,7 @@
     {
       "id": "device-latency",
       "kind": "samples",
-      "report": "benchmark/device-latency.json",
+      "report": "reports/benchmark/device-latency.json",
       "unit": "seconds",
       "description": "On-device request latency per screenshot size, raw samples from scripts/latency_benchmark.sh --json-out.",
       "labels": {
@@ -40,7 +40,7 @@
     {
       "id": "device-baseline",
       "kind": "doc",
-      "report": "docs/LATENCY_BENCHMARK.md",
+      "report": "LATENCY_BENCHMARK.md",
       "unit": "ms",
       "description": "Reported device baseline (avg latency / TTFT / prompt tokens) from the latency round.",
       "labels": {
@@ -52,7 +52,7 @@
     {
       "id": "tool-calls",
       "kind": "markdown",
-      "report": "benchmark/toolcall-benchmark.md",
+      "report": "reports/benchmark/toolcall-benchmark.md",
       "unit": "ms",
       "description": "P2-5 G10: content-JSON vs native tool-calls arms (latency + valid-action rate) from scripts/toolcall_benchmark.sh. Unmeasured until first on-device run.",
       "labels": {
@@ -64,7 +64,7 @@
     {
       "id": "on-device-gate",
       "kind": "markdown",
-      "report": "benchmark/on-device-gate.md",
+      "report": "reports/benchmark/on-device-gate.md",
       "unit": "tok/s",
       "description": "D4 engine benchmark gate: candidates vs Termux-loopback baseline (speed, TTFT, RSS, action parity). Spec in docs/ON_DEVICE_GATE.md. Unmeasured until a device run exists.",
       "labels": {

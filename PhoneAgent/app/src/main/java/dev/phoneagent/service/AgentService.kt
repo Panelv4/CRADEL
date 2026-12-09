@@ -305,7 +305,7 @@ class AgentService : Service() {
     private fun acquireWakeLock() {
         if (wakeLock?.isHeld == true) return
         val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
-        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PhoneAgent:run").apply {
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "CRADEL:run").apply {
             setReferenceCounted(false)
             runCatching { acquire(MAX_RUN_MS) }
         }
@@ -336,7 +336,7 @@ class AgentService : Service() {
                     getString(R.string.app_name),
                     NotificationManager.IMPORTANCE_LOW
                 ).apply {
-                    description = "Shown while PhoneAgent is running a task."
+                    description = "Shown while CRADEL is running a task."
                     setShowBadge(false)
                 }
             )

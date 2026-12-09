@@ -83,7 +83,7 @@ fun OnboardingScreen(onRequestNotifications: () -> Unit) {
     ) {
         Text("Setup checklist", style = MaterialTheme.typography.headlineSmall)
         Text(
-            "Nothing runs until you start a task yourself. PhoneAgent reads the screen only " +
+            "Nothing runs until you start a task yourself. CRADEL reads the screen only " +
                 "while a task is active and stops immediately when you press STOP.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -101,7 +101,7 @@ fun OnboardingScreen(onRequestNotifications: () -> Unit) {
                 "Enabled in system settings, but not connected yet. Toggle it off and on again if " +
                     "this persists — some realme UI builds drop the binding after a reboot."
             } else {
-                "Required. This is how PhoneAgent reads the screen and taps for you."
+                "Required. This is how CRADEL reads the screen and taps for you."
             },
             ok = state.accessibility && serviceConnected,
             actionLabel = if (state.accessibility) "Open accessibility settings" else "Enable it",
@@ -180,7 +180,7 @@ fun OnboardingScreen(onRequestNotifications: () -> Unit) {
 
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
-                Text("What PhoneAgent cannot do", style = MaterialTheme.typography.titleSmall)
+                Text("What CRADEL cannot do", style = MaterialTheme.typography.titleSmall)
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 BulletList(
                     listOf(
@@ -221,21 +221,21 @@ private fun BulletList(items: List<String>) {
 }
 
 private fun oemGuidance(oem: Oem): String = when (oem) {
-    Oem.REALME -> "realme UI: Settings → Apps → App management → PhoneAgent → Battery → " +
+    Oem.REALME -> "realme UI: Settings → Apps → App management → CRADEL → Battery → " +
         "\"No restrictions\" (or \"Allow background activity\"), plus turn on Autostart. " +
-        "Then open Recents, pull PhoneAgent's card down and tap the lock icon. Do the same for Termux."
+        "Then open Recents, pull CRADEL's card down and tap the lock icon. Do the same for Termux."
 
-    Oem.XIAOMI -> "MIUI/HyperOS: enable Autostart for PhoneAgent and Termux, set Battery saver to " +
+    Oem.XIAOMI -> "MIUI/HyperOS: enable Autostart for CRADEL and Termux, set Battery saver to " +
         "\"No restrictions\", and lock both in Recents."
 
-    Oem.SAMSUNG -> "Samsung: Settings → Battery → Background usage limits → remove PhoneAgent from " +
+    Oem.SAMSUNG -> "Samsung: Settings → Battery → Background usage limits → remove CRADEL from " +
         "\"Deep sleeping apps\"."
 
-    Oem.HUAWEI -> "EMUI: Settings → Battery → App launch → PhoneAgent → Manage manually, enable all " +
+    Oem.HUAWEI -> "EMUI: Settings → Battery → App launch → CRADEL → Manage manually, enable all " +
         "three toggles."
 
     Oem.ONEPLUS -> "ColorOS/OxygenOS: set battery usage to \"Allow background activity\" and enable " +
-        "Autostart for PhoneAgent and Termux."
+        "Autostart for CRADEL and Termux."
 
     Oem.OTHER -> ""
 }

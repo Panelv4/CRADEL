@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PhoneAgent × llama.cpp — direct repro of the action-generation request.
+# CRADEL × llama.cpp — direct repro of the action-generation request.
 #
 # Mirrors the app's POST {BASE_URL}/chat/completions payload exactly:
 #   model, messages (system + user), temperature=0.2, max_tokens=384,
@@ -54,7 +54,7 @@ command -v curl >/dev/null || { echo "curl not found" >&2; exit 2; }
 command -v python3 >/dev/null || { echo "python3 not found (Termux: pkg install python)" >&2; exit 2; }
 
 # ---- prompts: default = the app's real system prompt + a representative user prompt ----
-DEFAULT_SYSTEM='You are PhoneAgent, an Android automation agent. You control one phone by emitting exactly
+DEFAULT_SYSTEM='You are CRADEL, an Android automation agent. You control one phone by emitting exactly
 ONE JSON action per step.
 
 OUTPUT (one JSON object only — no markdown, no prose outside it):

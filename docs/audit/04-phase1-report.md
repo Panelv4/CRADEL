@@ -2,7 +2,7 @@
 
 Date: 2026-12-05 · Branch: `arena/c81ef63b-phone-agent` · Approved by user
 ("approve Phase 1") · Format: claim / status / evidence (audit §b style).
-Every count below is copied from `ci/test-results.txt` or `ci/coverage.txt`
+Every count below is copied from `docs/reports/ci/test-results.txt` or `docs/reports/ci/coverage.txt`
 as published by CI — nothing is estimated (R5).
 
 ## Status by task
@@ -41,7 +41,7 @@ PASS: every core group and the combined core coverage >= 80.0%
 
 Coverage baseline before the fix work: parser **77.8%** (measured first, per
 the proposal) → raised to 98.7% by `ActionParserCoverageTest` (19 tests
-targeting exactly the lines the gate reported missed in `ci/coverage.txt`).
+targeting exactly the lines the gate reported missed in `docs/reports/ci/coverage.txt`).
 No threshold was ever lowered (R3). Gate: `scripts/coverage_gate.py
 --threshold 80 --enforce`, wired as a failing CI step.
 
@@ -58,7 +58,7 @@ No threshold was ever lowered (R3). Gate: `scripts/coverage_gate.py
   the registry is JSON because PyYAML availability on minimal runners was
   unverified — same structure, stdlib-only. Recorded in the registry itself.
 - Device latency percentiles: **unmeasured** until
-  `scripts/latency_benchmark.sh --json-out benchmark/device-latency.json` runs
+  `scripts/latency_benchmark.sh --json-out docs/reports/benchmark/device-latency.json` runs
   on a phone. The report says so; it does not invent numbers.
 
 ## P1-9 — what exists and what is still required

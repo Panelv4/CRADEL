@@ -34,7 +34,7 @@ class PolicyEngine(private val config: PolicyConfig) {
         if (observation.secureCaptureFailed) {
             return ScreenDecision.Deny(
                 "The platform refused capture because this is a protected/secure screen. " +
-                    "PhoneAgent will not act on it."
+                    "CRADEL will not act on it."
             )
         }
 
@@ -235,7 +235,7 @@ class PolicyEngine(private val config: PolicyConfig) {
             return if (hardBlocked) {
                 ActionDecision.Deny(
                     risk,
-                    "Confirmations are off, so PhoneAgent refuses ${risk.label} actions " +
+                    "Confirmations are off, so CRADEL refuses ${risk.label} actions " +
                         "outright instead of doing them unattended. ($reason)"
                 )
             } else {

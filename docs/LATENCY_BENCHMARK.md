@@ -26,8 +26,8 @@ and execute.
 
 Measured payload table (Pillow/LANCZOS, deterministic synthetic 1080×2400 screen,
 exact `CoordinateMapper.targetSize` scales): see
-[`benchmark/image-payload-benchmark.md`](../benchmark/image-payload-benchmark.md).
-Prompt sizes: [`benchmark/prompt-benchmark.md`](../benchmark/prompt-benchmark.md).
+[`reports/benchmark/image-payload-benchmark.md`](reports/benchmark/image-payload-benchmark.md).
+Prompt sizes: [`reports/benchmark/prompt-benchmark.md`](reports/benchmark/prompt-benchmark.md).
 
 Pixel ratios (the dominant low-end prefill lever): **768 px = 56.3%**, **640 px = 39.1%**
 of the old 1024 px pixel count.
@@ -51,7 +51,7 @@ retry.
 ## Benchmark mode
 
 **Unit side (CI, automatic):** `ImagePayloadBenchmarkTest` writes
-`benchmark/image-payload-benchmark.md` on every run (payload sizes, base64 expansion,
+`reports/benchmark/image-payload-benchmark.md` on every run (payload sizes, base64 expansion,
 assembly timings; ordering asserted: 768 < 1024, 640 < 768, q70 < q80).
 
 **Device side (real TTFT / latency / action accuracy):**
@@ -86,4 +86,4 @@ avg/min/max latency and **action accuracy** (valid enum action per attempt).
 - New regression tests: image defaults + quality clamps; vision-retry sends exactly one
   image request and the retry prompt contains no screenshot note; metrics plumbing for
   capture/serialize/prefill/generation; payload ordering assertions.
-- APK: `dist/PhoneAgent-debug.apk` from the same run.
+- APK: `dist/CRADEL-debug.apk` from the same run.

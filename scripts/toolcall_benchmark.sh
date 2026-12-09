@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PhoneAgent × llama.cpp — P2-5 tool-calls experiment (G10).
+# CRADEL × llama.cpp — P2-5 tool-calls experiment (G10).
 #
 # Compares TWO request shapes against the same server/model with the same prompt
 # and output budget, so the only variable is the rung:

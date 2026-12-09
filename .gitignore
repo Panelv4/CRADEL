@@ -1,0 +1,7 @@
+# Android release-signing material — never commit private keys or exported secret blobs.
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.jks.base64
+*.keystore.base64

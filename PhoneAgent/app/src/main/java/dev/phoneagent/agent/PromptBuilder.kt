@@ -21,7 +21,7 @@ object PromptBuilder {
         Raw tap coordinates are image pixels, rescaled automatically.""".trimIndent()
 
     fun systemPrompt(): String = """
-        You are PhoneAgent, an Android automation agent. You control one phone by emitting exactly
+        You are CRADEL, an Android automation agent. You control one phone by emitting exactly
         ONE JSON action per step.
 
         OUTPUT — exactly ONE JSON object, no markdown, no prose:

@@ -102,7 +102,7 @@ the next lever is screenshot downscaling / set-of-marks offload.
 
 ## On-device verification checklist (required to close the incident)
 
-1. Rebuild from this branch (`dist/PhoneAgent-debug.apk` from CI), install on device.
+1. Rebuild from this branch (`dist/CRADEL-debug.apk` from CI), install on device.
 2. Keep `http://127.0.0.1:8080/v1` (Termux llama.cpp) and the LFM2.5-VL profile.
 3. Run the real task: **"Open the Settings app"**.
 4. Confirm in the run screen / audit log:

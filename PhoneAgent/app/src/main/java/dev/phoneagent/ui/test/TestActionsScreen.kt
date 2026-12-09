@@ -50,7 +50,7 @@ fun TestActionsScreen() {
     var treeText by remember { mutableStateOf<String?>(null) }
     var treeHash by remember { mutableStateOf<String?>(null) }
     var nodeIdInput by remember { mutableStateOf("n1") }
-    var textInput by remember { mutableStateOf("hello from PhoneAgent") }
+    var textInput by remember { mutableStateOf("hello from CRADEL") }
     var packageInput by remember { mutableStateOf("com.android.settings") }
 
     fun append(line: String) {

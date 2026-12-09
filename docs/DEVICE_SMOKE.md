@@ -10,11 +10,11 @@ would prove it.
 
 `scripts/device_smoke.sh` drives the whole loop over adb:
 
-1. installs `dist/PhoneAgent-debug.apk` (or reuses the installed app),
+1. installs `dist/CRADEL-debug.apk` (or reuses the installed app),
 2. grants runtime permissions (each grant logged, failures never hidden),
 3. launches `dev.phoneagent/.MainActivity` and taps the **Task** tab
    (first launch defaults to Setup),
-4. types the task into *"What should PhoneAgent do?"* and taps **Start task**
+4. types the task into *"What should CRADEL do?"* and taps **Start task**
    (typed input substitutes for speech — the smoke target is the multi-step
    loop; voice input is not scriptable over adb),
 5. captures `STEPS` screenshots at `STEP_DELAY` intervals,
@@ -37,7 +37,7 @@ not that the task succeeded; the task verdict lives in `REPORT.md`.
 
 | env | default | meaning |
 |---|---|---|
-| `APK` | `dist/PhoneAgent-debug.apk` | APK to install |
+| `APK` | `dist/CRADEL-debug.apk` | APK to install |
 | `STEPS` | `10` | screenshot count |
 | `STEP_DELAY` | `12` | seconds between screenshots (a real device step is ~30–60 s; raise for slow models) |
 | `SMOKE_OUT` | `smoke-artifacts/<utc>` | output directory |

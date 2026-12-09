@@ -46,7 +46,7 @@ native tool-calls rung, cloud screenshot consent UI (P1-adjacent but product-fac
 | D6 | Approval strictness | paranoid / hybrid / least-friction / per-task | **Current = hybrid** (confirm risky + hard-block set). Keep as default; expose strictness switch later |
 | D7 | Cloud screenshots | per-provider consent, default **no cloud** | Keep **no-cloud default** (localOnly=true) [VERIFIED current]; consent UI in Phase 2 |
 | D8 | Min Android API | 30+ / 31+ / 33+ | **30+** — matches current minSdk (takeScreenshot needs 30) [VERIFIED] |
-| D9 | App name & package | PhoneAgent / `dev.phoneagent` vs a more neutral name | Keep until Play review (D9 must be frozen before store listing) |
+| D9 | App name & package | Public name: **CRADEL**; Android ID: `dev.phoneagent` | Use CRADEL publicly; retain the existing technical package/application ID for compatibility. |
 | D10 | Audit retention | 30/90/365 days / keep forever | **90 days default + manual export keeps forever** (privacy vs debugging) |
 | D11 | First-run path | permissions first / speak first / connect model first / install local model first | **Speak first** with graceful fallbacks (matches “talk to it before it does anything”) |
 | D12 | Openness labels | full OSS / core-open + optional packs / open-core | Full OSS (matches Apache-2.0 + autonomy pillar) |

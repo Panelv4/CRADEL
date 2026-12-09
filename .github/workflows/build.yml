@@ -1,4 +1,4 @@
-name: Build debug APK
+name: Build CRADEL debug APK
 
 on:
   push:
@@ -85,7 +85,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: PhoneAgent-debug-apk
+          name: CRADEL-debug-apk
           path: PhoneAgent/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
@@ -105,20 +105,20 @@ jobs:
         if: always()
         run: |
           cd ..
-          mkdir -p ci benchmark
+          mkdir -p docs/reports/ci docs/reports/benchmark
           if [ -f PhoneAgent/gradle-run.log ]; then
             grep -E "FAILED|^e: |error:|What went wrong|Execution failed|tests completed" \
-              PhoneAgent/gradle-run.log | tail -n 200 > ci/gradle-errors.txt || true
-            tail -n 150 PhoneAgent/gradle-run.log > ci/gradle-log-tail.txt || true
+              PhoneAgent/gradle-run.log | tail -n 200 > docs/reports/ci/gradle-errors.txt || true
+            tail -n 150 PhoneAgent/gradle-run.log > docs/reports/ci/gradle-log-tail.txt || true
           fi
           python3 .github/collect_results.py \
-            PhoneAgent/app/build/test-results/testDebugUnitTest ci/test-results.txt \
-            || echo "collect_results.py failed" > ci/test-results.txt
+            PhoneAgent/app/build/test-results/testDebugUnitTest docs/reports/ci/test-results.txt \
+            || echo "collect_results.py failed" > docs/reports/ci/test-results.txt
           if [ -f PhoneAgent/app/build/reports/prompt-benchmark.md ]; then
-            cp PhoneAgent/app/build/reports/prompt-benchmark.md benchmark/prompt-benchmark.md
+            cp PhoneAgent/app/build/reports/prompt-benchmark.md docs/reports/benchmark/prompt-benchmark.md
           fi
           if [ -f PhoneAgent/app/build/reports/image-payload-benchmark.md ]; then
-            cp PhoneAgent/app/build/reports/image-payload-benchmark.md benchmark/image-payload-benchmark.md
+            cp PhoneAgent/app/build/reports/image-payload-benchmark.md docs/reports/benchmark/image-payload-benchmark.md
           fi
 
       # Convenience for this session: commit results/APK to the branch so they can be
@@ -126,20 +126,20 @@ jobs:
       # P1-10: CI-enforced >=80% line coverage on parser/policy/loop/backend
       # (JaCoCo from the coverageReport task). Fails the run below threshold.
       - name: Coverage gate (P1-10)
-        if: always() && github.ref == 'refs/heads/arena/c81ef63b-phone-agent'
+        if: always() && github.ref == 'refs/heads/arena/f6a969b1-phone-agent'
         run: |
           cd ..
           set -o pipefail
           python3 scripts/coverage_gate.py \
             --xml PhoneAgent/app/build/reports/jacoco/coverageReport/coverageReport.xml \
-            --threshold 80 --enforce 2>&1 | tee ci/coverage.txt
+            --threshold 80 --enforce 2>&1 | tee docs/reports/ci/coverage.txt
 
       # P1-8: aggregate every registered suite into docs/BENCHMARKS.md with
       # device/server/model labels and honest p50/p90 (stdlib python, R5 policy
       # printed in the report header). Runs on failure too so the report shows
       # what was measurable in that run.
       - name: Generate benchmark report
-        if: always() && github.ref == 'refs/heads/arena/c81ef63b-phone-agent'
+        if: always() && github.ref == 'refs/heads/arena/f6a969b1-phone-agent'
         run: |
           cd ..
           python3 scripts/benchmark_report.py --self-test
@@ -148,17 +148,17 @@ jobs:
           bash -n scripts/device_smoke.sh
 
       - name: Publish results to branch
-        if: always() && github.ref == 'refs/heads/arena/c81ef63b-phone-agent'
+        if: always() && github.ref == 'refs/heads/arena/f6a969b1-phone-agent'
         run: |
           cd ..
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           mkdir -p dist
           if ls PhoneAgent/app/build/outputs/apk/debug/*.apk >/dev/null 2>&1; then
-            cp PhoneAgent/app/build/outputs/apk/debug/*.apk dist/PhoneAgent-debug.apk
-            git add dist/PhoneAgent-debug.apk
+            cp PhoneAgent/app/build/outputs/apk/debug/*.apk dist/CRADEL-debug.apk
+            git add dist/CRADEL-debug.apk
           fi
-          git add ci benchmark docs/BENCHMARKS.md 2>/dev/null || true
+          git add docs/reports docs/BENCHMARKS.md 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "Nothing new to publish"
           else

@@ -34,7 +34,7 @@ object TermuxGuide {
         Step(
             title = "3. Start the server",
             command = startCommand(port, modelFile, contextSize, threads, jinja = jinja),
-            note = "Runs in the foreground. Leave this Termux session open while PhoneAgent works."
+            note = "Runs in the foreground. Leave this Termux session open while CRADEL works."
         ),
         Step(
             title = "4. Verify from Termux",

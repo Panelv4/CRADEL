@@ -23,7 +23,7 @@ object ActionGrammar {
 
     /** Compact GBNF. ~900 chars, sent only when the user opts in. */
     val GBNF: String = """
-        # One PhoneAgent action object. Whitespace-tolerant, order-fixed, JSON-safe strings.
+        # One CRADEL action object. Whitespace-tolerant, order-fixed, JSON-safe strings.
         root   ::= ws "{" ws (thought ws "," ws)? action ws "," ws params ws "}" ws
         ws     ::= [ \t\n\r]*
         thought ::= "\"thought\"" ws ":" ws str

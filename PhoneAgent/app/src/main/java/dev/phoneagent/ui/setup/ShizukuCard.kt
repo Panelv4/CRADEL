@@ -51,12 +51,12 @@ fun ShizukuCard() {
             Text(
                 when (val s = state) {
                     ShizukuSupport.State.NotInstalled ->
-                        "Shizuku is not installed. Everything else in PhoneAgent works without it."
+                        "Shizuku is not installed. Everything else in CRADEL works without it."
                     ShizukuSupport.State.InstalledNotRunning ->
                         "Installed but not running. Open the Shizuku app and start it via " +
                             "Wireless Debugging (Developer options → Wireless debugging → pair)."
                     ShizukuSupport.State.PermissionRequired ->
-                        "Running. Tap below to grant PhoneAgent access."
+                        "Running. Tap below to grant CRADEL access."
                     is ShizukuSupport.State.Ready ->
                         "Ready (Shizuku ${s.version}). " +
                             if (ShizukuSupport.shellExecutionAvailable) {
@@ -65,7 +65,7 @@ fun ShizukuCard() {
                             } else {
                                 "Permission granted, but this Shizuku version does not expose " +
                                     "shell execution to apps, so no shell command can run. " +
-                                    "PhoneAgent keeps using Accessibility, which needs nothing here."
+                                    "CRADEL keeps using Accessibility, which needs nothing here."
                             }
                     is ShizukuSupport.State.Error -> s.message
                 },

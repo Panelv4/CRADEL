@@ -1,4 +1,4 @@
-# PhoneAgent optimization report
+# CRADEL optimization report
 
 Scope: targeted improvements across the 11 requested areas, on top of the existing app.
 Nothing was rewritten for its own sake; every change is a measured or test-verified fix.
@@ -36,7 +36,7 @@ always).
 | 7 | Model profiles | `llm/ModelProfiles.kt`: **Small local (0.5–1.5B)** / **Medium local (2–4B)** / **Hosted**, each fixing prompt budget, tree budget, output tokens, timeout, temperature and history window. `auto` (default) picks hosted for non-loopback endpoints and small/medium by model name on loopback. Selectable in Settings → Inference; explicit **Model timeout** overrides the profile. |
 | 8 | Safety (non-negotiable) | Untouched: `PolicyEngine`, `GuardedActionRunner` (policy → approval → STOP → execute → STOP), STOP path, approval broker, password protection, `UntrustedContent` scan, `EndpointPolicy`/local-only, audit logging, accessibility flow. The password no-capture rule moved into `ObservationStrategy` as an explicit, tested gate. The SECURITY section of the prompt and all prompt-safety tests are unchanged. |
 | 9 | Tests | **No existing test removed or weakened.** 5 new suites (`ObservationStrategyTest`, `NodeResolverTest`, `ModelProfilesTest`, `OpenAiCompatBackendTest`, `PromptBenchmarkTest`) + new cases in `AgentLoopTest` (timeout fail-fast, metrics, attempt markers, stall note, tap upgrade both ways, settling re-observe, sequential requests), `PromptBuilderTest` (action coverage, vision compaction, foreground collapse, streak note, history truncation), `ActionParserTest` (error kinds), `AppSettingsTest` (new settings), `TermuxGuideTest` (jinja off for grammar). |
-| 10 | Benchmark mode | `PromptBenchmarkTest` builds five representative prompts with the real `PromptBuilder` and writes `benchmark/prompt-benchmark.md` (committed by CI on every run). It measures sizes only; wall-clock numbers come from on-device `RunMetrics`/audit — nothing is fabricated. |
+| 10 | Benchmark mode | `PromptBenchmarkTest` builds five representative prompts with the real `PromptBuilder` and writes `reports/benchmark/prompt-benchmark.md` (committed by CI on every run). It measures sizes only; wall-clock numbers come from on-device `RunMetrics`/audit — nothing is fabricated. |
 | 11 | Deliverables | This report, `docs/LLAMA_CPP_GUIDE.md` (SmolVLM-500M + Qwen2.5-VL Termux setup), updated source, CI-published test results and APK. |
 
 ## 3. Architecture (how the pieces fit)
@@ -73,15 +73,15 @@ all tests passed
 ```
 
 (plus one more test — sequential-request check — added after that run; see the latest
-`ci/test-results.txt` on the branch for the current count.)
+`reports/ci/test-results.txt` on the branch for the current count.)
 
 202 pre-existing tests were all kept and pass alongside the new ones. CI publishes
-`ci/test-results.txt`, `ci/gradle-errors.txt` and `benchmark/prompt-benchmark.md` to the
+`reports/ci/test-results.txt`, `reports/ci/gradle-errors.txt` and `reports/benchmark/prompt-benchmark.md` to the
 branch on every push (green or red), so results are auditable without Actions log access.
 
 ## 5. Before/after benchmarks (measured)
 
-`benchmark/prompt-benchmark.md` from the green run (after):
+`reports/benchmark/prompt-benchmark.md` from the green run (after):
 
 | Scenario | System chars | User chars | Total chars | Est. tokens |
 |---|---:|---:|---:|---:|

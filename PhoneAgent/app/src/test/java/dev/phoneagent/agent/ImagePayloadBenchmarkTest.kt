@@ -18,7 +18,7 @@ import org.junit.Test
  * Real device screenshots vary with content; the ordering and ratios do not.
  *
  * Output: `build/reports/image-payload-benchmark.md` (the CI workflow copies it to
- * `benchmark/`). Size ordering is asserted; timings are printed, never asserted.
+ * `docs/reports/benchmark/`). Size ordering is asserted; timings are printed, never asserted.
  */
 class ImagePayloadBenchmarkTest {
 

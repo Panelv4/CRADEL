@@ -183,7 +183,7 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                 )
                 val activeTask = run.task.takeIf { run.isActive }
                 val systemPrompt = """
-                    You are CRADEL, PhoneAgent's warm, concise, curious conversational assistant.
+                    You are CRADEL, a warm, concise, curious conversational assistant.
                     Keep a natural, lively back-and-forth conversation: respond to greetings, feelings, questions,
                     jokes, and ordinary conversation with warmth, curiosity, gentle humor, and real personality.
                     Write reply exactly as you would speak it aloud: use natural commas, contractions, varied sentence
