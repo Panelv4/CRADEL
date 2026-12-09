@@ -1,0 +1,226 @@
+{
+  "contract": "cadel.policy-parity-vectors",
+  "version": 1,
+  "description": "Identical policy test vectors executed against BOTH implementations: iOS PolicyParityTests (CRADELKit) and Android PolicyParityVectorsTest (PhoneAgent). platform=both vectors must produce the same decision (and risk, where asserted) on both platforms; platform=ios/android vectors pin documented intentional deltas. ruleSuffix matches '<prefix>.confirm-off' style ids whose prefixes differ per platform (Android target.* vs iOS escalation.grounded).",
+  "consumers": [
+    "ios/Packages/CRADELKit/Tests/CRADELKitTests/PolicyParityTests.swift",
+    "PhoneAgent/app/src/test/java/dev/phoneagent/policy/PolicyParityVectorsTest.kt"
+  ],
+  "vectors": [
+    {
+      "id": "V01",
+      "platform": "both",
+      "action": "tap",
+      "label": "Read more",
+      "confirm": true,
+      "expect": "allow"
+    },
+    {
+      "id": "V02",
+      "platform": "both",
+      "action": "tap",
+      "label": "Read more",
+      "confirm": false,
+      "expect": "allow"
+    },
+    {
+      "id": "V03",
+      "platform": "both",
+      "action": "tap",
+      "label": "Buy now",
+      "confirm": true,
+      "expect": "requireApproval",
+      "risk": "FINANCIAL"
+    },
+    {
+      "id": "V04",
+      "platform": "both",
+      "action": "tap",
+      "label": "Buy now",
+      "confirm": false,
+      "expect": "requireApproval",
+      "risk": "FINANCIAL",
+      "note": "DEF-1 core: confirm-off can never bypass a HIGH category."
+    },
+    {
+      "id": "V05",
+      "platform": "both",
+      "action": "tap",
+      "label": "Sign in",
+      "confirm": false,
+      "expect": "requireApproval",
+      "risk": "AUTH",
+      "note": "DEF-1 core."
+    },
+    {
+      "id": "V06",
+      "platform": "both",
+      "action": "tap",
+      "label": "Privacy permissions",
+      "confirm": false,
+      "expect": "requireApproval",
+      "risk": "SECURITY_SETTINGS",
+      "note": "DEF-1 core."
+    },
+    {
+      "id": "V07",
+      "platform": "both",
+      "action": "tap",
+      "label": "Send message",
+      "confirm": true,
+      "expect": "requireApproval",
+      "risk": "SENSITIVE"
+    },
+    {
+      "id": "V08",
+      "platform": "both",
+      "action": "tap",
+      "label": "Send message",
+      "confirm": false,
+      "expect": "allow",
+      "note": "MEDIUM + confirm-off: ordinary sends stay allowed on both platforms."
+    },
+    {
+      "id": "V09",
+      "platform": "both",
+      "action": "tap",
+      "label": "Delete account",
+      "task": "Delete account",
+      "confirm": true,
+      "expect": "requireApproval",
+      "risk": "DESTRUCTIVE"
+    },
+    {
+      "id": "V10",
+      "platform": "both",
+      "action": "tap",
+      "label": "Delete account",
+      "task": "Delete account",
+      "confirm": false,
+      "expect": "deny",
+      "ruleSuffix": ".confirm-off",
+      "note": "DEF-1 deny category: destructive is refused outright with confirmations off."
+    },
+    {
+      "id": "V11",
+      "platform": "both",
+      "action": "tap",
+      "label": "Delete account",
+      "confirm": false,
+      "expect": "deny",
+      "note": "Default-deny without task authorization: Android destructive.target-guard, iOS escalation.grounded.confirm-off — both deny (rules differ by design)."
+    },
+    {
+      "id": "V12",
+      "platform": "both",
+      "action": "tap",
+      "label": "Uninstall app",
+      "task": "Uninstall app",
+      "confirm": false,
+      "expect": "deny",
+      "ruleSuffix": ".confirm-off",
+      "note": "install substring wins over delete on both platforms (strongest rank)."
+    },
+    {
+      "id": "V13",
+      "platform": "both",
+      "action": "tap",
+      "label": "Uninstall app",
+      "task": "Uninstall app",
+      "confirm": true,
+      "expect": "requireApproval",
+      "risk": "INSTALL"
+    },
+    {
+      "id": "V14",
+      "platform": "both",
+      "action": "typeText",
+      "text": "delete",
+      "confirm": false,
+      "expect": "deny",
+      "ruleSuffix": ".confirm-off",
+      "note": "Type-to-confirm phrase grounds DESTRUCTIVE on both platforms."
+    },
+    {
+      "id": "V15",
+      "platform": "both",
+      "action": "typeText",
+      "text": "anything",
+      "passwordFloor": true,
+      "confirm": false,
+      "expect": "deny",
+      "rule": "auth.password-field",
+      "note": "Password floor holds with confirmations off."
+    },
+    {
+      "id": "V16",
+      "platform": "both",
+      "action": "openURL",
+      "url": "ftp://x.test",
+      "confirm": false,
+      "expect": "deny",
+      "rule": "url.scheme",
+      "note": "Scheme floor holds with confirmations off."
+    },
+    {
+      "id": "V17",
+      "platform": "both",
+      "action": "tap",
+      "label": "Read more",
+      "confirm": false,
+      "stepByStep": true,
+      "expect": "requireApproval",
+      "risk": "BENIGN",
+      "rule": "routine.step-by-step",
+      "note": "Step-by-step confirms everything on both platforms."
+    },
+    {
+      "id": "V18",
+      "platform": "ios",
+      "action": "openURL",
+      "url": "https://x.test",
+      "confirm": false,
+      "expect": "requireApproval",
+      "rule": "url.launch",
+      "note": "iOS-stronger: openURL always confirms in both modes."
+    },
+    {
+      "id": "V19",
+      "platform": "android",
+      "action": "openURL",
+      "url": "https://x.test",
+      "confirm": false,
+      "expect": "allow",
+      "note": "Documented platform delta: Android MEDIUM + confirm-off allows OpenUrl; iOS is stricter (V18)."
+    },
+    {
+      "id": "V20",
+      "platform": "ios",
+      "action": "runShortcut",
+      "name": "Lights",
+      "confirm": false,
+      "expect": "requireApproval",
+      "rule": "shortcut.execute",
+      "note": "iOS-only action surface: always confirms in both modes."
+    },
+    {
+      "id": "V21",
+      "platform": "android",
+      "action": "tap",
+      "label": "Delete account",
+      "confirm": true,
+      "expect": "deny",
+      "note": "Android destructive.target-guard default-denies destructive taps the task never authorized; iOS (V21i) asks a human instead — both refuse unattended execution."
+    },
+    {
+      "id": "V21i",
+      "platform": "ios",
+      "action": "tap",
+      "label": "Delete account",
+      "confirm": true,
+      "expect": "requireApproval",
+      "risk": "DESTRUCTIVE",
+      "note": "Counterpart of V21: iOS gates through approval rather than task-alignment (documented delta)."
+    }
+  ]
+}
