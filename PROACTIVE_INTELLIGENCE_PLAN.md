@@ -252,4 +252,34 @@ conflict, or destructive ambiguity, per directive §15).
   (bind to local), `ChatCompletionResponse.Choice` positional-vs-named
   `message` parameter in the fake backends.
 
-### Stage 3 — CHECKPOINT 4 / suggestion surface — ⬜ NEXT
+### Stage 3 — CHECKPOINT 4 / suggestion surface — ✅ COMPLETE (2026-12-09)
+
+- **Delivered:** `desktop/suggest/` — pure `SuggestionCommands` parser (full §8
+  verb set: accept/dismiss/defer/evidence/why/follow-up, pause/resume,
+  mute[minutes]/unmute, list/help/quit), `SuggestionView` renderer with the
+  wording rules enforced by shape + test (specific title/detail, evidence refs
+  OR the pinned can't-find-evidence note, closing line states nothing runs
+  until approval), `SuggestionSurfaceController` (pause, timed mute, quiet
+  hours, rolling frequency window; outcomes feed the Stage 2 tracker;
+  follow-up queues a signal merged into the next pass), scripted-stdin
+  `SuggestionRepl`, and `PreparedProposal` — **prepare-only by construction**:
+  the suggest package imports no runner/surface/backend (structural AC5),
+  `requiresApproval=true` is unconditional, accept records ACCEPTED in the
+  tracker without executing anything.
+- **CLI:** opt-in `--suggest` (default off) opens the session after the run
+  with task-state context + browser context only when `--surface cdp` was
+  already chosen; suggest-session failures never change the run exit code.
+- **Tests:** `SuggestionSurfaceTest` (14 tests) — parsing, wording (AC2/AC3),
+  prepare-only accept (AC5), dismissal memory → next-pass suppression,
+  defer, pause/resume, mute expiry on injected clock, quiet hours,
+  frequency window, why/evidence, follow-up merge, scripted REPL session;
+  `CliArgsTest` +1 for the flag; structural import-scan (no execution-capable
+  imports in `suggest/`).
+- **CI (three green, head `12f0b8b`):** Desktop `48355682169` ✅ · Build
+  `48355681559` ✅ · iOS `48355681764` ✅ (two macOS-capacity cancels of the
+  xcodebuild job, both rerun green; CRADELKit green first attempt each time).
+- **CI-driven fixes:** `BrowserTab` has no `host` field (scope checks live in
+  the provider); eleven expression-body `runBlocking` tests coerced to
+  `runBlocking<Unit>` for JUnit4's void-method rule.
+
+### Stage 4 — CHECKPOINT 5 / cross-device foundation — ⬜ NEXT
