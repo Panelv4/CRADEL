@@ -277,7 +277,7 @@ public final class AgentLoop: @unchecked Sendable {
                 // observation id (screen hash) + the exact action line — so an audit
                 // reader can verify the granted scope against the executed step.
                 await emit(.approved, step: stepIndex, [
-                    "rule": rule, "risk": risk.label, "source": "user",
+                    "rule": rule, "risk": risk.auditPhrase, "source": "user",
                     "observationId": observation.id,
                     "action": action.describe,
                 ])

@@ -2,18 +2,24 @@ import Foundation
 import CRADELProtocol
 
 /// Code-resident policy — the trusted boundary between model proposals and adapters.
-/// Floors carried from shared/contract/policy-vocabulary.json, scoped to the surfaces
-/// iOS actually has (own app + in-app browser + URL launches + user shortcuts).
-/// What Android guards with a denylist of packages, iOS guards with capabilities and
-/// sensitive-field detection: there is no cross-app surface to deny in the first place.
+/// Floors carried from shared/contract/policy-vocabulary.v2.json (v1 preserved),
+/// scoped to the surfaces iOS actually has (own app + in-app browser + URL launches
+/// + user shortcuts). What Android guards with a denylist of packages, iOS guards
+/// with capabilities and sensitive-field detection: there is no cross-app surface
+/// to deny in the first place.
 public struct PolicyEngine: PolicyEvaluating, Sendable {
 
     public struct Config: Sendable {
         public let capabilities: Set<Capability>
         /// When true, EVERY non-terminal action requires approval (step-by-step mode).
         public let stepByStep: Bool
-        /// When false, only unrecoverable classes are still refused outright (parity:
-        /// confirm-off never silently allows sensitive work).
+        /// When true, every grounded MEDIUM+ action requires approval (the
+        /// prototype/Android `confirmRiskyActions` flag).
+        /// When false, ordinary (SENSITIVE) work stays allowed, but the
+        /// mandatory categories can NEVER be bypassed by this flag (DEF-1,
+        /// Android parity): HIGH always requires approval, and the
+        /// unrecoverable MEDIUM classes (destructive, install) are refused
+        /// outright (fail closed, rule `<rule>.confirm-off`).
         public let confirmRiskyActions: Bool
 
         public init(capabilities: Set<Capability>, stepByStep: Bool = false,
@@ -78,36 +84,19 @@ public struct PolicyEngine: PolicyEvaluating, Sendable {
             if let missing = surfaceCapabilityReason(observation) {
                 return .deny(reason: missing, rule: "capability.missing")
             }
-            // P1.3: same deterministic grounding for typing (floors above still hold
-            // with confirmations OFF — this only ADDS confirmations when ON).
-            if config.confirmRiskyActions {
-                let risk = RiskGrounder.ground(action: action, observation: observation)
-                if risk != .benign {
-                    return .requireApproval(
-                        risk: risk,
-                        reason: "The model proposes \(action.truncatedDescribe) — grounded as \(risk.rawValue) risk.",
-                        rule: "escalation.grounded")
-                }
-            }
-            return touchDecision(rule: "routine.type")
+            // DEF-1: grounded decision in BOTH confirm modes (floors above still
+            // hold with confirmations OFF).
+            return groundedDecision(action: action, observation: observation,
+                                    task: task, fallbackRule: "routine.type")
 
         case .tap, .scroll:
             if let missing = surfaceCapabilityReason(observation) {
                 return .deny(reason: missing, rule: "capability.missing")
             }
-            // P1.3: confirmRiskyActions is real — grounded non-benign proposals ask
-            // for approval when confirmations are ON; OFF restores routine-touch
-            // behavior. Floors above already applied and are unaffected either way.
-            if config.confirmRiskyActions {
-                let risk = RiskGrounder.ground(action: action, observation: observation)
-                if risk != .benign {
-                    return .requireApproval(
-                        risk: risk,
-                        reason: "The model proposes \(action.truncatedDescribe) — grounded as \(risk.rawValue) risk.",
-                        rule: "escalation.grounded")
-                }
-            }
-            return touchDecision(rule: "routine.touch")
+            // DEF-1: grounded decision in BOTH confirm modes (floors above already
+            // applied and are unaffected either way).
+            return groundedDecision(action: action, observation: observation,
+                                    task: task, fallbackRule: "routine.touch")
 
         case .openURL:
             // Floor: http(s) only (contract: url.scheme).
@@ -138,6 +127,62 @@ public struct PolicyEngine: PolicyEvaluating, Sendable {
     }
 
     // MARK: helpers
+
+    /// DEF-1 — Android-parity grounded decision for tap/scroll/typeText proposals.
+    /// Mirrors `PolicyEngine.decide()` tier flow exactly:
+    ///   LOW    → allow (step-by-step may still confirm — iOS is never looser).
+    ///   HIGH   → RequireApproval in BOTH confirm modes; the flag never bypasses
+    ///            a mandatory category, and task text never covers it.
+    ///   MEDIUM → confirm ON: RequireApproval.
+    ///            confirm OFF: unrecoverable classes (destructive, install)
+    ///            refused outright (fail closed); ordinary sends allowed.
+    /// Default-deny, floors, STOP and cancellation are handled outside this
+    /// helper and are unaffected.
+    private func groundedDecision(action: AgentAction, observation: ScreenObservation,
+                                  task: String, fallbackRule: String) -> PolicyDecision {
+        let risk = RiskGrounder.ground(action: action, observation: observation)
+        switch risk.tier {
+        case .low:
+            return touchDecision(rule: fallbackRule)
+
+        case .high:
+            // Mandatory explicit confirmation immediately before the action —
+            // even with confirmations off, and never covered by the task.
+            // (iOS has no autopilot trust mode; nothing here can auto-approve.)
+            let scope = task.trimmingCharacters(in: .whitespacesAndNewlines)
+            var reason = "The model proposes \(action.truncatedDescribe) — grounded as " +
+                "\(risk.rawValue) risk. High-risk action: your explicit confirmation " +
+                "is required immediately before it happens."
+            if scope.isEmpty {
+                reason += " Task authorization never covers this."
+            } else {
+                reason += " Task authorization (\"\(scope.prefix(120))\") never covers this."
+            }
+            return .requireApproval(risk: risk, reason: reason, rule: "escalation.grounded")
+
+        case .medium:
+            if config.confirmRiskyActions {
+                return .requireApproval(
+                    risk: risk,
+                    reason: "The model proposes \(action.truncatedDescribe) — grounded as \(risk.rawValue) risk.",
+                    rule: "escalation.grounded")
+            }
+            // Confirmations off: unrecoverable classes stop outright (fail
+            // closed) — never silently allowed; ordinary sends remain permitted.
+            if Self.hardBlockedRisks.contains(risk) {
+                return .deny(
+                    reason: "Confirmations are off, so CRADEL refuses \(risk.label) actions " +
+                        "outright instead of doing them unattended.",
+                    rule: "escalation.grounded.confirm-off")
+            }
+            return touchDecision(rule: fallbackRule)
+        }
+    }
+
+    /// Risks that must be refused even when the user disabled confirmations
+    /// (Android `hardBlockedRisks()`; AUTH/SECURITY_SETTINGS also appear there
+    /// but reach this set only via the HIGH path, which requires approval).
+    static let hardBlockedRisks: Set<RiskClass> = [.destructive, .install, .auth, .securitySettings]
 
     /// Capability gate per observation surface (fail-closed: missing capability is a
     /// policy denial, never an adapter crash).

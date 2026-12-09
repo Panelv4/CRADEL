@@ -21,14 +21,21 @@ final class ConfirmRiskyActionsTests: XCTestCase {
     // MARK: grounding is deterministic
 
     func testGroundingByLabel() {
+        // Classification order = Android escalate() strongest-rank-first.
         XCTAssertEqual(RiskGrounder.groundText("Buy now"), .financial)
         XCTAssertEqual(RiskGrounder.groundText("Checkout"), .financial)
         XCTAssertEqual(RiskGrounder.groundText("Sign in"), .auth)
         XCTAssertEqual(RiskGrounder.groundText("Enter password"), .auth)
+        XCTAssertEqual(RiskGrounder.groundText("PIN"), .auth)
         XCTAssertEqual(RiskGrounder.groundText("Privacy permissions"), .securitySettings)
-        XCTAssertEqual(RiskGrounder.groundText("Delete account"), .sensitive)
+        XCTAssertEqual(RiskGrounder.groundText("Delete account"), .destructive)
+        XCTAssertEqual(RiskGrounder.groundText("Uninstall app"), .install,
+                       "install substring wins over delete, as on Android")
+        XCTAssertEqual(RiskGrounder.groundText("Send message"), .sensitive)
         XCTAssertEqual(RiskGrounder.groundText("Read more"), .benign)
         XCTAssertEqual(RiskGrounder.groundText(""), .benign)
+        // Overlap resolves to the strongest rank (AUTH6 beats FINANCIAL2).
+        XCTAssertEqual(RiskGrounder.groundText("Login to pay"), .auth)
     }
 
     func testGroundingReadsBoundElementLabel() {
@@ -62,10 +69,60 @@ final class ConfirmRiskyActionsTests: XCTestCase {
         XCTAssertEqual(rule, "escalation.grounded")
     }
 
-    func testConfirmOffAllowsGroundedTap() {
-        let d = engine(confirm: false)
-            .checkAction(.tap(ref: "e0"), observation: obs(label: "Buy now"), task: "t")
-        XCTAssertEqual(d, .allow, "confirm-off = prototype routine behavior")
+    // MARK: DEF-1 — confirm OFF can never bypass a mandatory category
+
+    func testConfirmOffStillRequiresApprovalForHighRiskTaps() {
+        // Android parity: HIGH (financial, securitySettings, auth) requires
+        // approval in BOTH confirm modes.
+        let cases: [(String, RiskClass)] = [
+            ("Buy now", .financial), ("Sign in", .auth), ("Privacy permissions", .securitySettings),
+        ]
+        for (label, expected) in cases {
+            let d = engine(confirm: false)
+                .checkAction(.tap(ref: "e0"), observation: obs(label: label), task: "t")
+            guard case .requireApproval(let risk, _, let rule) = d else {
+                return XCTFail("confirm-off must not bypass \(label): got \(d)")
+            }
+            XCTAssertEqual(risk, expected, label)
+            XCTAssertEqual(rule, "escalation.grounded", label)
+        }
+    }
+
+    func testConfirmOffDeniesUnrecoverableMediumClasses() {
+        // destructive + install are hard-blocked with confirmations off
+        // (fail closed, rule escalation.grounded.confirm-off) — Android parity.
+        for label in ["Delete account", "Uninstall app"] {
+            let d = engine(confirm: false)
+                .checkAction(.tap(ref: "e0"), observation: obs(label: label), task: "t")
+            guard case .deny(let reason, let rule) = d else {
+                return XCTFail("confirm-off must refuse \(label): got \(d)")
+            }
+            XCTAssertEqual(rule, "escalation.grounded.confirm-off", label)
+            XCTAssertTrue(reason.contains("Confirmations are off"), label)
+        }
+    }
+
+    func testConfirmOffStillAllowsOrdinarySends() {
+        // MEDIUM + confirm off: ordinary (non-hard-blocked) sends remain allowed,
+        // exactly as Android allows them.
+        XCTAssertEqual(engine(confirm: false)
+            .checkAction(.tap(ref: "e0"), observation: obs(label: "Send message"), task: "t"),
+            .allow)
+        XCTAssertEqual(engine(confirm: false)
+            .checkAction(.tap(ref: "e0"), observation: obs(label: "Read more"), task: "t"),
+            .allow)
+    }
+
+    func testConfirmOnRequiresApprovalForEveryNonBenignClass() {
+        for label in ["Buy now", "Sign in", "Privacy permissions",
+                      "Delete account", "Uninstall app", "Send message"] {
+            let d = engine(confirm: true)
+                .checkAction(.tap(ref: "e0"), observation: obs(label: label), task: "t")
+            guard case .requireApproval(_, _, let rule) = d else {
+                return XCTFail("confirm-on must approve \(label): got \(d)")
+            }
+            XCTAssertEqual(rule, "escalation.grounded", label)
+        }
     }
 
     func testConfirmOffStillDeniesPasswordFloor() {

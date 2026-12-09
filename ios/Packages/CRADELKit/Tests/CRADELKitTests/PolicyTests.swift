@@ -90,14 +90,35 @@ final class PolicyTests: XCTestCase {
                                             task: "t"), .allow)
     }
 
-    // MARK: risk vocabulary matches shared contract
+    // MARK: risk vocabulary matches shared contract v2 (DEF-2)
 
     func testRiskTiersMatchContract() {
-        XCTAssertEqual(RiskClass.benign.tier, .low)
-        XCTAssertEqual(RiskClass.auth.tier, .medium)
-        XCTAssertEqual(RiskClass.financial.tier, .high)
-        XCTAssertEqual(RiskClass.securitySettings.tier, .high)
-        XCTAssertEqual(RiskClass.sensitive.tier, .high)
-        XCTAssertEqual(RiskClass.allCases.count, 5)
+        // Pins shared/contract/policy-vocabulary.v2.json == Android RiskClass
+        // (seven classes; ranks and tiers identical to PolicyModels.kt).
+        XCTAssertEqual(RiskClass.allCases.count, 7)
+        XCTAssertEqual(RiskClass.benign.rank, 0);      XCTAssertEqual(RiskClass.benign.tier, .low)
+        XCTAssertEqual(RiskClass.sensitive.rank, 1);   XCTAssertEqual(RiskClass.sensitive.tier, .medium)
+        XCTAssertEqual(RiskClass.financial.rank, 2);   XCTAssertEqual(RiskClass.financial.tier, .high)
+        XCTAssertEqual(RiskClass.destructive.rank, 3); XCTAssertEqual(RiskClass.destructive.tier, .medium)
+        XCTAssertEqual(RiskClass.install.rank, 4);     XCTAssertEqual(RiskClass.install.tier, .medium)
+        XCTAssertEqual(RiskClass.securitySettings.rank, 5); XCTAssertEqual(RiskClass.securitySettings.tier, .high)
+        XCTAssertEqual(RiskClass.auth.rank, 6);        XCTAssertEqual(RiskClass.auth.tier, .high)
+        // Display labels (UI): enum-style names.
+        XCTAssertEqual(RiskClass.allCases.map(\.label),
+                       ["BENIGN", "SENSITIVE", "FINANCIAL", "DESTRUCTIVE", "INSTALL",
+                        "SECURITY_SETTINGS", "AUTH"])
+        // DEF-3: audit vocabulary = Android RiskClass.label phrases
+        // (contract v2 auditRiskVocabulary) — cross-platform audit comparability.
+        XCTAssertEqual(RiskClass.allCases.map(\.auditPhrase),
+                       ["routine", "sends something", "money", "deletes data",
+                        "installs/uninstalls", "changes security settings",
+                        "login / password"])
+    }
+
+    func testMissingRunShortcutCapabilityDenied() {
+        let d = engine([.webSurface]).checkAction(.runShortcut(name: "Lights", input: nil),
+                                                  observation: makeObs(), task: "t")
+        guard case .deny(_, let rule) = d else { return XCTFail("expected deny") }
+        XCTAssertEqual(rule, "capability.missing")
     }
 }
