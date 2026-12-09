@@ -95,6 +95,12 @@ jobs:
             echo "Nothing new to publish"
           else
             git commit -m "CI results [skip ci]"
+            # build.yml's bot commit often lands first and rejects a push from
+            # this stale checkout — rebase onto the tip before pushing so
+            # ci/core-test-results.txt actually reaches the branch.
+            git fetch origin "$GITHUB_REF_NAME"
+            git rebase "origin/$GITHUB_REF_NAME" \
+              || echo "::warning::rebase failed; results kept in this run"
             git push origin "HEAD:$GITHUB_REF_NAME" \
               || echo "::warning::push rejected (concurrent update); results kept in this run"
           fi
