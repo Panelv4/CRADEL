@@ -438,7 +438,9 @@ class ProactivePipelineTest {
         ): ChatCompletionResponse {
             calls += 1
             return ChatCompletionResponse(
-                choices = listOf(ChatCompletionResponse.Choice(ChatMessage.assistant("[]"))),
+                choices = listOf(
+                    ChatCompletionResponse.Choice(message = ChatMessage.assistant("[]")),
+                ),
             )
         }
 
@@ -469,7 +471,9 @@ class ProactivePipelineTest {
             temperature: Double,
             maxTokens: Int,
         ): ChatCompletionResponse = ChatCompletionResponse(
-            choices = listOf(ChatCompletionResponse.Choice(ChatMessage.assistant(reply))),
+            choices = listOf(
+                ChatCompletionResponse.Choice(message = ChatMessage.assistant(reply)),
+            ),
         )
 
         override val description: String = "answering"
