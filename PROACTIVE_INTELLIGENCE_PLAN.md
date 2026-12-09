@@ -182,3 +182,40 @@ conflict, or destructive ambiguity, per directive §15).
 
 *End of CHECKPOINT 1. Proceeding to Stage 0 (Phase C) implementation — directive §2:
 "Do not stop after writing a proposal."*
+
+---
+
+## STAGE PROGRESS LOG (auto-approved; evidence per stage)
+
+### Stage 0 — Phase C / CDP browser surface — ✅ COMPLETE (2026-12-09)
+
+- **Delivered:** `DesktopSurface` seam, `surface/cdp/` client + surface,
+  `--surface stub|cdp` / `--cdp-url` CLI, `FakeCdpServer` fixture,
+  `CdpSurfaceTest` (15 tests), `CdpIntegrationIT` (full-loop real-click test),
+  extended `CliArgsTest`.
+- **CI (three green, head `02d2591`):** Desktop `48308753042` ✅ · Build
+  `48308752461` ✅ · iOS `48308753249` ✅ (cancelled xcodebuild rerun green).
+- **Evidence block:** `CRADEL_TRIPLATFORM_AUDIT_AND_PLAN.md` → "Phase C —
+  EXECUTED" (includes the CI-driven defect log and the two honest gate
+  deviations: in-process fixture instead of real Chromium; parity vectors
+  remain Android-covered).
+
+### Stage 1 — CHECKPOINT 2 / context foundation — ✅ COMPLETE (2026-12-09)
+
+- **Delivered:** `desktop/context/` — `ContextRecord` (typed sealed payload,
+  `observedAtMs`/`ttlMs`, single `isCurrent` freshness gate), deny-by-default
+  `ContextPermissionRegistry` (observe/scope/exclusions/share-policy/
+  time-stamped revocation), providers `TaskStateProvider`,
+  `CdpBrowserProvider` (opt-in, host scope, capped structural excerpt — no
+  page text, no screenshots), `WorkspaceProvider` (explicit root + git branch/
+  dirty only, no FS index); `CdpSurface.lastPageRef` seam.
+- **Tests:** `ContextProvidersTest` (10 tests) pins AC1 (no permission ⇒
+  empty record), §5 expiry (stale ⇒ never current, incl. clock-skew),
+  revocation mid-run, scope/exclusion precedence, share policy, git metadata.
+- **CI (three green, head `ad31211`):** Desktop `48316044275` ✅ · Build
+  `48316044392` ✅ · iOS `48316044307` ✅ (simulator-device flake rerun green).
+- **CI-driven fix:** `TaskStateProvider` constructor order (lambda last for
+  trailing-lambda call sites).
+- **Gate check:** no `android.*` imports in `desktop/context/` (pure JVM).
+
+### Stage 2 — CHECKPOINT 3 / opportunity pipeline — ⬜ NEXT
