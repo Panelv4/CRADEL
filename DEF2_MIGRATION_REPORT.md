@@ -74,9 +74,9 @@ vocabulary in source). Inventory:
 
 1. **Now (this campaign):** v2 published alongside v1; iOS implementation moved to
    v2 semantics; both platforms' parity tests run the shared vectors.
-2. **On authorization to push:** CI runs (ios.yml + Android workflows) validate the
-   new tests; `PARITY_TEST_REPORT.md` execution status flips from "written" to
-   "run" with run ids.
+2. **Push + CI validation (DONE, authorization granted):** runs `48218165075`
+   (Android, 624 tests) and `48218165060` (iOS, 198 tests + compile + smoke) are
+   green on `f0808c7`; `PARITY_TEST_REPORT.md` carries the run ids.
 3. **Downstream audit readers:** switch `risk` parsing to the phrase vocabulary
    (`riskClassPhrases`) with a fallback for legacy enum-style values.
 4. **Later (separate decision, not authorized here):** archive/mark v1 as

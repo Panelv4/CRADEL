@@ -4,11 +4,17 @@
 `shared/contract/policy-parity-vectors.json` (22 vectors) ·
 **Runners:** iOS `PolicyParityTests.swift`, Android `PolicyParityVectorsTest.kt`
 (commits `caac81d`) — **the identical JSON file on both platforms**.
-**Execution status: WRITTEN, NOT YET RUN** — no JVM/Swift toolchain exists in this
-workspace and CI only runs pushed commits (push not authorized). Outcomes below are
-**desk-checked** against both source implementations during this campaign; they are
-NOT marked as test passes. Baseline runs for unchanged code: `48071529816` (all
-green), `48079418991` (swift test ✅ / xcodebuild ✅ on `42192d9`).
+**Execution status: ✅ RUN — BOTH PLATFORMS GREEN** on HEAD `f0808c7`:
+
+| Runner | CI run | Result |
+|---|---|---|
+| Android `PolicyParityVectorsTest` (22 vectors) inside `testDebugUnitTest` (624 `@Test` methods total) | **`48218165075`** "Build debug APK" | ✅ success (1m31s job) |
+| iOS `PolicyParityTests` (22 vectors + v2 file↔enum pin) inside CRADELKit `swift test` (198 test methods total) | **`48218165060`** job "CRADELKit swift test" | ✅ success (50s) |
+
+Two CI-caused test-fixture defects were found and fixed on the way (test-only, no
+production code): over-escaped raw-string JSON replies in `LoopTests` and a Kotlin
+`break` inside `repeat` (`1059991`, `f0808c7`). The desk-check in §1 predicted every
+outcome; CI confirmed them.
 
 ## 1. Identical vectors — expected outcomes (both platforms)
 
@@ -53,23 +59,21 @@ silently. `platform` values other than both/ios/android fail the test.
 | **Android/iOS policy parity** | 17 identical vectors + shared `decisionSemantics` block in v2; ranks/tiers/classes pinned file↔enum (`testContractV2MatchesRiskClassEnum`) and enum↔Android (existing `strongest risk wins`, `PolicyAuditRegressionTest`) | vectors table §1; **run pending CI** |
 | **Contract compatibility** | v1 byte-identical; v2 superset; `PolicyParityTests` reads the v2 file directly (drift between file and code now fails a test) | `DEF2_MIGRATION_REPORT.md` |
 | **Audit integrity** | DEF-3 aligned: iOS writes Android's `risk` phrases (`auditPhrase`); event kinds (13), seq-gap-free, redaction-before-write tests unchanged | `PolicyTests` phrase pin; pre-existing `AuditPersistenceTests`/`RouterGuard…Audit` (baseline green in `48071529816`) |
-| **Approval state transitions** | PENDING→GRANTED/DENIED/EXPIRED semantics untouched; timeout/dismissal/STOP-denies tests unchanged and decision-agnostic (valid for the new HIGH-always path) | `ApprovalLifecycleTests`, `NotificationApprovalTests` (baseline green; re-run pending) |
-| **Tool execution boundaries** | policy consulted before every `surface.execute`; deny/awaiting-approval never executes; new loop tests cover confirm-off HIGH denial and duplicate denied proposals | `LoopTests.testConfirmOffHighRiskProposalStillRequiresApproval`, `testDuplicateDeniedProposalNeverExecutes` (**written, not run**) |
-| **No unauthorized execution paths** | confirm-off matrix: HIGH→prompt, destructive/install→deny, floors in both modes; no iOS autopilot/auto-approve exists; grep shows the flag is consulted in no other path | `ConfirmRiskyActionsTests` matrix (**written, not run**) |
+| **Approval state transitions** | PENDING→GRANTED/DENIED/EXPIRED semantics untouched; timeout/dismissal/STOP-denies tests unchanged and decision-agnostic (valid for the new HIGH-always path) | `ApprovalLifecycleTests`, `NotificationApprovalTests` — ✅ re-run green in `48218165060` |
+| **Tool execution boundaries** | policy consulted before every `surface.execute`; deny/awaiting-approval never executes; new loop tests cover confirm-off HIGH denial and duplicate denied proposals | `LoopTests.testConfirmOffHighRiskProposalStillRequiresApproval`, `testDuplicateDeniedProposalNeverExecutes` — ✅ run green in `48218165060` |
+| **No unauthorized execution paths** | confirm-off matrix: HIGH→prompt, destructive/install→deny, floors in both modes; no iOS autopilot/auto-approve exists; grep shows the flag is consulted in no other path | `ConfirmRiskyActionsTests` matrix — ✅ run green in `48218165060` |
 
-## 4. Desk-check record (what was actually executed here)
+## 4. Execution record (what was actually run)
 
-- Each of the 22 vectors was hand-traced through `PolicyEngine.swift` +
-  `RiskGrounder.swift` **and** `PolicyEngine.kt` (escalate chain, gates,
-  hard-block) during authoring; expected outcomes in §1 are the trace results.
-- Static checks executed: brace/paren balance on all 9 edited Swift/Kotlin files
-  (all OK), JSON validity of both contract files (OK), v1 byte-identity vs `42192d9`
-  (OK — file absent from both commits' change sets).
-- **No unit test, simulator, or device execution was performed in this campaign.**
-
-## 5. What flips this report to "run"
-
-Push authorization for `23f4a06`+`caac81d` → `ios.yml` (CRADELKit tests incl.
-`PolicyParityTests`) and the Android test workflow (incl.
-`PolicyParityVectorsTest`) supply the run ids; this file and
-`REMEDIATION_VALIDATION_REPORT.md` will be updated with the actual results.
+- **Unit tests (both platforms): ✅ executed and green** — run `48218165075`
+  (Android: 624 `@Test` methods incl. the vector runner) and run `48218165060`
+  (iOS: 198 test methods incl. the vector runner + v2 file↔enum pin), both on
+  HEAD `f0808c7`.
+- **iOS simulator compile: ✅** — `48218165060` job "CRADELApp xcodebuild" success.
+- **iOS simulator launch smoke: ✅** — same run (rerun after one
+  destination-not-found runner flake): *"SIMULATOR LAUNCH SMOKE PASSED — CRADELApp
+  stayed alive 8s after launch"*.
+- Desk-check during authoring (§1) and static checks (brace balance, JSON validity,
+  v1 byte-identity) all held; CI found two test-fixture defects (raw-string JSON
+  escaping, Kotlin `break` in `repeat`) fixed in `1059991`/`f0808c7` — test-only.
+- **Device: never tested (unchanged claim).**

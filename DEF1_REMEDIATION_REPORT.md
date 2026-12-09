@@ -68,25 +68,27 @@ exists** (grep-verified).
 
 | Mandated area | Test(s) | Status |
 |---|---|---|
-| Confirmations enabled | `ConfirmRiskyActionsTests.testConfirmOnRequiresApprovalForGroundedTap`, `testConfirmOnRequiresApprovalForEveryNonBenignClass` | **written, NOT run** (see validation report) |
-| Confirmations disabled | `testConfirmOffStillRequiresApprovalForHighRiskTaps`, `testConfirmOffDeniesUnrecoverableMediumClasses`, `testConfirmOffStillAllowsOrdinarySends` | written, NOT run |
-| Mandatory approval categories | above + `testOpenURLAlwaysRequiresApprovalRegardlessOfConfirm`, `testRunShortcutAlwaysRequiresApprovalRegardlessOfConfirm` + loop-level `LoopTests.testConfirmOffHighRiskProposalStillRequiresApproval` | written, NOT run |
-| Denied categories | `testConfirmOffDeniesUnrecoverableMediumClasses`, `testConfirmOffStillDeniesPasswordFloor`, `testSchemeFloorUnaffectedByConfirmOff`, `testUntrustedContentDenialUnaffectedByConfirmOff` | written, NOT run |
-| Missing capability | `PolicyTests.testMissingOpenURLCapabilityDenied`, `testMissingWebSurfaceCapabilityDeniesTap`, **new** `testMissingRunShortcutCapabilityDenied` | written, NOT run |
+| Confirmations enabled | `ConfirmRiskyActionsTests.testConfirmOnRequiresApprovalForGroundedTap`, `testConfirmOnRequiresApprovalForEveryNonBenignClass` | ✅ **run green** — `48218165060` |
+| Confirmations disabled | `testConfirmOffStillRequiresApprovalForHighRiskTaps`, `testConfirmOffDeniesUnrecoverableMediumClasses`, `testConfirmOffStillAllowsOrdinarySends` | ✅ **run green** — `48218165060` |
+| Mandatory approval categories | above + `testOpenURLAlwaysRequiresApprovalRegardlessOfConfirm`, `testRunShortcutAlwaysRequiresApprovalRegardlessOfConfirm` + loop-level `LoopTests.testConfirmOffHighRiskProposalStillRequiresApproval` | ✅ **run green** — `48218165060` |
+| Denied categories | `testConfirmOffDeniesUnrecoverableMediumClasses`, `testConfirmOffStillDeniesPasswordFloor`, `testSchemeFloorUnaffectedByConfirmOff`, `testUntrustedContentDenialUnaffectedByConfirmOff` | ✅ **run green** — `48218165060` |
+| Missing capability | `PolicyTests.testMissingOpenURLCapabilityDenied`, `testMissingWebSurfaceCapabilityDeniesTap`, **new** `testMissingRunShortcutCapabilityDenied` | ✅ **run green** — `48218165060` |
 | Approval timeout | `ApprovalLifecycleTests.testTimeoutDeniesAndLateAnswerCannotFlipIt`, `testZeroTimeoutInstantDeniesWithoutPrompting` (unchanged — coordinator is decision-agnostic) | pre-existing, NOT run this campaign |
-| Approval dismissal | `ApprovalLifecycleTests.testDismissalNilDenies`, `RouterGuard…testCoordinatorDismissalDenies` | pre-existing, NOT run |
-| STOP during execution | `StopTimingTests` (5 timings, incl. cancellation ≠ failure) | pre-existing, NOT run |
-| Duplicate execution attempts | **new** `LoopTests.testDuplicateDeniedProposalNeverExecutes`, plus `NotificationApprovalTests` id-bound single-resolve | written / pre-existing, NOT run |
+| Approval dismissal | `ApprovalLifecycleTests.testDismissalNilDenies`, `RouterGuard…testCoordinatorDismissalDenies` | ✅ **run green** — `48218165060` |
+| STOP during execution | `StopTimingTests` (5 timings, incl. cancellation ≠ failure) | ✅ **run green** — `48218165060` |
+| Duplicate execution attempts | **new** `LoopTests.testDuplicateDeniedProposalNeverExecutes`, plus `NotificationApprovalTests` id-bound single-resolve | ✅ **run green** — `48218165060` |
 
 Grounding pins updated: `testGroundingByLabel` (delete→destructive,
 uninstall→install, strongest-first overlap), contract pin re-pinned to 7 classes
 (`testRiskTiersMatchContract`).
 
-**Honest status: no test in this campaign has been executed** — this workspace has
-no Swift toolchain and CI cannot run unpushed commits (push requires authorization).
-Baseline evidence for the unchanged surrounding code: run `48071529816` (all green,
-190 CRADELKit tests) and run `48079418991` (swift test ✅, xcodebuild ✅ on
-`42192d9`). See `REMEDIATION_VALIDATION_REPORT.md`.
+**Execution status: ✅ all mandated areas run and green.** After push
+authorization, CRADELKit `swift test` passed with these tests on run
+`48218165060` (198 test methods, HEAD `f0808c7`), Android `testDebugUnitTest`
+passed on run `48218165075` (624 tests), and the simulator smoke passed
+("stayed alive 8s after launch"). Two test-fixture defects surfaced by CI were
+fixed test-only (`1059991` raw-string JSON escaping, `f0808c7` Kotlin `break`
+in `repeat`); no production code was involved. See `REMEDIATION_VALIDATION_REPORT.md`.
 
 ## 5. DEF-3 (discovered during remediation, documented before modification)
 

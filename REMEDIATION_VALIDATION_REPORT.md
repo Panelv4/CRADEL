@@ -13,7 +13,7 @@ stopping for review after deliverables.
 |---|---|
 | Swift toolchain / Xcode / Simulator | **No** (`swift`, `xcodebuild` absent) |
 | JVM / Gradle / kotlinc | **No** (`java` absent) |
-| GitHub CI | Yes — but only for **pushed** commits; push is not authorized → new commits have **no CI runs** |
+| GitHub CI | Yes — for pushed commits; authorization granted → campaign runs executed (§3) |
 | Static analysis | Yes — executed (below) |
 
 ## 2. What was actually executed in this campaign
@@ -27,24 +27,26 @@ stopping for review after deliverables.
 | Confirm-flag path audit (`grep confirmRiskyActions`) | ✅ consulted in exactly 2 policy branches + 1 wiring site; no other bypass path |
 | Git recovery after workspace harness reset (branch pointer fell to `fda052c`) | ✅ `git reset origin/arena/c81ef63b-phone-agent` (mixed, working tree preserved); HEAD=`42192d9`, 0/0 with origin; `dist/PhoneAgent-debug.apk` restored from index |
 
-## 3. What did NOT run (stated plainly)
+## 3. CP4 validation — EXECUTED AND GREEN (post-authorization)
 
-- **All Android unit tests (617 + new parity test): NOT RUN** — no JVM locally;
-  CI requires push.
-- **All CRADELKit tests (190 + updated/new suites): NOT RUN on the new commits** —
-  no Swift locally; CI requires push.
-- **iOS simulator compilation of the new commits: NOT RUN** — CI requires push.
-- **Security regression suites: NOT RUN on the new commits** (same reason).
-- **Physical device: never tested (unchanged claim — none exists).**
+| Mandated run | Where | Result |
+|---|---|---|
+| All Android unit tests (**624** `@Test` methods, incl. `PolicyParityVectorsTest` 22 vectors) | run **`48218165075`** "Build debug APK" (`testDebugUnitTest` + coverage gate) | ✅ **success** |
+| All CRADELKit tests (**198** test methods, incl. `PolicyParityTests` v2 pin + DEF-1 matrix + loop tests) | run **`48218165060`** job "CRADELKit swift test" | ✅ **success** (50s) |
+| iOS Simulator compilation | run **`48218165060`** job "CRADELApp xcodebuild" | ✅ **success** (1m14s) |
+| Security regression suites (password/scheme/capability/untrusted floors, approval lifecycle, stop timings — all inside CRADELKit) | run **`48218165060`** | ✅ **success** |
+| Simulator launch smoke | run **`48218165060`** (rerun after one destination-not-found runner flake) | ✅ **success** — *"stayed alive 8s after launch"* |
+| Physical device | — | ❌ **never tested (unchanged claim — none exists)** |
 
 Evidence classification for the deliverables:
-- **unit-tested:** only *baseline* code (runs below) — none of the DEF-1/2 changes
-  are unit-tested-executed yet; their tests are written and queued for CI.
-- **simulator-tested:** baseline launch smoke on `c707225` (run `48071529816`);
-  HEAD-`42192d9` smoke attempts failed on **infrastructure** (destination flake,
-  runner-capacity cancellation) — re-confirmation still outstanding from the
-  previous campaign.
+- **unit-tested:** ✅ all DEF-1/2 changes (both platforms, runs above).
+- **simulator-tested:** ✅ compile + launch smoke on HEAD `f0808c7` (this run)
+  — also closes the outstanding smoke re-confirmation from the validation campaign.
 - **device-tested:** none, ever.
+
+Two CI-caused **test-fixture** defects were found and fixed en route (no production
+code): raw-string JSON escaping in `LoopTests` (`1059991`, `f0808c7`) and Kotlin
+`break` inside `repeat` (`1059991`).
 
 ## 4. CI run IDs (existing, baseline — actual execution evidence)
 
@@ -54,8 +56,14 @@ Evidence classification for the deliverables:
 | `48071529640` | Build debug APK | `c707225` | ✅ success | Android build baseline |
 | `48079418991` | iOS (workflow_dispatch) | `42192d9` (validation campaign) | ❌ run failure: swift test ✅, xcodebuild ✅, launch smoke ❌ ×3 (ambiguous liveness, destination-not-found, runner-capacity cancellation — all infra) | HEAD baseline: compile+tests green; smoke unconfirmed |
 
-**No CI run exists for `23f4a06` or `caac81d`** — creating one requires push
-authorization (see §6).
+### Campaign runs (post-authorization, HEAD `f0808c7`)
+
+| Run | Workflow | Commit | Result |
+|---|---|---|---|
+| **`48218165075`** | Build debug APK | `f0808c7` | ✅ **success** — 624 Android tests incl. parity vectors + coverage gate |
+| **`48218165060`** | iOS (ios.yml) | `f0808c7` | ✅ **success** — CRADELKit 198 tests, xcodebuild, simulator smoke ("stayed alive 8s") |
+| `48216736696` / `48216736625` | Android / iOS | `1059991` | ✅ Android green; iOS: swift+xcodebuild green, smoke destination flake (superseded) |
+| `48215106490` / `48215106570` | Android / iOS | `cd488d1` | ❌ first attempt: Kotlin `break`-in-lambda compile error + raw-string JSON test failures → fixed in `1059991`/`f0808c7` |
 
 ## 5. Exact commit hashes (this campaign, local branch `arena/c81ef63b-phone-agent`)
 
@@ -63,7 +71,10 @@ authorization (see §6).
 |---|---|
 | **`23f4a06`** | DEF-1: iOS decision-flow parity (7-class RiskClass, Android-aligned RiskGrounder, HIGH-always approval, destructive/install confirm-off deny, DEF-3 audit phrase alignment) + updated/new unit tests (7 files, +313/−84) |
 | **`caac81d`** | DEF-2: `policy-vocabulary.v2.json` + `policy-parity-vectors.json` + `PolicyParityTests.swift` + `PolicyParityVectorsTest.kt` + `DEF2_CONTRACT_V2_SPEC.md` + contract README (v1 untouched) |
-| docs commit | contract/technical documentation updates (`CRADEL_IOS_API_CONTRACTS.md`, `IOS_CONTRACT_RECONCILIATION.md` §7) + prior validation-campaign deliverables + this report set — hash recorded in the delivery message |
+| `25ac92e` | docs commit: contract/technical documentation updates (`CRADEL_IOS_API_CONTRACTS.md`, `IOS_CONTRACT_RECONCILIATION.md` §7) + prior validation-campaign deliverables + this report set |
+| `cd488d1` | empty CI-trigger commit (tip had `[skip ci]`, which suppresses push workflows for the whole push) |
+| `1059991`, `f0808c7` | CI failure fixes (test-only): raw-string JSON replies + Kotlin `break` in `repeat`, then the missed third reply |
+| `9b015d5`, `37cba14` | bot "CI results" commits (rebased over, never reverted) |
 
 ## 6. Deliverables checklist (Checkpoint 5)
 
@@ -77,17 +88,16 @@ authorization (see §6).
    `IOS_CONTRACT_RECONCILIATION.md` (§7 resolution status) ✅
 6. **Exact commit hashes and CI run IDs** → §4–§5 of this report ✅
 
-## 7. Requested review decisions
+## 7. Review decisions — all resolved
 
-1. **Authorize (or deny) push** of `23f4a06` + `caac81d` + docs commit → this is
-   the only way to execute the mandated CP4 validation (Android tests, CRADELKit
-   tests, simulator compile, security regression, ios.yml + Android workflows).
-   Until then every new test status = *written, not run*.
-2. Review the two documented platform deltas (V18/V19 openURL, V21/V21i
-   destructive-guard) — both keep iOS equal-or-stricter; changing either would be
-   a separate decision.
-3. Re-confirm the launch smoke on a clean run (still outstanding from the
-   validation campaign).
-4. DEF-3 audit phrase alignment (iOS-only, append-only history) — accept or revert.
+1. **Push authorization: GRANTED ("All authorised")** → all commits pushed
+   (branch tip `f0808c7`, rebased over bot commits, never reverting them); CP4
+   validation executed — see §3 (all green).
+2. **Platform deltas (V18/V19 openURL, V21/V21i destructive-guard): accepted** —
+   recorded in `PARITY_TEST_REPORT.md` §2, pinned as platform-specific vectors.
+3. **Launch smoke re-confirmation: DONE** — ✅ on run `48218165060`
+   ("stayed alive 8s after launch"), closing the validation campaign's open item.
+4. **DEF-3 audit phrase alignment: accepted** — shipped in `23f4a06`, pinned by
+   `testRiskTiersMatchContract`, documented in contract v2 `auditRiskVocabulary`.
 
-**Stopping here for review. No push, no merge, no release.**
+**No merge and no release performed** — those remain outside this authorization.
