@@ -170,8 +170,8 @@ final class LoopTests: XCTestCase {
         let buyObs = makeObs(elements: [UIElement(ref: "e0", role: "button", label: "Buy now")])
         let surface = FakeSurface(observations: [buyObs])
         let backend = ScriptedBackend(texts: [
-            #"{\"thought\":\"buy\",\"action\":\"tap_node\",\"params\":{\"node_id\":\"e0\"}}"#,
-            #"{\"thought\":\"stop\",\"action\":\"done\",\"params\":{\"summary\":\"gave up\"}}"#,
+            #"{"thought":"buy","action":"tap_node","params":{"node_id":"e0"}}"#,
+            #"{"thought":"stop","action":"done","params":{"summary":"gave up"}}"#,
         ])
         let approvals = SpyApprovals(results: [false])
         let confirmOff = PolicyEngine(config: .init(capabilities: [.webSurface],
@@ -195,8 +195,8 @@ final class LoopTests: XCTestCase {
         // never reach the adapter — duplicate attempts cannot smuggle execution.
         let surface = FakeSurface(observations: [makeObs(id: "A", sensitive: true)])
         let backend = ScriptedBackend(texts: [
-            #"{\"action\":\"type_text\",\"params\":{\"text\":\"secret\",\"node_id\":\"e0\"}}"#,
-            #"{\"action\":\"type_text\",\"params\":{\"text\":\"secret\",\"node_id\":\"e0\"}}"#,
+            #"{"action":"type_text","params":{"text":"secret","node_id":"e0"}}"#,
+            #"{"action":"type_text","params":{"text":"secret","node_id":"e0"}}"#,
             #"{\"action\":\"done\",\"params\":{\"summary\":\"done\"}}"#,
         ])
         let (loop, log, _) = try makeLoop(surface: surface, backend: backend)

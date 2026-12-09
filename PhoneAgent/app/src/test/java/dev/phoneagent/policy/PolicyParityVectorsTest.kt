@@ -30,10 +30,11 @@ class PolicyParityVectorsTest {
 
     private fun findFile(name: String): File {
         var dir = File(System.getProperty("user.dir")).absoluteFile
-        repeat(10) {
+        for (attempt in 0 until 10) {
             val candidate = File(dir, "shared/contract/$name")
             if (candidate.exists()) return candidate
-            dir = dir.parentFile ?: break
+            val parent = dir.parentFile ?: break
+            dir = parent
         }
         fail("shared/contract/$name not found above ${System.getProperty("user.dir")}")
         throw IllegalStateException("unreachable")
