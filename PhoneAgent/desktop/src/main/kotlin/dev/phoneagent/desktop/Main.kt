@@ -353,7 +353,6 @@ internal suspend fun runSuggestSession(
                     payload = ContextPayload.BrowserTab(
                         url = ref.url,
                         title = ref.title,
-                        host = ref.host,
                         excerpt = obs.treeText.take(500),
                         nodeCount = obs.nodeCount,
                     ),
