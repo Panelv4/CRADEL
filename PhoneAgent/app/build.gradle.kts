@@ -36,8 +36,13 @@ tasks.register<JacocoReport>("coverageReport") {
         files("src/main/java", "src/main/kotlin"),
         project(":core:agent").file("src/main/kotlin")
     )
+    // Phase B: the 47 relocated unit tests run under :core:agent:test, so pull
+    // that task in and merge its JaCoCo exec file — otherwise their executions
+    // vanish from the gate report and parser/policy/loop/backend drop to ~0%.
+    dependsOn(":core:agent:test")
     executionData.from(
-        fileTree(layout.buildDirectory.dir("jacoco").get().asFile) { include("**/*.exec") }
+        fileTree(layout.buildDirectory.dir("jacoco").get().asFile) { include("**/*.exec") },
+        fileTree(project(":core:agent").layout.buildDirectory.dir("jacoco").get().asFile) { include("**/*.exec") }
     )
     reports {
         xml.required = true
