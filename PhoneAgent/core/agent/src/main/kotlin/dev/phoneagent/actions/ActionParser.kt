@@ -380,7 +380,7 @@ object ActionParser {
         "<|tool_call_start|>", "<|tool_call_end|>", "<|tool_sep|>", "<|call|>"
     )
 
-    internal fun stripToolTokens(raw: String): String {
+    fun stripToolTokens(raw: String): String {
         var s = raw
         for (t in TOOL_CALL_TOKENS) s = s.replace(t, " ")
         return s.trim()
@@ -676,7 +676,7 @@ object ActionParser {
  * Tiny JSON reader producing Map<String, Any?> / List<Any?> / String / Double / Boolean / null.
  * ~120 lines, no dependencies, lenient about trailing commas and unquoted lookalikes.
  */
-internal object MiniJson {
+object MiniJson {
 
     fun parseObject(text: String): Map<String, Any?> {
         val parsed = Parser(text).parseValue()

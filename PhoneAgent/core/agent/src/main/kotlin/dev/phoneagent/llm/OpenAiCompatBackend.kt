@@ -457,7 +457,7 @@ class OpenAiCompatBackend(
          * Turns a connection error into advice that matches the user's actual setup.
          * Internal (not private) so unit tests can assert the slow-vs-dead distinction.
          */
-        internal fun unreachableHint(baseUrl: String, io: IOException): String {
+        fun unreachableHint(baseUrl: String, io: IOException): String {
             val info = EndpointClassifier.classify(baseUrl)
             val host = info?.host ?: baseUrl
             val port = info?.port ?: "?"
@@ -487,7 +487,7 @@ class OpenAiCompatBackend(
  * and the result is capped. NEVER contains credentials (auth headers are not in the
  * body); the sha-256 hash recorded alongside still identifies the exact bytes.
  */
-internal fun redactLlmRequestBody(body: String): String {
+fun redactLlmRequestBody(body: String): String {
     var redacted = IMAGE_DATA_URL.replace(body) { m ->
         "<image redacted: ${m.value.length} chars>"
     }

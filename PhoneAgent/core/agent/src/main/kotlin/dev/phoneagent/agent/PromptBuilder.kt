@@ -222,7 +222,7 @@ object PromptBuilder {
     private val INTERACTIVE_FLAGS = setOf("tap", "edit", "scroll", "checked")
 
     /** Keeps only tappable/editable lines and strips their screen-coordinate bounds. */
-    internal fun compactVisionTree(tree: String): String {
+    fun compactVisionTree(tree: String): String {
         val lines = tree.lines()
         val interactive = lines.filter { line ->
             val flags = line.substringAfterLast(']', missingDelimiterValue = "")
