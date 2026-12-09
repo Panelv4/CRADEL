@@ -25,9 +25,10 @@ class CandidateGenerator(
         rules += contractDrift(input)
         rules += repeatedBlocker(input)
         rules += overlookedCheck(input)
-        if (modelReasoner != null) {
+        val reasoner = modelReasoner
+        if (reasoner != null) {
             // Provider failure must never corrupt the rule output (AC6).
-            val extra = runCatching { modelReasoner.reason(input) }
+            val extra = runCatching { reasoner.reason(input) }
                 .getOrElse { emptyList() }
             rules += extra
         }
