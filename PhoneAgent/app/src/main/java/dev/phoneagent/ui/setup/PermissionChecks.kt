@@ -47,7 +47,7 @@ object PermissionChecks {
     val restrictedSettingsMatters: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
     fun accessibilityEnabled(context: Context): Boolean {
-        val expected = "${context.packageName}/${dev.phoneagent.service.CRADELAccessibilityService::class.java.name}"
+        val expected = "${context.packageName}/${dev.phoneagent.service.PhoneAgentAccessibilityService::class.java.name}"
         val enabled = Settings.Secure.getString(
             context.contentResolver,
             Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES

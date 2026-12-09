@@ -1,81 +1,99 @@
 <p align="center">
-  <img src="assets/cradel-demo.gif" alt="20-second animated preview of the CRADEL assistant interface; the task shown is simulated and controls no phone" width="320">
+  <img src="assets/cradel-demo.gif" alt="20-second animated preview of the CRADEL assistant interface; task actions are simulated and no phone is controlled" width="320">
 </p>
 
 <h1 align="center">CRADEL</h1>
-<p align="center"><strong>A user-directed Android assistant with a guarded, observable task runner.</strong></p>
+<p align="center"><strong>Give your Android phone a goal. Stay in control while it works.</strong></p>
 
-> **Demo notice:** The animation above is an illustrative 20-second preview based on the browser UI in [`demo/`](demo/). The browser demo simulates task actions; it does not control an Android device. In the Android app, task execution uses Accessibility and requires you to start the task.
+CRADEL pairs a model endpoint you choose with Android screen observation and a guarded task runner. Describe a task, follow the run, approve sensitive actions, and stop it when you want. There is no CRADEL-hosted backend or account: connect a compatible remote endpoint or run a local model such as llama.cpp in Termux.
 
-CRADEL is an Android app that connects to a model endpoint you configure, observes the foreground screen, and can perform supported UI actions through Android Accessibility. A local policy layer evaluates actions before execution. The project is in active development; features and safety detection have limits, and CI tests are not a substitute for real-device testing.
+> **Demo preview:** The GIF is an illustrative UI animation, not a real-device recording. The interactive browser demo in [`demo/`](demo/) also simulates task actions and does not control a phone.
 
-## What CRADEL does
+## What you can do
 
-For a device task, the app sends the configured model a task and a screen observation, then processes one structured action at a time. Depending on observation settings, screen context can include accessibility-tree text, a screenshot for vision-capable endpoints, or adaptive observation. Supported action types are defined by the app's action parser and include taps, typing, swipes, scrolling, key presses, app/URL opening, waits, asking the user, and task completion/failure.
+| Capability | In the app |
+|---|---|
+| **Chat and task in one place** | Talk with CRADEL, or give it a clear phone task in plain language. |
+| **See the screen** | Use the Android accessibility tree, screenshot-based vision, or adaptive observation. |
+| **Act with guardrails** | Supported UI actions pass through the local policy gate; risky actions can ask for approval, and a STOP control is available during runs. |
+| **Keep a local record** | Follow run status and review the on-device audit history. |
+| **Choose your model** | Configure an OpenAI-compatible endpoint, including a local Termux/llama.cpp server. |
 
-The guarded runner checks policy before device actions, requests approval for configured risky actions, and observes again after actions. The UI exposes run status and a STOP control. A screen change is evidence of an observed effect, **not proof the requested goal succeeded**. Deterministic goal verification is currently limited to supported app-launch goals; other task outcomes may remain unverified.
+The model proposes one structured action at a time. CRADEL observes the result before continuing; a screen change is an observed effect, **not proof that any requested goal was achieved**.
 
-Other implemented app surfaces include conversational chat, optional voice input/replies using Android speech services, configurable model connections, an optional floating orb, local run/audit history, and setup/settings screens. Voice recognition can be provided by an installed Android recognizer; its handling of audio depends on that recognizer. The optional Shizuku integration is not required for core operation.
+## Safety at a glance
 
-## Safety and privacy
+| Guard | How it works |
+|---|---|
+| **Approval and refusal** | Policy evaluates actions before execution. Sensitive actions can require your approval; hard-blocked risk classes are refused even if confirmations are turned off. |
+| **STOP and run limits** | Stop is available from the run UI, notification, and optional floating control. Step/runtime limits and repeated-action detection constrain a run. |
+| **Sensitive screens** | Secure screens and known credential/financial cases receive extra protection. Android and app metadata do not identify every sensitive screen. |
+| **Endpoint choice** | Task and screen context go to the model endpoint you configure. Local-only mode can block non-loopback endpoints. |
 
-- **User-started runs:** CRADEL does not start a task on its own. Accessibility access is used while the user runs the assistant/task.
-- **Policy gate:** Actions pass through the policy layer. Some high-risk classes are refused outright, including when confirmations are disabled; other risky actions can require approval. Approval and classification behavior is described in the source and can change as the project evolves.
-- **Sensitive screens:** Known credential, financial/secrets, and secure-screen cases receive extra handling. Recognition depends on Android accessibility and app metadata and is not comprehensive. Do not assume every banking or credential screen will be detected.
-- **STOP and limits:** A stop signal is checked around action execution; task step/time limits and repeated-action/screen loop detection constrain runs.
-- **Model connections:** Settings support configurable OpenAI-compatible endpoints, including loopback endpoints for local services such as llama.cpp in Termux. Enable local-only mode to block non-loopback endpoints. A remote endpoint receives the prompt and screen data sent to it; configure only a service you trust.
-- **Local data:** The app stores settings, run state, chat and audit information on-device. Review Android permissions and the app's privacy/security implementation before use with sensitive data.
+The app has no CRADEL-operated server or account and includes no analytics SDK. App settings, chat/run state, and audit records are stored on-device. If you use a hosted model, that provider receives the information sent in model requests; check its privacy terms.
 
-CRADEL is automation software, not a security boundary or a guarantee of safe action. Keep the device visible, review approvals, and use STOP if anything unexpected happens. Do not use it for credentials, payments, or other high-impact actions.
+## Get started
 
-## Requirements and setup
+### Requirements
 
-- Android **10 / API 30 or newer** (the app's `minSdk` is 30).
-- A model endpoint compatible with the app's configured API format. A local model is optional; hosted endpoints may require an API key.
-- Android Accessibility permission for screen observation and gestures. The app also requests other permissions when their features need them, such as notifications and display-over-other-apps for overlays.
+- Android **10 / API 30 or newer** (`minSdk` 30).
+- A compatible model endpoint. A local model is optional; a hosted endpoint may require an API key.
+- Accessibility permission for screen observation and gestures. Notifications and display-over-other-apps are optional permissions used by related controls.
 
-### Install
+### Install and enable Accessibility
 
-There is **no verified signed release APK published yet**. CI builds a debug APK; do not treat it as a production release. To try a CI build, use the workflow's `CRADEL-debug-apk` artifact and install it at your own discretion. Android may require enabling installation from that source. Maintainers can configure the owner-controlled signing process described in [the release guide](docs/RELEASING.md); publication is complete only after a tagged workflow succeeds and verifies the APK signature.
+There is **no signed release APK published yet**. The repository and CI provide a debug APK for testing; it is not a production release. Download the `CRADEL-debug-apk` artifact from the [debug build workflow](.github/workflows/build.yml) if you want to try the current CI build.
 
-### Configure a model
+For a sideloaded install on Android 13 or newer—including Android 14—Android may block Accessibility until you allow restricted settings:
 
-1. Install and open CRADEL, then follow **Setup** for the Accessibility service and optional permissions.
-2. In **Settings**, configure the endpoint URL, model name, and (if needed) API key; use **Test connection** before starting a task.
-3. For a local llama.cpp server, see [the Termux/llama.cpp guide](docs/LLAMA_CPP_GUIDE.md). Keep local services bound to loopback unless you intentionally choose otherwise.
-4. Start with a low-risk task, keep the run visible, and verify the result yourself.
+1. Open **Settings → Apps → CRADEL** (or **App info** for CRADEL).
+2. Tap the **⋮** menu and choose **Allow restricted settings**, then confirm.
+3. Return to **CRADEL → Setup → Accessibility service** and enable it.
+4. Grant notifications and display-over-other-apps if you want the notification and floating controls.
 
-## Build and test
+Then open **Settings** in CRADEL, enter your model endpoint and model name, add an API key if required, and tap **Test connection**. Start with a low-risk task and keep the run visible.
 
-The Android project lives in [`PhoneAgent/`](PhoneAgent/). With JDK 17 and the Android SDK installed:
+### Local model sizing: a practical 8 GB starting point
+
+The app’s Settings screen gives these rough model-size suggestions for an 8 GB phone:
+
+| Model | Approx. weights | Guidance shown in the app |
+|---|---:|---|
+| Qwen2.5-3B-Instruct Q4_K_M | ~2.0 GB | Best balance for this task loop |
+| Llama-3.2-3B-Instruct Q4_K_M | ~2.0 GB | Alternative |
+| Qwen2.5-1.5B-Instruct Q4_K_M | ~1.0 GB | Faster, but weaker at multi-step plans |
+| Qwen2.5-7B-Instruct Q4_K_M | ~4.5 GB | Often too slow on an 8 GB phone |
+
+As a rule of thumb, leave room for Android, context, and runtime overhead. These are memory estimates, not speed guarantees; CRADEL measures throughput on the device because performance depends on the phone, quantization, and thermal state. See the [Termux/llama.cpp guide](docs/LLAMA_CPP_GUIDE.md) for setup and model profiles.
+
+## Build, tests, and project layout
+
+The **repository-root `README.md` is the canonical project guide**. `PhoneAgent/` contains the Android Gradle project; `PhoneAgent/README.md` points back here rather than maintaining a second set of instructions. The obsolete `PhoneAgent-complete.zip` source bundle has been removed.
+
+With JDK 17 and the Android SDK installed:
 
 ```bash
 cd PhoneAgent
 ./gradlew assembleDebug testDebugUnitTest assembleDebugAndroidTest
 ```
 
-The main CI workflow runs the debug build, JVM unit tests, coverage reporting, and compilation of the Android instrumentation test APK; it does not execute instrumentation tests. A separate dispatch-only workflow can run `connectedDebugAndroidTest` on an API 30 emulator. CI publishes a debug artifact and collects diagnostic reports; a green JVM build is not a claim of real-device validation.
+The last passing saved CI snapshot recorded **454 tests passed (0 failures)** and **91.1% combined core line coverage** ([test report](https://github.com/Panelv4/CRADEL/blob/dfb676390257d37a6e78117417e53d2f622a6dd4/docs/reports/ci/test-results.txt) · [coverage report](https://github.com/Panelv4/CRADEL/blob/dfb676390257d37a6e78117417e53d2f622a6dd4/docs/reports/ci/coverage.txt)). Check the [current Actions runs](https://github.com/Panelv4/CRADEL/actions/workflows/build.yml?query=branch%3Aarena%2Ff6a969b1-phone-agent) for fresh status. The main workflow builds the debug APK, runs JVM tests, and compiles the instrumentation APK; a separate dispatch-only workflow can execute instrumentation tests on an API 30 emulator.
 
-## Demo
+## Limitations
 
-Open [`demo/index.html`](demo/index.html) in a browser. It is an interactive interface preview, not an emulator or a connection to an Android phone. Task actions in the demo are simulated and its disclosure is shown in the page.
+- Determining whether a task truly succeeded is not reliable for every task. A visible change does not prove the requested goal; verify the outcome yourself.
+- CRADEL cannot read or act inside many `FLAG_SECURE` screens. Detection of banking, credential, and other sensitive apps relies on Android metadata and is not comprehensive.
+- Do not use CRADEL for PINs, passwords, OTPs, payments, or other high-impact actions. Captchas and anti-bot checks are out of scope.
+- Voice input uses Android’s installed speech recognizer; its audio handling depends on that service.
+- OEM background restrictions and thermal throttling can interrupt or slow long runs.
+- No signed release is available yet. See [the maintainer release guide](docs/RELEASING.md) for the owner-controlled signing setup; signing credentials must never be committed or shared in chat.
 
-## Documentation and reports
+## More
 
-- [Benchmark overview](docs/BENCHMARKS.md)
-- [Device smoke-test procedure](docs/DEVICE_SMOKE.md)
-- [Latency measurements and methodology](docs/LATENCY_BENCHMARK.md)
-- [Local llama.cpp setup](docs/LLAMA_CPP_GUIDE.md)
-- [On-device gate](docs/ON_DEVICE_GATE.md)
+- [Interactive UI preview (simulated)](demo/index.html)
+- [Benchmark overview](docs/BENCHMARKS.md) · [saved CI and benchmark reports](docs/reports/)
+- [Device smoke-test procedure](docs/DEVICE_SMOKE.md) · [On-device gate](docs/ON_DEVICE_GATE.md)
 - [Optimization report](docs/OPTIMIZATION_REPORT.md)
-- [Collected CI and benchmark reports](docs/reports/)
+- [Apache License 2.0](PhoneAgent/LICENSE)
 
-Reports may describe earlier runs and are not guarantees for your device, model, or current build. Check their dates and methodology before relying on measured values.
-
-## Project identity
-
-The public product name is **CRADEL**. `dev.phoneagent` remains the Android application/package identifier for compatibility; it is an implementation identifier, not a second product name.
-
-## License
-
-Licensed under Apache License 2.0. See [`PhoneAgent/LICENSE`](PhoneAgent/LICENSE).
+The public product name is **CRADEL**. `dev.phoneagent` remains the Android package/application identifier for compatibility.
