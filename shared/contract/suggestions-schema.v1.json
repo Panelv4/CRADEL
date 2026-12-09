@@ -1,0 +1,96 @@
+{
+  "contract": "cadel.suggestions-schema",
+  "version": 1,
+  "source": "PhoneAgent/desktop/src/main/kotlin/dev/phoneagent/desktop/proactive/SuggestionLog.kt",
+  "storage": "Append-only JSONL, one line per pipeline decision (surfaced, deferred, AND suppressed — every decision is auditable), chronological. New additive file: the v1 audit/action/policy contracts are untouched.",
+  "fields": {
+    "ts": {
+      "type": "long",
+      "required": true,
+      "note": "decision time, epoch millis"
+    },
+    "suggestion": {
+      "type": "string",
+      "required": true,
+      "note": "unique id of this decision instance"
+    },
+    "candidate": {
+      "type": "string",
+      "required": true,
+      "note": "stable candidate identity (ruleId + subject); key for dedup and dismissal memory"
+    },
+    "rule": {
+      "type": "string",
+      "required": true,
+      "note": "evidence-gap | contract-drift | repeated-blocker | overlooked-check | model-reasoning | …"
+    },
+    "category": {
+      "type": "string",
+      "required": true,
+      "note": "per-category preference bucket (verification, contracts, blockers, checks, model, …)"
+    },
+    "title": {
+      "type": "string",
+      "required": true
+    },
+    "detail": {
+      "type": "string",
+      "required": true,
+      "note": "must not claim more than evidence supports (AC3)"
+    },
+    "reason": {
+      "type": "string",
+      "required": true,
+      "enum": [
+        "surfaced",
+        "deferred_quiet_hours",
+        "deferred_cooldown",
+        "suppressed_duplicate",
+        "suppressed_dismissed_before",
+        "suppressed_focus_mode",
+        "suppressed_category_disabled",
+        "suppressed_policy",
+        "suppressed_low_score",
+        "expired_stale_context"
+      ]
+    },
+    "decision": {
+      "type": "string",
+      "required": true,
+      "enum": ["surfaced", "deferred", "suppressed", "expired_stale_context"],
+      "note": "coarse bucket derived from reason"
+    },
+    "score": {
+      "type": "double",
+      "required": true,
+      "note": "evidenceQuality x reliability, 0..1"
+    },
+    "evidence_note": {
+      "type": "string",
+      "required": true,
+      "note": "includes the pinned AC3 wording when evidence is missing/stale"
+    },
+    "from_model": {
+      "type": "boolean",
+      "required": true,
+      "note": "true only for optional ModelReasoner output (AC6 labeling)"
+    },
+    "evidence": {
+      "type": "array",
+      "required": true,
+      "items": {
+        "kind": "string (context-record | signal | contract-file | outcome | …)",
+        "id": "string",
+        "observedAt": "long (epoch millis)",
+        "summary": "string"
+      },
+      "note": "evidence refs backing the decision (AC8)"
+    }
+  },
+  "invariants": [
+    "every row carries all pinned keys (SuggestionLog.REQUIRED_KEYS, asserted by test)",
+    "reason maps to decision via ReasonCode.decision (directive section 7 vocabulary)",
+    "suppressed and deferred rows are written too — silence without a row never happens for a decision that was made",
+    "evidence[] may be empty only when evidence_note carries the can't-find-evidence wording"
+  ]
+}
