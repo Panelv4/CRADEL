@@ -218,4 +218,38 @@ conflict, or destructive ambiguity, per directive §15).
   trailing-lambda call sites).
 - **Gate check:** no `android.*` imports in `desktop/context/` (pure JVM).
 
-### Stage 2 — CHECKPOINT 3 / opportunity pipeline — ⬜ NEXT
+### Stage 2 — CHECKPOINT 3 / opportunity pipeline — ✅ COMPLETE (2026-12-09)
+
+- **Delivered:** `desktop/proactive/` six-stage pipeline — `SignalIntake`
+  (per-identity debounce that deliberately does NOT collapse group-keyed
+  events the rules need), `CandidateGenerator` (four deterministic rules:
+  evidence-gap / contract-drift / repeated-blocker / overlooked-check —
+  zero LLM calls — plus optional labeled `ModelReasoner` behind the existing
+  `LlmBackend` whose failure yields empty output, never fabricated
+  candidates), `EvidenceAssessor` (pinned AC3 wording
+  "can't find evidence for this suggestion" + freshness math),
+  `PolicyCheck` (Stage 1 permission registry gates evidence providers),
+  `DecisionEngine` (documented 10-step order, score = evidenceQuality ×
+  reliability, reason codes surfaced/deferred_*/suppressed_*/expired_stale_context,
+  dedup, cooldown, quiet hours with injected clock, focus mode, per-category
+  prefs), `OutcomeTracker` (dismissal memory; **silence never counts as
+  consent**; IGNORED ≠ ACCEPTED), `SuggestionLog` (append-only
+  `suggestions.jsonl`, 13 pinned keys, every decision logged incl.
+  suppressions).
+- **Contract:** new additive `shared/contract/suggestions-schema.v1.json`
+  (v1 audit/action/policy contracts untouched).
+- **Tests:** `ProactivePipelineTest` (16 tests) — intake debounce, all four
+  rules + counter-cases, assessor wording/freshness, policy
+  grant→revoke→block, every reason code on its trigger, dedup/cooldown,
+  silence-is-not-consent, zero-LLM rule path, provider-failure isolation,
+  model labeling with no invented evidence, pinned jsonl keys/vocabulary,
+  and the **AC12 controlled scenario**: task-state-only context surfaces
+  exactly one evidence-backed suggestion persisted to suggestions.jsonl.
+- **CI (three green, head `35bef22`):** Desktop `48324106886` ✅ · Build
+  `48324106759` ✅ · iOS `48324106849` ✅ (cancelled launch-smoke job rerun
+  green — CRADELKit + xcodebuild passed first attempt; iOS untouched).
+- **CI-driven fixes:** nullable-reasoner smart-cast inside `runCatching`
+  (bind to local), `ChatCompletionResponse.Choice` positional-vs-named
+  `message` parameter in the fake backends.
+
+### Stage 3 — CHECKPOINT 4 / suggestion surface — ⬜ NEXT
