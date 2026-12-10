@@ -282,29 +282,6 @@ conflict, or destructive ambiguity, per directive §15).
   the provider); eleven expression-body `runBlocking` tests coerced to
   `runBlocking<Unit>` for JUnit4's void-method rule.
 
-### Stage 5 — CHECKPOINT 6 / intent drift guardian — ✅ COMPLETE (2026-12-03)
-
-- **Delivered:** `desktop/intent/` — ONE `IntentRegistry` per session
-  (guarded transitions: confirm/infer/complete/supersede/withdraw; inference
-  never overwrites a user-confirmed constraint without supersede);
-  `DriftDetector` with exactly three traceable rules —
-  `constraint-violating-change`, `completion-without-evidence`,
-  `new-requirement-vs-in-progress`; every `DriftFinding` cites the involved
-  intent-record ids plus `EvidenceRef("intent-record", …)`; `IntentDriftSource`
-  bridges findings into the Stage 2 pipeline via a new additive
-  `CandidateSource` seam (`ruleId = intent-drift:<rule>`, category `intent`,
-  reliability 1.0) → `suggestions.jsonl`.
-- **Tests:** `IntentGuardianTest` (8 tests) incl. the named AC traceable
-  drift scenario: registry → scan → pipeline → `suggestions.jsonl` row cites
-  the SAME intent-record ids as the finding.
-- **CI (three green, head `f9767f5`):** Desktop `48479994540` ✅ · Build
-  `48479994537` ✅ · iOS `48479994511` ✅.
-- **CI-driven fix:** wrong `kotlin.coroutines.runBlocking` import in
-  `IntentDriftSource.kt` + tests → `kotlinx.coroutines.runBlocking` (code
-  `e3eba19` → fix `f9767f5`; no reruns needed).
-- **ACs:** AC3/AC4 (drift + traceable), AC10 (guardian vs automation),
-  AC12 (evidence-backed, zero LLM calls).
-
 ### Stage 4 — CHECKPOINT 5 / cross-device foundation — ✅ COMPLETE (2026-12-09)
 
 - **Contract (additive):** `shared/contract/agent-messaging.v1.json` —
@@ -337,4 +314,162 @@ conflict, or destructive ambiguity, per directive §15).
   foundation JVM-pure without touching the shared Android core; moving it to
   core later is a mechanical refactor once the phone side exists.
 
-### Stage 5 — CHECKPOINT 6 / intent guardian — ⬜ NEXT
+### Stage 5 — CHECKPOINT 6 / intent drift guardian — ✅ COMPLETE (2026-12-03)
+
+- **Delivered:** `desktop/intent/` — ONE `IntentRegistry` per session
+  (guarded transitions: confirm/infer/complete/supersede/withdraw; inference
+  never overwrites a user-confirmed constraint without supersede);
+  `DriftDetector` with exactly three traceable rules —
+  `constraint-violating-change`, `completion-without-evidence`,
+  `new-requirement-vs-in-progress`; every `DriftFinding` cites the involved
+  intent-record ids plus `EvidenceRef("intent-record", …)`; `IntentDriftSource`
+  bridges findings into the Stage 2 pipeline via a new additive
+  `CandidateSource` seam (`ruleId = intent-drift:<rule>`, category `intent`,
+  reliability 1.0) → `suggestions.jsonl`.
+- **Tests:** `IntentGuardianTest` (8 tests) incl. the named AC traceable
+  drift scenario: registry → scan → pipeline → `suggestions.jsonl` row cites
+  the SAME intent-record ids as the finding.
+- **CI (three green, head `f9767f5`):** Desktop `48479994540` ✅ · Build
+  `48479994537` ✅ · iOS `48479994511` ✅.
+- **CI-driven fix:** wrong `kotlin.coroutines.runBlocking` import in
+  `IntentDriftSource.kt` + tests → `kotlinx.coroutines.runBlocking` (code
+  `e3eba19` → fix `f9767f5`; no reruns needed).
+- **ACs:** AC3/AC4 (drift + traceable), AC10 (guardian vs automation),
+  AC12 (evidence-backed, zero LLM calls).
+
+### Stage 6 — CHECKPOINT 7 / verification & handoff — ✅ COMPLETE (2026-12-03)
+
+- **Full sweep performed against existing green runs** at verification head
+  `f9767f5` (all three push workflows ✅; no code changes in this stage —
+  docs-only report push, `[skip ci]` per convention).
+- **704 test methods green in CI** (552 core + 66 app + 86 desktop) plus the
+  iOS swift suite; coverage gate (`scripts/coverage_gate.py`) passed inside
+  the green Build run; parity vectors byte-identical to `main`; zero
+  `import android` in `desktop/`/`core/` (AC11).
+- **All 12 acceptance criteria** verified — proofs in the AC map below.
+- **Final report:** see "STAGE 6 — VERIFICATION & FINAL REPORT" at the end
+  of this file (files, decisions, test outcomes, CI status, demonstrated
+  scenarios, security behavior, perf observations, limitations, remaining
+  mobile work, risks).
+
+## STAGE 6 — VERIFICATION & FINAL REPORT (CHECKPOINT 7)
+
+**Verification head:** `f9767f5` (code) + `bf48021` (docs, `[skip ci]`) ·
+branch `arena/c81ef63b-phone-agent` · PR #28 (Phase C + Stages 1–5, open —
+merge/release not authorized) · date 2026-12-03.
+
+### 1. CI status — all push workflows green at `f9767f5`
+
+| Workflow (trigger) | Run | Result | Duration |
+|---|---|---|---|
+| Desktop (push) — `:core:agent:test` + `:desktop:test` | `48479994540` | ✅ | ~94 s |
+| Build debug APK (push) — `assembleDebug testDebugUnitTest coverageReport assembleDebugAndroidTest` + `scripts/coverage_gate.py` | `48479994537` | ✅ | ~86 s |
+| iOS (push) — CRADELKit swift tests + CRADELApp xcodebuild + simulator launch smoke | `48479994511` | ✅ | ~6.8 min |
+| emulator.yml (**workflow_dispatch only**) | never invoked | n/a | n/a |
+| native-engine.yml (**workflow_dispatch only**) | never invoked | n/a | n/a |
+
+The two dispatch-only workflows are manual by design and are not part of
+the push gate; they have never been run in this repository (honest note).
+
+### 2. Test outcomes — 704 test methods, all green (CI evidence only; no local JVM/Swift toolchain exists in this environment)
+
+- **core/agent: 552** + **app: 66 = 618** JVM/Android unit tests — Build
+  workflow green (Phase B baseline: 0 failures / 61 skips; unchanged suites).
+- **desktop: 86** — CliArgsTest 8 · DesktopLoopIT 2 · CollabSessionTest 13 ·
+  ContextProvidersTest 11 · ProactivePipelineTest 16 · SuggestionSurfaceTest 14 ·
+  CdpSurfaceTest 13 · CdpIntegrationIT 1 · IntentGuardianTest 8
+  (helpers `MockPhoneAgent`/`FakeCdpServer` contain no tests and are labeled).
+- **iOS:** CRADELKit swift test job green (198 tests per Phase A audit).
+
+### 3. Acceptance-criteria map (all verified)
+
+| AC | Stage(s) | Proof |
+|---|---|---|
+| AC1 permission-respecting context | 1 | `ContextProvidersTest`: no permission ⇒ empty record; revocation/scope/exclusions |
+| AC2 useful suggestion | 2,3 | `ProactivePipelineTest` controlled scenario with fixed evidence |
+| AC3 no unsupported claims | 2 | missing-evidence wording test ("can't find evidence for this suggestion") |
+| AC4 noise suppression | 2,3 | dedup/cooldown/quiet-hours/dismissal-memory tests |
+| AC5 user control | 3 | accept ⇒ prepare-only, `requiresApproval=true` always; no side effect |
+| AC6 model independence | 0,2 | provider-failure tests; deterministic rules run with zero LLM calls |
+| AC7 lifecycle correctness | 0,3 | cancel/shutdown/recovery tests; suggest failure never changes exit code |
+| AC8 auditable decisions | 2 | reason codes + evidence refs in `suggestions.jsonl` |
+| AC9 message validation | 4 | AC9 fuzz barrage → precise reject codes, never throws, state intact |
+| AC10 collaboration safety | 4 | dup/unavailable/decline/conflict/mailbox-overflow tests |
+| AC11 platform boundaries | 0–5 | zero `import android` in desktop/core (verified at report time); parity vectors untouched; contracts green |
+| AC12 demonstrated experience | 0,6 | repeatable CI scenarios incl. controlled proactive suggestion + traceable drift; mocks labeled |
+
+### 4. Delivered files (branch vs `main`: 51 files, +5100 / −1091)
+
+- **Contracts (additive):** `shared/contract/suggestions-schema.v1.json`,
+  `shared/contract/agent-messaging.v1.json`, README artifacts rows.
+- **Desktop packages:** `surface/cdp/` (CDP client + surface + fixture),
+  `context/`, `proactive/`, `suggest/`, `collab/`, `intent/` + `Main.kt`
+  CLI (`--surface stub|cdp`, `--cdp-url`, `--suggest`).
+- **Tests:** 9 desktop suites (86 tests) + extended CliArgs/CDP fixtures.
+- **Docs:** `PROACTIVE_INTELLIGENCE_PLAN.md` (plan + stage progress log +
+  this report), `CRADEL_TRIPLATFORM_AUDIT_AND_PLAN.md` EXECUTED blocks.
+
+### 5. Demonstrated scenarios (controlled proactive suggestion)
+
+1. **Controlled suggestion:** `ProactivePipelineTest` feeds fixed evidence →
+   pipeline surfaces a suggestion with reason codes + evidence refs (AC2/AC8/AC12).
+2. **Prepare-only control:** `SuggestionSurfaceTest` — accepted proposals
+   always carry `requiresApproval=true`; no side effect without approval (AC5).
+3. **Traceable drift:** `IntentGuardianTest` — registry → detector → pipeline
+   → `suggestions.jsonl` row cites the SAME intent-record ids (named AC
+   scenario, AC3/AC12).
+4. **Untrusted messaging:** `CollabSessionTest` + explicitly labeled
+   `MockPhoneAgent` — AC9 validation, AC10 lifecycle, mock end-to-end (AC9/AC10/AC12).
+5. **Repeatable CLI (source-runnable, NOT executed here — no local JVM):**
+   `cd PhoneAgent && ./gradlew :desktop:run --args='--surface cdp --cdp-url http://localhost:9222 --suggest'`
+   (or `:desktop:installDist`). All runtime claims above come from CI tests,
+   not from a local demo run.
+
+### 6. Security behavior (verified in tests)
+
+- Deny-by-default `ContextPermissionRegistry`; explicit scope/exclusions;
+  time-stamped revocation; share-policy gating (AC1).
+- Recipient-side validation of untrusted messages: identity, expiry, size
+  (64 KiB), addressed-to-me, allowed senders — precise reject codes, audit
+  without throwing (AC9); bounded mailbox overflow → `QUEUE_FULL` + audit.
+- Suggestion surface: prepare-only accept, approval always required,
+  gate order paused→muted→quiet→frequency, dismissal memory (AC5/AC4).
+- Deterministic rules with zero LLM calls; optional labeled `ModelReasoner`
+  failure yields empty output, never fabricated candidates (AC6).
+- Zero `import android` in `desktop/`/`core/` (AC11, grep-verified at
+  report time).
+
+### 7. Perf observations
+
+- CI wall times (§1) — full three-platform gate ≈ 7 minutes dominated by iOS.
+- Design bounds enforced by tests: intake debounce, bounded payloads,
+  mailbox capacity 100, codec cap 64 KiB, cooldown/dedup BEFORE any model
+  call, TTL freshness (10 s/30 s/60 s). **No dedicated benchmark suite was
+  executed** (honest limitation).
+
+### 8. Parity & contract integrity
+
+- Parity vectors **byte-identical to `main`** (`git diff origin/main HEAD`
+  empty for `PolicyParityVectorsTest.kt`, `PolicyParityTests.swift`,
+  `BackendParityTests.swift`).
+- Contracts are additive-only; both schema artifacts are exercised by green
+  test suites; no existing contract field changed.
+
+### 9. Limitations & remaining mobile work
+
+- **Phone side of agent messaging:** contract + labeled mock only; real
+  phone implementation is remaining work (documented in contract README —
+  not faked).
+- **Android/iOS adapters** for context providers, suggestion surface, and
+  intent guardian remain — stages shipped desktop-first (Option A shells).
+- **No packaged binary** (jpackage = Phase E); no local demo execution
+  (no JVM here); emulator.yml / native-engine.yml never exercised;
+  no real-device validation claimed beyond CI simulator launch smoke.
+
+### 10. Residual risks
+
+- Transport for collab messages is pluggable-but-unimplemented (raw-string
+  seam ready); suggestion phrasing LLM is optional and failure-safe; iOS
+  parity remains stricter by design; dispatch-only workflows may rot if
+  never invoked. Plan §5 risk table still applies; nothing new introduced
+  by Stages 1–6 beyond the documented desktop-first scope.
