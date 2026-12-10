@@ -8,12 +8,12 @@ import dev.phoneagent.desktop.proactive.PipelineInput
 import dev.phoneagent.desktop.proactive.SuggestionLog
 import dev.phoneagent.desktop.proactive.buildPipeline
 import java.nio.file.Files
-import kotlin.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
