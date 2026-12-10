@@ -18,6 +18,19 @@ application {
     mainClass.set("dev.phoneagent.desktop.MainKt")
 }
 
+version = "0.1.0"
+
+tasks.register<JavaExec>("generateDesktopAssets") {
+    group = "craedel"
+    description = "Export CRADEL logo PNG/ICO/SVG and an offscreen GUI screenshot from LogoRenderer"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("dev.phoneagent.desktop.gui.AssetGenKt")
+    val out = layout.buildDirectory.dir("craedel-assets")
+    args(out.get().asFile.absolutePath)
+    outputs.dir(out)
+    dependsOn(tasks.named("classes"))
+}
+
 dependencies {
     implementation(project(":core:agent"))
     implementation(project(":core:geometry"))

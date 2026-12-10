@@ -47,6 +47,7 @@ object GuiMain {
             )
             val frame = JFrame("CRADEL Desktop")
             frameRef = frame
+            frame.iconImages = listOf(16, 32, 64, 128).map { LogoRenderer.renderAppIcon(it) }
             frame.contentPane = panel
             frame.size = Dimension(1280, 800)
             frame.minimumSize = Dimension(880, 560)
