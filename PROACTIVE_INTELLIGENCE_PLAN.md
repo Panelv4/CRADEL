@@ -282,4 +282,36 @@ conflict, or destructive ambiguity, per directive §15).
   the provider); eleven expression-body `runBlocking` tests coerced to
   `runBlocking<Unit>` for JUnit4's void-method rule.
 
-### Stage 4 — CHECKPOINT 5 / cross-device foundation — ⬜ NEXT
+### Stage 4 — CHECKPOINT 5 / cross-device foundation — ✅ COMPLETE (2026-12-09)
+
+- **Contract (additive):** `shared/contract/agent-messaging.v1.json` —
+  envelope (v/id/kind/correlation/delegation/addresses/timestamps/capability/
+  string-payload), **exactly 12 kinds** (hello, hello_ack, propose, accept,
+  decline, evidence, complete, cancel, status, review_request,
+  review_decision, error), delegation machine
+  propose→accept/decline→evidence→complete (+cancel, evidence-first), review
+  machine, and the invariants (idempotency, expiry, recipient-side permission,
+  handshake-gated propose, bounded mailbox, full audit, mock labeling).
+  README artifacts table updated; phone side listed as **future/remaining
+  work** — not faked.
+- **Implementation:** `desktop/collab/` (pure JVM, transport-free — raw
+  strings in/out so file-drop/local-socket transports plug in later):
+  strict `MessageCodec` (untrusted input → reject codes, never throws),
+  `MessageValidator` (receiver decides: addressed-to-me, expiry, allowed
+  senders, size), `Mailbox` (bounded + idempotent + audited overflow),
+  `DelegationLedger` (illegal transitions rejected with state untouched),
+  `CollabSession` (same machines on outbound sends, auto hello_ack,
+  capability tracking, session audit trail).
+- **Tests:** `CollabSessionTest` (13 tests) + `MockPhoneAgent` (test
+  fixture, explicitly labeled MOCK): codec round-trip of all 12 kinds,
+  AC9 fuzz barrage with precise codes + post-fuzz state integrity,
+  AC10 dup/unavailable/decline/conflict/mailbox-overflow, review
+  approve-once conflict, capability handshake both ways, and the AC12-labeled
+  mock end-to-end (evidence-first history, correlation ids, audit trail).
+- **CI (three green, no reruns, head `1af75b9`):** Desktop `48467905257` ✅ ·
+  Build `48467905210` ✅ · iOS `48467905215` ✅.
+- **Deliberate scope choice:** `desktop/collab` (not `core/agent`) keeps the
+  foundation JVM-pure without touching the shared Android core; moving it to
+  core later is a mechanical refactor once the phone side exists.
+
+### Stage 5 — CHECKPOINT 6 / intent guardian — ⬜ NEXT
