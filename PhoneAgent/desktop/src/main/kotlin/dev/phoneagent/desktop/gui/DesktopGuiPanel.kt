@@ -2,6 +2,9 @@ package dev.phoneagent.desktop.gui
 
 import dev.phoneagent.agent.RunSnapshot
 import dev.phoneagent.agent.RunStatus
+import dev.phoneagent.desktop.context.ContextPermissionRegistry
+import dev.phoneagent.desktop.suggest.PreparedProposal
+import dev.phoneagent.desktop.suggest.SuggestionSurfaceController
 import java.awt.BorderLayout
 import java.awt.Dimension
 import java.awt.FlowLayout
@@ -10,6 +13,8 @@ import javax.swing.JButton
 import javax.swing.JLabel
 import javax.swing.JPanel
 import javax.swing.JScrollPane
+import javax.swing.JSplitPane
+import javax.swing.JTabbedPane
 import javax.swing.JTextArea
 import javax.swing.JTextField
 import javax.swing.SwingUtilities
@@ -22,17 +27,28 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
- * Phase 1 shell of the CRADEL desktop workspace: header (identity + model
- * line), live log (real activity events + real step records only), task
- * input with Run/Stop, and a status bar.
+ * CRADEL desktop workspace: header (orb + identity), conversation log,
+ * task input, and a side pane for activity / suggestions / permissions /
+ * settings. Long-running work stays on the controller's dispatcher; this
+ * panel only observes StateFlows and marshals to the EDT.
  *
- * Headless-safe by construction: a lightweight panel with no JFrame and no
- * dialogs, so CI tests can construct it, drive it, and read it offscreen.
- * Phase 2 adds the orb and the activity/suggestions/permissions/settings
- * panels around this same composition root.
+ * Headless-safe: no JFrame and no dialogs, so CI can construct it.
  */
 class DesktopGuiPanel(
     private val controller: AgentRunController,
+    private val settingsStore: GuiSettingsStore = GuiSettingsStore(),
+    private val permissions: ContextPermissionRegistry = ContextPermissionRegistry(),
+    suggestions: SuggestionSurfaceController? = null,
+    onExecutePlan: (PreparedProposal) -> Unit = { proposal ->
+        val task = buildString {
+            append(proposal.summary)
+            if (proposal.plan.isNotEmpty()) {
+                append('\n')
+                proposal.plan.forEach { append("- ").append(it).append('\n') }
+            }
+        }
+        controller.start(task)
+    },
 ) : JPanel(BorderLayout()) {
 
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -40,7 +56,14 @@ class DesktopGuiPanel(
     private var lastActivitySeen = 0
     private var lastErrorSeen: String? = null
 
-    // Internal for tests.
+    internal val orb = OrbPanel()
+    internal val activityPanel = ActivityPanel()
+    internal val suggestionsPanel = SuggestionsPanel(suggestions, onExecutePlan)
+    internal val permissionsPanel = PermissionsPanel(permissions)
+    internal val settingsPanel = SettingsPanel(settingsStore) { reduced ->
+        orb.reducedMotion = reduced
+    }
+
     internal val modelLabel = JLabel("no run yet")
     internal val statusLabel = JLabel("idle")
     internal val logArea = JTextArea()
@@ -60,12 +83,27 @@ class DesktopGuiPanel(
             add(inputRow, BorderLayout.NORTH)
             add(statusBar, BorderLayout.SOUTH)
         }
+        val tabs = JTabbedPane().apply {
+            background = Theme.Panel
+            foreground = Theme.Text
+            addTab("Activity", activityPanel)
+            addTab("Suggestions", suggestionsPanel)
+            addTab("Permissions", permissionsPanel)
+            addTab("Settings", settingsPanel)
+        }
+        val split = JSplitPane(JSplitPane.HORIZONTAL_SPLIT, logScroll, tabs).apply {
+            resizeWeight = 0.68
+            border = null
+            dividerSize = 6
+        }
+        tabs.preferredSize = Dimension(340, 400)
         add(header, BorderLayout.NORTH)
-        add(logScroll, BorderLayout.CENTER)
+        add(split, BorderLayout.CENTER)
         add(south, BorderLayout.SOUTH)
         modelLabel.text = controller.settingsLine()
         wireActions()
         observeAll()
+        refreshOrb()
     }
 
     // ------------------------------------------------------------------ UI
@@ -75,22 +113,26 @@ class DesktopGuiPanel(
             background = Theme.Panel
             border = BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(Theme.BorderSoft),
-                EmptyBorder(Theme.SpacingM, Theme.SpacingL, Theme.SpacingM, Theme.SpacingL),
+                EmptyBorder(Theme.SpacingS, Theme.SpacingM, Theme.SpacingS, Theme.SpacingM),
             )
         }
-        header.add(
-            JLabel("CRADEL Desktop").apply {
-                font = Theme.titleFont()
-                foreground = Theme.Text
-            },
-            BorderLayout.WEST,
-        )
-        modelLabel.apply {
-            font = Theme.smallFont()
-            foreground = Theme.TextMuted
-            horizontalAlignment = JLabel.RIGHT
+        header.add(orb, BorderLayout.WEST)
+        val titles = JPanel(BorderLayout()).apply {
+            background = Theme.Panel
+            add(
+                JLabel("CRADEL Desktop").apply {
+                    font = Theme.titleFont()
+                    foreground = Theme.Text
+                },
+                BorderLayout.NORTH,
+            )
+            modelLabel.apply {
+                font = Theme.smallFont()
+                foreground = Theme.TextMuted
+            }
+            add(modelLabel, BorderLayout.SOUTH)
         }
-        header.add(modelLabel, BorderLayout.EAST)
+        header.add(titles, BorderLayout.CENTER)
         return header
     }
 
@@ -107,7 +149,7 @@ class DesktopGuiPanel(
         return JScrollPane(logArea).apply {
             background = Theme.PanelRaised
             border = BorderFactory.createLineBorder(Theme.BorderSoft)
-            preferredSize = Dimension(760, 380)
+            preferredSize = Dimension(640, 380)
         }
     }
 
@@ -188,7 +230,6 @@ class DesktopGuiPanel(
         stopButton.addActionListener { controller.stop() }
     }
 
-    /** Submit the current task text; shared by the button, Enter key, tests. */
     internal fun submitTask(): Boolean {
         val started = controller.start(taskField.text)
         if (!started) {
@@ -212,15 +253,33 @@ class DesktopGuiPanel(
     }
 
     private fun observeAll() {
-        observe(controller.phase) { phase -> onPhase(phase) }
-        observe(controller.snapshot) { snap -> snap?.let { onSnapshot(it) } }
-        observe(controller.activity) { list -> onActivity(list) }
+        observe(controller.phase) { phase ->
+            onPhase(phase)
+            activityPanel.showPhase(phase)
+            refreshOrb()
+        }
+        observe(controller.snapshot) { snap ->
+            snap?.let { onSnapshot(it) }
+            refreshOrb()
+        }
+        observe(controller.activity) { list ->
+            onActivity(list)
+            activityPanel.ingest(list)
+        }
         observe(controller.approval) { prompt ->
             if (prompt != null) {
                 statusLabel.text = "approval required [${prompt.risk.label}] ${prompt.reason}"
                 statusLabel.foreground = Theme.Warning
             }
+            refreshOrb()
         }
+        observe(settingsStore.flow) {
+            modelLabel.text = it.modelLine()
+        }
+    }
+
+    private fun refreshOrb() {
+        orb.state = orbStateOf(controller.phase.value, controller.snapshot.value, controller.approval.value)
     }
 
     private fun onPhase(phase: GuiPhase) {
@@ -281,6 +340,7 @@ class DesktopGuiPanel(
             }
             else -> Unit
         }
+        activityPanel.showSnapshot(snap.status.name.lowercase(), snap.stepCount, snap.maxSteps)
         val err = snap.lastError
         if (err == null) {
             lastErrorSeen = null
@@ -295,15 +355,11 @@ class DesktopGuiPanel(
         while (lastActivitySeen < list.size) {
             val e = list[lastActivitySeen]
             lastActivitySeen++
+            if (e.kind == ActivityEvent.Kind.STEP) continue
             appendLine("[${e.kind.name.lowercase()}] ${e.text}\n")
         }
     }
 
-    /**
-     * Plain-text append (JTextArea is not a styled document). Color is applied
-     * to the status bar / buttons; the log stays monochrome so this panel
-     * constructs cleanly on a headless CI runner.
-     */
     private fun appendLine(text: String) {
         val doc = logArea.document
         val cap = 400_000
@@ -315,8 +371,9 @@ class DesktopGuiPanel(
         logArea.caretPosition = doc.length
     }
 
-    /** Cancel observers; the controller itself is owned by the frame. */
     fun shutdown() {
+        suggestionsPanel.shutdown()
         uiScope.cancel()
+        orb.reducedMotion = true // stops the timer if it was running
     }
 }

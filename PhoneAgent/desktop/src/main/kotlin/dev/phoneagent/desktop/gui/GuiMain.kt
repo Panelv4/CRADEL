@@ -1,27 +1,25 @@
 package dev.phoneagent.desktop.gui
 
+import dev.phoneagent.desktop.context.ContextPermissionRegistry
+import dev.phoneagent.desktop.proactive.buildPipeline
+import dev.phoneagent.desktop.suggest.SuggestionSurfaceController
 import java.awt.Dimension
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
+import java.io.File
 import java.util.concurrent.CountDownLatch
 import javax.swing.JFrame
 import javax.swing.SwingUtilities
 import javax.swing.WindowConstants
 
 /**
- * Phase 1 GUI entry point.
+ * Desktop GUI entry point.
  *
  * Launch contract (see docs/DESKTOP_GUI_PLAN.md §2):
- *  - `--gui` on the command line, or launching the app with NO arguments on
- *    a machine with a display, opens the GUI;
- *  - the CLI path is untouched — every existing flag keeps working and
- *    headless no-args still exits 2 exactly as before;
+ *  - `--gui` on the command line, or launching with NO arguments on a
+ *    machine with a display, opens the GUI;
+ *  - the CLI path is untouched;
  *  - a headless environment (CI) never builds a window.
- *
- * [launch] posts the frame to the EDT and waits until it is showing so
- * `main` cannot return before the (non-daemon) EDT exists — otherwise the
- * JVM would exit on a race. Window close shuts the controller down and
- * calls [System.exit] so the EDT does not keep the process alive.
  */
 object GuiMain {
 
@@ -32,15 +30,25 @@ object GuiMain {
         }
         val shown = CountDownLatch(1)
         SwingUtilities.invokeLater {
-            val frame = JFrame("CRADEL Desktop")
+            val store = GuiSettingsStore()
+            val permissions = ContextPermissionRegistry()
+            val pipeline = buildPipeline(permissions, File(store.value.auditDir))
+            val suggestions = SuggestionSurfaceController(pipeline)
+            var frameRef: JFrame? = null
             val controller = AgentRunController(
-                presenter = SwingDialogApprovalPresenter({ frame }),
-                settings = { GuiRunSettings() },
+                presenter = SwingDialogApprovalPresenter({ frameRef }),
+                settings = { store.value },
             )
-            val panel = DesktopGuiPanel(controller)
-
+            val panel = DesktopGuiPanel(
+                controller = controller,
+                settingsStore = store,
+                permissions = permissions,
+                suggestions = suggestions,
+            )
+            val frame = JFrame("CRADEL Desktop")
+            frameRef = frame
             frame.contentPane = panel
-            frame.size = Dimension(1180, 760)
+            frame.size = Dimension(1280, 800)
             frame.minimumSize = Dimension(880, 560)
             frame.setLocationRelativeTo(null)
             frame.defaultCloseOperation = WindowConstants.DO_NOTHING_ON_CLOSE
@@ -49,7 +57,6 @@ object GuiMain {
                     controller.shutdown()
                     panel.shutdown()
                     frame.dispose()
-                    // The Swing EDT never exits on its own — leave no zombies.
                     System.exit(0)
                 }
             })
