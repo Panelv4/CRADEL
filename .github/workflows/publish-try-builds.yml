@@ -1,8 +1,8 @@
 name: Publish try builds
 
 # Puts the already-built Windows installer and Android debug APK on the
-# GitHub Releases page so people can try them. Does not re-sign anything;
-# the .exe is unsigned and the APK is a debug build.
+# GitHub Releases page so people can try them. The .exe is unsigned and
+# the APK is a debug build.
 
 on:
   workflow_dispatch:
@@ -22,82 +22,64 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
+
       - name: Download built artifacts
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          mkdir -p dist-rel
-          # Exact successful runs that produced the try-build binaries
-          # (Windows jpackage + Android assembleDebug on 917d53c).
+          mkdir -p dist-rel out
           gh run download 48492437685 --repo "${{ github.repository }}" \
             -n "CRADEL-desktop-0.1.0-917d53c.exe" -D dist-rel
           gh run download 48492437528 --repo "${{ github.repository }}" \
             -n "PhoneAgent-debug-apk" -D dist-rel
           find dist-rel -type f -print
-
-      - name: Create or update Release v0.1.0
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
           exe=$(find dist-rel -name '*.exe' | head -1)
           apk=$(find dist-rel -name '*.apk' | head -1)
-          test -n "$exe" && test -n "$apk"
-          mkdir -p out
+          test -n "$exe"
+          test -n "$apk"
           cp -f "$exe" out/CRADEL-desktop-0.1.0.exe
           cp -f "$apk" out/CRADEL-android-debug-0.1.0.apk
           ls -lh out
 
-          cat > /tmp/notes.md <<'EOF'
-          # CRADEL 0.1.0 — try builds
-
-          Desktop GUI + Android debug APK from branch `arena/c81ef63b-phone-agent` (commit `917d53c` / docs `8cc8a9c`).
-
-          ## Downloads
-
-          | File | What |
-          |---|---|
-          | **CRADEL-desktop-0.1.0.exe** | Windows per-user installer (jpackage, Temurin 17 bundled) |
-          | **CRADEL-android-debug-0.1.0.apk** | Android debug APK |
-
-          ## Windows
-
-          1. Download `CRADEL-desktop-0.1.0.exe` and run it (per-user, no admin).
-          2. **This installer is not code-signed.** Windows SmartScreen will likely show *Windows protected your PC* / Unknown publisher. That is expected. *More info → Run anyway* only if you trust this build.
-          3. Launch **CRADEL** from the Start menu, or run with no arguments / `--gui`.
-          4. CLI still works: `CRADEL --task "…" --endpoint "…" --model "…"`.
-          5. Uninstall: Settings → Apps → CRADEL.
-
-          ## Android
-
-          1. Download the `.apk`.
-          2. Allow *Install unknown apps* for your browser/files app.
-          3. This is a **debug** APK (not Play-signed). Installing over an older debug build may require uninstalling first.
-
-          ## Not included
-
-          - No iOS IPA in this release.
-          - No production code signing.
-          - Not published as a Play / Microsoft Store app.
-
-          Source: https://github.com/Panelv4/CRADEL/tree/arena/c81ef63b-phone-agent
-          EOF
-
+      - name: Ensure draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
           if gh release view v0.1.0 --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            gh release upload v0.1.0 --repo "${{ github.repository }}" --clobber \
-              out/CRADEL-desktop-0.1.0.exe \
-              out/CRADEL-android-debug-0.1.0.apk
-            gh release edit v0.1.0 --repo "${{ github.repository }}" \
-              --title "CRADEL 0.1.0 — try builds" \
-              --notes-file /tmp/notes.md
+            echo "release v0.1.0 already exists"
           else
             gh release create v0.1.0 \
               --repo "${{ github.repository }}" \
+              --draft \
               --target 8cc8a9c063d8d4ba3164241593eec3a85d535e6e \
               --title "CRADEL 0.1.0 — try builds" \
-              --notes-file /tmp/notes.md \
-              out/CRADEL-desktop-0.1.0.exe \
-              out/CRADEL-android-debug-0.1.0.apk
+              --notes-file PhoneAgent/docs/RELEASE-NOTES-0.1.0.md
           fi
+
+      - name: Upload installer and APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release upload v0.1.0 --repo "${{ github.repository }}" --clobber \
+            out/CRADEL-desktop-0.1.0.exe \
+            out/CRADEL-android-debug-0.1.0.apk
+          gh release view v0.1.0 --repo "${{ github.repository }}"
+
+      - name: Publish (undraft)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release edit v0.1.0 --repo "${{ github.repository }}" \
+            --draft=false \
+            --title "CRADEL 0.1.0 — try builds" \
+            --notes-file PhoneAgent/docs/RELEASE-NOTES-0.1.0.md \
+            || {
+              echo "::warning::GITHUB_TOKEN could not publish the draft; assets should still be on the draft release."
+              exit 0
+            }
           echo "https://github.com/${{ github.repository }}/releases/tag/v0.1.0"
