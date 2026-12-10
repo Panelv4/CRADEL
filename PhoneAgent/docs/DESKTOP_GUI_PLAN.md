@@ -87,19 +87,21 @@ implementation"). Living doc: each phase appends its checkpoint.
   CI: Desktop [48488609321](https://github.com/Panelv4/CRADEL/actions/runs/48488609321),
   Build [48488609303](https://github.com/Panelv4/CRADEL/actions/runs/48488609303),
   iOS [48488609292](https://github.com/Panelv4/CRADEL/actions/runs/48488609292).
-- **Phase 2** — full workspace, orb, activity, suggestions, permissions,
-  settings panels.
-- **Phase 3** — logo + orb assets (`AssetGen` PNG/ICO export), animation
-  states & reduced-motion polish, previews.
-- **Phase 4** — design-system spec (tokens, type, spacing, orb states,
-  motion, icons, navigation, approval/suggestion patterns) incl. legacy
-  ember note.
-- **Phase 5** — `desktop-package.yml`: windows-latest + jpackage (.exe),
-  testing artifacts + tag-gated release job, install/upgrade/uninstall doc,
-  SmartScreen/signing honesty.
-- **Phase 6** — test sweep (GUI headless suites + CLI/Android/iOS regression
-  via existing gates).
-- **Phase 7** — acceptance evidence + final report.
+- **Phase 2** — ✅ COMPLETE (`a0a3eb9`). Workspace, orb, activity,
+  suggestions, permissions, settings.
+- **Phase 3** — ✅ COMPLETE (`7460de7`). `LogoRenderer` + AssetGen
+  PNG/ICO/SVG + offscreen screenshot; reduced-motion static pose.
+  Assets: [48491822453](https://github.com/Panelv4/CRADEL/actions/runs/48491822453).
+- **Phase 4** — ✅ COMPLETE (`551fea0`). `DESIGN_TOKENS.md` (desktop
+  cyan identity + legacy Android ember; no mobile rewrite).
+- **Phase 5** — ✅ COMPLETE (`917d53c`). `desktop-package.yml` produced
+  unsigned `CRADEL-desktop-0.1.0-917d53c.exe`
+  ([48492437685](https://github.com/Panelv4/CRADEL/actions/runs/48492437685)).
+  Release job skipped (not authorized).
+- **Phase 6** — ✅ COMPLETE on `917d53c` (Desktop/Android/iOS + packaging
+  green). Fresh Windows install not run (no Windows PC in this environment).
+- **Phase 7** — ✅ report in `GUI_ACCEPTANCE.md` (AC1–AC12). Merge / Release
+  still not authorized.
 
 ## 5. Risks & mitigations
 
