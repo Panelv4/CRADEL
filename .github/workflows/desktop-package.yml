@@ -21,11 +21,11 @@ on:
         type: string
         default: "0.1.0"
   push:
+    branches:
+      - "arena/c81ef63b-phone-agent"
     paths:
       - ".github/workflows/desktop-package.yml"
       - "PhoneAgent/desktop/**"
-    tags:
-      - "v*"
 
 permissions:
   contents: read
