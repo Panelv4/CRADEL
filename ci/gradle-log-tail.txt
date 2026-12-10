@@ -1,6 +1,6 @@
 Starting a Gradle Daemon (subsequent builds will be faster)
-> Task :core:geometry:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :core:agent:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:geometry:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :app:preBuild UP-TO-DATE
 > Task :app:preDebugBuild UP-TO-DATE
 > Task :core:agent:processResources NO-SOURCE
@@ -64,13 +64,13 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
 > Task :app:javaPreCompileDebugUnitTest FROM-CACHE
 > Task :app:preDebugAndroidTestBuild SKIPPED
-> Task :app:bundleDebugClassesToRuntimeJar
 > Task :app:bundleDebugClassesToCompileJar
+> Task :app:bundleDebugClassesToRuntimeJar
 > Task :app:processDebugAndroidTestManifest
-> Task :app:compileDebugUnitTestKotlin FROM-CACHE
 > Task :app:packageDebug
 > Task :app:createDebugApkListingFileRedirect
 > Task :app:assembleDebug
+> Task :app:compileDebugUnitTestKotlin FROM-CACHE
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:testDebugUnitTest FROM-CACHE
@@ -107,7 +107,7 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:packageDebugAndroidTest
 > Task :app:createDebugAndroidTestApkListingFileRedirect
 > Task :app:assembleDebugAndroidTest
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796880650972.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796884573592.json
 
-BUILD SUCCESSFUL in 24s
+BUILD SUCCESSFUL in 21s
 79 actionable tasks: 35 executed, 44 from cache
