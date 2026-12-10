@@ -82,10 +82,11 @@ implementation"). Living doc: each phase appends its checkpoint.
 
 ## 4. Phase mapping (checkpoints = pushes)
 
-- **Phase 1** — entry dispatch, `AgentRunController` (+ tests), minimal shell
-  (task input, run/stop, live status/log). **Code landed this session**
-  (`gui/` package + `Main.kt` `--gui` dispatch + `AgentRunControllerTest`);
-  compile/test evidence is the next `desktop.yml` run (no local JVM).
+- **Phase 1** — ✅ COMPLETE (`694efd1`). Entry dispatch, `AgentRunController`
+  (+ tests), minimal shell (task input, run/stop, live status/log). 3-green
+  CI: Desktop [48488609321](https://github.com/Panelv4/CRADEL/actions/runs/48488609321),
+  Build [48488609303](https://github.com/Panelv4/CRADEL/actions/runs/48488609303),
+  iOS [48488609292](https://github.com/Panelv4/CRADEL/actions/runs/48488609292).
 - **Phase 2** — full workspace, orb, activity, suggestions, permissions,
   settings panels.
 - **Phase 3** — logo + orb assets (`AssetGen` PNG/ICO export), animation
@@ -110,3 +111,27 @@ implementation"). Living doc: each phase appends its checkpoint.
 - **jpackage `--type exe` needs WiX on the runner** → Phase 5 workflow
   detects WiX and fails loudly with an annotation if absent (never claims a
   signed installer; signing not configured ⇒ documented as unsigned).
+
+## 6. Phase 1 checkpoint — ✅ COMPLETE (2026-12-10)
+
+Head `694efd1`. One runtime, two front-ends: `AgentRunController` wraps the
+existing `AgentLoop` + `GuardedActionRunner` + `ApprovalHandler`. CLI flags
+and exit codes are unchanged (`CliArgs.parse` is not called when `--gui` is
+present, or when there are no args on a machine with a display). Headless
+no-args still exits 2.
+
+| File | Role |
+|---|---|
+| `gui/GuiModels.kt` | `GuiRunSettings` / `GuiPhase` / `ApprovalPrompt` / `ActivityEvent` (no Swing) |
+| `gui/ApprovalPresenter.kt` | suspend seam; DenyAll; Swing dialog (Deny focus, cancel→deny) |
+| `gui/AgentRunController.kt` | run/stop, StateFlows, audit mirroring CLI `execute()` |
+| `gui/Theme.kt` | charcoal/cyan/electric-blue/violet tokens |
+| `gui/DesktopGuiPanel.kt` | header + log + task/Run/Stop + status (no JFrame) |
+| `gui/GuiMain.kt` | EDT launch; close → shutdown |
+| `Main.kt` | additive `--gui` dispatch |
+| `gui/AgentRunControllerTest.kt` | scripted backend: success, approve, deny, STOP→StoppedByUser, backend failure, headless panel |
+
+Evidence: Desktop / Build / iOS all green on that push (links in §4). Tests
+never construct a `JFrame` or a real approval dialog.
+
+Next: Phase 2 — orb, activity, suggestions, permissions, settings panels.
