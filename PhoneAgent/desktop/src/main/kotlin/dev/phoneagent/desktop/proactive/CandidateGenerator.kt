@@ -14,10 +14,17 @@ import kotlinx.serialization.json.jsonPrimitive
  * Rules are pure functions over [PipelineInput] — they read signals, current
  * Stage 1 context records, and the contract file manifest, and they NEVER
  * call a model (AC6: rules run with zero LLM calls). Optional model reasoning
- * is layered on top via [ModelReasoner] and clearly labeled (`fromModel`).
+ * is layered on top via [ModelReasoner] and clearly labeled (`fromModel`);
+ * additional deterministic sources (e.g. the Stage 5 intent-drift bridge)
+ * plug in via [CandidateSource] without touching the built-in rules.
  */
+fun interface CandidateSource {
+    fun candidates(input: PipelineInput): List<Candidate>
+}
+
 class CandidateGenerator(
     private val modelReasoner: ModelReasoner? = null,
+    private val extraSources: List<CandidateSource> = emptyList(),
 ) {
     suspend fun generate(input: PipelineInput): List<Candidate> {
         val rules = ArrayList<Candidate>()
@@ -25,6 +32,10 @@ class CandidateGenerator(
         rules += contractDrift(input)
         rules += repeatedBlocker(input)
         rules += overlookedCheck(input)
+        for (source in extraSources) {
+            // Extra sources are deterministic but still failure-isolated (AC6).
+            rules += runCatching { source.candidates(input) }.getOrElse { emptyList() }
+        }
         val reasoner = modelReasoner
         if (reasoner != null) {
             // Provider failure must never corrupt the rule output (AC6).
