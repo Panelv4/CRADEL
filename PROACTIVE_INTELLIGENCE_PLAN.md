@@ -282,6 +282,29 @@ conflict, or destructive ambiguity, per directive §15).
   the provider); eleven expression-body `runBlocking` tests coerced to
   `runBlocking<Unit>` for JUnit4's void-method rule.
 
+### Stage 5 — CHECKPOINT 6 / intent drift guardian — ✅ COMPLETE (2026-12-03)
+
+- **Delivered:** `desktop/intent/` — ONE `IntentRegistry` per session
+  (guarded transitions: confirm/infer/complete/supersede/withdraw; inference
+  never overwrites a user-confirmed constraint without supersede);
+  `DriftDetector` with exactly three traceable rules —
+  `constraint-violating-change`, `completion-without-evidence`,
+  `new-requirement-vs-in-progress`; every `DriftFinding` cites the involved
+  intent-record ids plus `EvidenceRef("intent-record", …)`; `IntentDriftSource`
+  bridges findings into the Stage 2 pipeline via a new additive
+  `CandidateSource` seam (`ruleId = intent-drift:<rule>`, category `intent`,
+  reliability 1.0) → `suggestions.jsonl`.
+- **Tests:** `IntentGuardianTest` (8 tests) incl. the named AC traceable
+  drift scenario: registry → scan → pipeline → `suggestions.jsonl` row cites
+  the SAME intent-record ids as the finding.
+- **CI (three green, head `f9767f5`):** Desktop `48479994540` ✅ · Build
+  `48479994537` ✅ · iOS `48479994511` ✅.
+- **CI-driven fix:** wrong `kotlin.coroutines.runBlocking` import in
+  `IntentDriftSource.kt` + tests → `kotlinx.coroutines.runBlocking` (code
+  `e3eba19` → fix `f9767f5`; no reruns needed).
+- **ACs:** AC3/AC4 (drift + traceable), AC10 (guardian vs automation),
+  AC12 (evidence-backed, zero LLM calls).
+
 ### Stage 4 — CHECKPOINT 5 / cross-device foundation — ✅ COMPLETE (2026-12-09)
 
 - **Contract (additive):** `shared/contract/agent-messaging.v1.json` —
