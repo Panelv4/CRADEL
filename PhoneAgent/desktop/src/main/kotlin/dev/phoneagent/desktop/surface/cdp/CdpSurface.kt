@@ -42,6 +42,14 @@ class CdpSurface(
     private var conn: CdpConnection? = null
     private var lastNodes: List<CdpNode> = emptyList()
 
+    /** Last successfully observed tab identity — feed for CdpBrowserProvider. */
+    @Volatile
+    var lastPageRef: PageRef? = null
+        private set
+
+    /** Tab identity captured alongside an observation (Stage 0 → Stage 1 seam). */
+    data class PageRef(val url: String, val title: String, val host: String)
+
     private suspend fun connection(): CdpConnection {
         conn?.let { return it }
         val fresh = client.connectToPage()
@@ -70,6 +78,7 @@ class CdpSurface(
             val nodes = page.nodes.take(MAX_NODES)
             val tree = buildTree(nodes)
             lastNodes = nodes
+            lastPageRef = PageRef(url = page.url, title = page.title, host = page.host)
             val obs = Observation(
                 packageName = page.host.ifEmpty { null },
                 activityName = page.title.ifEmpty { null },

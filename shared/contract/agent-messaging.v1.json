@@ -1,0 +1,58 @@
+{
+  "contract": "cadel.agent-messaging",
+  "version": 1,
+  "source": "PhoneAgent/desktop/src/main/kotlin/dev/phoneagent/desktop/collab/ (Stage 4, CHECKPOINT 5)",
+  "storage": "Transport-pluggable JSON envelopes (v1 ships codec+session only; file-drop/local-socket transports are future work). Messages are NOT persisted by this contract — the mailbox keeps a bounded in-memory queue plus an audit trail.",
+  "envelope": {
+    "v": { "type": "int", "required": true, "const": 1 },
+    "id": { "type": "string", "required": true, "note": "unique per message; idempotency key — receivers MUST process an id at most once" },
+    "kind": { "type": "string", "required": true, "enum_ref": "kinds" },
+    "correlationId": { "type": "string?", "note": "id of the message being answered" },
+    "delegationId": { "type": "string?", "note": "groups one delegation conversation" },
+    "from": { "type": "string", "required": true },
+    "to": { "type": "string", "required": true, "note": "recipient-side validation: must equal the receiving agent id" },
+    "sentAt": { "type": "long", "required": true },
+    "expiresAt": { "type": "long", "required": true, "note": "receivers reject now >= expiresAt as EXPIRED" },
+    "capability": { "type": "object?", "note": "present on hello/hello_ack only" },
+    "payload": { "type": "object", "required": true, "note": "kind-specific; ALL values are strings in v1 (strict, easy to validate)" }
+  },
+  "kinds": [
+    "hello",
+    "hello_ack",
+    "propose",
+    "accept",
+    "decline",
+    "evidence",
+    "complete",
+    "cancel",
+    "status",
+    "review_request",
+    "review_decision",
+    "error"
+  ],
+  "capability": {
+    "agentId": "string",
+    "versions": "int[] (v1 = [1])",
+    "features": "string[] (e.g. delegation, review)"
+  },
+  "delegationStates": ["PROPOSED", "ACCEPTED", "DECLINED", "EVIDENCED", "COMPLETED", "CANCELLED"],
+  "delegationTransitions": {
+    "propose": { "from": ["<new>"], "to": "PROPOSED" },
+    "accept": { "from": ["PROPOSED"], "to": "ACCEPTED" },
+    "decline": { "from": ["PROPOSED"], "to": "DECLINED" },
+    "evidence": { "from": ["ACCEPTED"], "to": "EVIDENCED" },
+    "complete": { "from": ["EVIDENCED"], "to": "COMPLETED", "note": "evidence-first: complete before evidence is an ILLEGAL_TRANSITION" },
+    "cancel": { "from": ["PROPOSED", "ACCEPTED"], "to": "CANCELLED" }
+  },
+  "reviewStates": ["REQUESTED", "APPROVED", "REJECTED"],
+  "invariants": [
+    "idempotency: a message id is processed at most once per session (duplicates rejected, state untouched)",
+    "expiry: expired messages are rejected before any state change",
+    "recipient permission: to must equal the receiver; senders outside the allowed set are rejected (recipient-side permission validation)",
+    "handshake: propose/review_request require a received hello/hello_ack — otherwise PEER_UNAVAILABLE",
+    "bounded mailbox: enqueue beyond capacity is rejected QUEUE_FULL and audited (no silent loss)",
+    "every receive/send/reject/transition is recorded in the session audit trail",
+    "review_decision and accept/decline/evidence/complete carry correlationId of the message they answer",
+    "MOCK-labeled tests only: no real device or transport is claimed by this contract (AC12); the phone-side implementation is documented remaining work"
+  ]
+}

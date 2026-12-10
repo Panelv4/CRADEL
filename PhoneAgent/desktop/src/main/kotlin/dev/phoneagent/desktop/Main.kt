@@ -4,8 +4,21 @@ import dev.phoneagent.agent.ActionRunner
 import dev.phoneagent.agent.AgentLoop
 import dev.phoneagent.agent.Observation
 import dev.phoneagent.agent.RunOutcome
+import dev.phoneagent.agent.RunSnapshot
 import dev.phoneagent.agent.ScreenObserver
 import dev.phoneagent.actions.Action
+import dev.phoneagent.desktop.context.CdpBrowserProvider
+import dev.phoneagent.desktop.context.ContextPayload
+import dev.phoneagent.desktop.context.ContextPermission
+import dev.phoneagent.desktop.context.ContextPermissionRegistry
+import dev.phoneagent.desktop.context.ContextRecord
+import dev.phoneagent.desktop.context.SharePolicy
+import dev.phoneagent.desktop.context.TaskStateProvider
+import dev.phoneagent.desktop.proactive.PipelineInput
+import dev.phoneagent.desktop.proactive.buildPipeline
+import dev.phoneagent.desktop.suggest.SuggestionRepl
+import dev.phoneagent.desktop.suggest.SuggestionSurfaceController
+import dev.phoneagent.desktop.surface.cdp.CdpSurface
 import dev.phoneagent.llm.ProviderProtocol
 import dev.phoneagent.llm.createBackend
 import dev.phoneagent.policy.ActionDecision
@@ -15,7 +28,6 @@ import dev.phoneagent.policy.PolicyEngine
 import dev.phoneagent.policy.PolicyExplainer
 import dev.phoneagent.policy.RiskClass
 import dev.phoneagent.service.GuardedActionRunner
-import dev.phoneagent.desktop.surface.cdp.CdpSurface
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
@@ -45,6 +57,8 @@ data class CliConfig(
     val surface: String = "stub",
     /** DevTools HTTP endpoint for --surface cdp. */
     val cdpUrl: String = "http://localhost:9222",
+    /** CHECKPOINT 4: post-run terminal suggestion session (§8). */
+    val suggest: Boolean = false,
 )
 
 object CliArgs {
@@ -68,6 +82,9 @@ Options:
                         (default: http://localhost:9222)
   --dry-run             plan only — the loop never executes actions
   --approve-all         auto-approve policy prompts (CI/scripted use only!)
+  --suggest             after the run, open the terminal suggestion session
+                        (accept prepares a proposal — nothing runs without
+                        your approval)
   -h, --help            this text
 
 Surface: stub records actions without executing them; cdp observes and drives
@@ -88,6 +105,7 @@ Exit codes: 0 ok · 1 failed · 2 usage · 3 needs input · 130 stopped."""
         var help = false
         var surface = "stub"
         var cdpUrl = "http://localhost:9222"
+        var suggest = false
 
         var i = 0
         while (i < argv.size) {
@@ -114,6 +132,7 @@ Exit codes: 0 ok · 1 failed · 2 usage · 3 needs input · 130 stopped."""
                     else -> throw IllegalArgumentException("unknown surface '$s' (stub | cdp)")
                 }
                 "--cdp-url" -> cdpUrl = value()
+                "--suggest" -> suggest = true
                 "--dry-run" -> dryRun = true
                 "--approve-all" -> approveAll = true
                 "-h", "--help" -> help = true
@@ -138,7 +157,7 @@ Exit codes: 0 ok · 1 failed · 2 usage · 3 needs input · 130 stopped."""
             apiKey = apiKey ?: System.getenv("CRADEL_API_KEY"),
             maxSteps = maxSteps, dryRun = dryRun, approveAll = approveAll,
             auditDir = auditDir, help = false,
-            surface = surface, cdpUrl = cdpUrl,
+            surface = surface, cdpUrl = cdpUrl, suggest = suggest,
         )
     }
 }
@@ -220,7 +239,10 @@ internal suspend fun execute(cfg: CliConfig): Int {
     println("CRADEL desktop — run $runId")
     println("  task:     ${cfg.task}")
     println("  endpoint: ${cfg.endpoint} (${cfg.protocol}, model=${cfg.model})")
-    println("  surface:  stub — actions are recorded, not executed (CDP = Phase C)")
+    println(
+        "  surface:  ${cfg.surface}" +
+            if (cfg.surface == "stub") " — actions are recorded, not executed" else " — browser via CDP",
+    )
 
     val outcome = loop.run()
     val snapshot = loop.state.value
@@ -256,6 +278,13 @@ internal suspend fun execute(cfg: CliConfig): Int {
     )
     val auditFile = DesktopAudit.write(File(cfg.auditDir), runId, lines)
 
+    // CHECKPOINT 4: opt-in terminal suggestion session (§8). Prepare-only —
+    // accept yields a proposal routed through the approval flow, never an
+    // executed action. Failures never change the run's exit code.
+    if (cfg.suggest) {
+        runSuggestSession(cfg, surface, snapshot)
+    }
+
     return when (outcome) {
         is RunOutcome.Success -> {
             println("DONE: ${outcome.summary}")
@@ -277,5 +306,74 @@ internal suspend fun execute(cfg: CliConfig): Int {
             System.err.println("audit: ${auditFile.absolutePath}")
             1
         }
+    }
+}
+
+/**
+ * CHECKPOINT 4 (§8): the opt-in terminal suggestion session. Builds the
+ * Stage 1/2 pipeline over the run's own task state (plus the browser tab
+ * when the user opted into --surface cdp), runs one pass, and drives the
+ * text-first command loop. Prepare-only by construction: `accept` returns a
+ * PreparedProposal that requires the existing approval flow — this function
+ * holds no runner and executes nothing.
+ */
+internal suspend fun runSuggestSession(
+    cfg: CliConfig,
+    surface: DesktopSurface,
+    snapshot: RunSnapshot,
+) {
+    try {
+        val registry = ContextPermissionRegistry()
+        registry.set(ContextPermission(providerId = TaskStateProvider.ID, observe = true))
+        val now = System.currentTimeMillis()
+        val context = mutableListOf(
+            ContextRecord(
+                providerId = TaskStateProvider.ID,
+                payload = ContextPayload.TaskState(
+                    task = snapshot.task.ifEmpty { cfg.task },
+                    stepCount = snapshot.stepCount,
+                    status = snapshot.status.name,
+                    currentPackage = snapshot.currentPackage,
+                ),
+                observedAtMs = now,
+                ttlMs = 60_000,
+                sharePolicy = SharePolicy.LOCAL_ONLY,
+            ),
+        )
+        // Browser context only when the user already opted into the CDP tab.
+        if (surface is CdpSurface) {
+            val ref = surface.lastPageRef
+            val obs = surface.lastObservation
+            if (ref != null && obs != null) {
+                registry.set(
+                    ContextPermission(providerId = CdpBrowserProvider.ID, observe = true),
+                )
+                context += ContextRecord(
+                    providerId = CdpBrowserProvider.ID,
+                    payload = ContextPayload.BrowserTab(
+                        url = ref.url,
+                        title = ref.title,
+                        excerpt = obs.treeText.take(500),
+                        nodeCount = obs.nodeCount,
+                    ),
+                    observedAtMs = now,
+                    ttlMs = 60_000,
+                    sharePolicy = SharePolicy.AGENT_VISIBLE,
+                )
+            }
+        }
+        val pipeline = buildPipeline(permissions = registry, logDir = File(cfg.auditDir))
+        val controller = SuggestionSurfaceController(pipeline = pipeline)
+        val turn = controller.step(PipelineInput(nowMs = now, context = context))
+        val repl = SuggestionRepl(
+            controller = controller,
+            input = System.`in`.bufferedReader(),
+            output = System.out,
+        )
+        repl.run(turn)
+        println("suggestions log: ${File(cfg.auditDir, "suggestions.jsonl").absolutePath}")
+    } catch (e: Exception) {
+        // A suggestion session must never change the run's exit code (AC7).
+        System.err.println("suggest session failed: ${e.message ?: e::class.simpleName}")
     }
 }
