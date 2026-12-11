@@ -1,4 +1,4 @@
-package dev.phoneagent.desktop.collab
+package dev.phoneagent.collab
 
 /**
  * Bounded, idempotent inbox with an audit trail.

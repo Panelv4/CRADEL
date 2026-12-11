@@ -1,4 +1,4 @@
-package dev.phoneagent.desktop.collab
+package dev.phoneagent.collab
 
 /**
  * The delegation + review state machines (§9): propose → accept/decline →
@@ -33,6 +33,15 @@ class DelegationLedger {
 
     fun delegationStates(): Map<String, DelegationState> =
         delegations.mapValues { it.value.state }
+
+    /** Rehydrate after a crash so reconnect replay cannot reopen a finished task. */
+    fun seedDelegation(delegation: Delegation) {
+        delegations[delegation.id] = delegation
+    }
+
+    fun seedReview(review: Review) {
+        reviews[review.id] = review
+    }
 
     /**
      * Applies [message] to the machines. Returns the transition note on

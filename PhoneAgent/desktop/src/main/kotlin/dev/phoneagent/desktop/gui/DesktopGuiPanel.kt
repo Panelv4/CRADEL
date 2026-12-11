@@ -39,6 +39,7 @@ class DesktopGuiPanel(
     private val settingsStore: GuiSettingsStore = GuiSettingsStore(),
     private val permissions: ContextPermissionRegistry = ContextPermissionRegistry(),
     suggestions: SuggestionSurfaceController? = null,
+    devices: DevicesPanel? = null,
     onExecutePlan: (PreparedProposal) -> Unit = { proposal ->
         val task = buildString {
             append(proposal.summary)
@@ -63,6 +64,7 @@ class DesktopGuiPanel(
     internal val settingsPanel = SettingsPanel(settingsStore) { reduced ->
         orb.reducedMotion = reduced
     }
+    internal val devicesPanel = devices ?: DevicesPanel(null)
 
     internal val modelLabel = JLabel("no run yet")
     internal val statusLabel = JLabel("idle")
@@ -89,6 +91,7 @@ class DesktopGuiPanel(
             addTab("Activity", activityPanel)
             addTab("Suggestions", suggestionsPanel)
             addTab("Permissions", permissionsPanel)
+            addTab("Devices", this.devicesPanel)
             addTab("Settings", settingsPanel)
         }
         val split = JSplitPane(JSplitPane.HORIZONTAL_SPLIT, logScroll, tabs).apply {
@@ -373,6 +376,7 @@ class DesktopGuiPanel(
 
     fun shutdown() {
         suggestionsPanel.shutdown()
+        devicesPanel.shutdown()
         uiScope.cancel()
         orb.reducedMotion = true // stops the timer if it was running
     }

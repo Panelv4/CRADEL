@@ -1,5 +1,9 @@
 package dev.phoneagent.desktop.gui
 
+import dev.phoneagent.collab.CollabNode
+import dev.phoneagent.collab.CollabPrefsStore
+import dev.phoneagent.collab.PairingStore
+import dev.phoneagent.collab.TaskStore
 import dev.phoneagent.desktop.context.ContextPermissionRegistry
 import dev.phoneagent.desktop.proactive.buildPipeline
 import dev.phoneagent.desktop.suggest.SuggestionSurfaceController
@@ -39,11 +43,19 @@ object GuiMain {
                 presenter = SwingDialogApprovalPresenter({ frameRef }),
                 settings = { store.value },
             )
+            val collabDir = File(System.getProperty("user.home"), ".craedel/collab")
+            val collab = CollabNode(
+                pairing = PairingStore(File(collabDir, "pair.json"), "desktop"),
+                tasks = TaskStore(File(collabDir, "tasks.json")),
+                prefs = CollabPrefsStore(File(collabDir, "prefs.json")),
+                executor = DesktopCollabExecutor(controller),
+            )
             val panel = DesktopGuiPanel(
                 controller = controller,
                 settingsStore = store,
                 permissions = permissions,
                 suggestions = suggestions,
+                devices = DevicesPanel(collab),
             )
             val frame = JFrame("CRADEL Desktop")
             frameRef = frame

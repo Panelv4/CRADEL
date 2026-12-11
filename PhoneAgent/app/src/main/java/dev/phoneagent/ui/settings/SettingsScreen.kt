@@ -113,6 +113,8 @@ fun SettingsScreen() {
     ) {
         Text("Settings", style = MaterialTheme.typography.headlineSmall)
 
+        dev.phoneagent.ui.devices.DevicesSection()
+
         // ---------------------------------------------------------------- providers (P2-3)
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
