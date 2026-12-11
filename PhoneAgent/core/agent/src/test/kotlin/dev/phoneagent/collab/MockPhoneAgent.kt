@@ -1,4 +1,4 @@
-package dev.phoneagent.desktop.collab
+package dev.phoneagent.collab
 
 /**
  * **MOCK phone agent — test fixture only.** Implements the agent-messaging

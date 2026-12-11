@@ -1,4 +1,4 @@
-package dev.phoneagent.desktop.collab
+package dev.phoneagent.collab
 
 /**
  * One agent's messaging session: parse → validate → dedup → capability
@@ -129,8 +129,15 @@ class CollabSession(
     fun sendCancel(delegationId: String, correlationId: String?, reason: String): SendResult =
         build(MessageKind.CANCEL, delegationId, mapOf("reason" to reason), correlationId)
 
-    fun sendStatus(correlationId: String?): SendResult =
-        build(MessageKind.STATUS, null, emptyMap(), correlationId)
+    fun sendStatus(
+        correlationId: String?,
+        payload: Map<String, String> = emptyMap(),
+    ): SendResult = build(MessageKind.STATUS, null, payload, correlationId)
+
+    /** Crash recovery: re-seed ids already processed so reconnect replay dedups. */
+    fun rememberId(id: String) {
+        seenIds.add(id)
+    }
 
     fun sendReviewRequest(reviewId: String, subject: String): SendResult {
         if (peerCapability == null) {
@@ -154,8 +161,21 @@ class CollabSession(
         correlationId = correlationId,
     )
 
-    fun sendError(correlationId: String?, code: String, message: String): SendResult =
-        build(MessageKind.ERROR, null, mapOf("code" to code, "message" to message), correlationId)
+    fun sendError(
+        correlationId: String?,
+        code: String,
+        message: String,
+        delegationId: String? = null,
+    ): SendResult = build(
+        MessageKind.ERROR,
+        delegationId,
+        buildMap {
+            put("code", code)
+            put("message", message)
+            if (delegationId != null) put("delegationId", delegationId)
+        },
+        correlationId,
+    )
 
     // --------------------------------------------------------------- plumbing
 

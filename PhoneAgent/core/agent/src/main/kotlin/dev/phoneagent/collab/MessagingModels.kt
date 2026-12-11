@@ -1,4 +1,4 @@
-package dev.phoneagent.desktop.collab
+package dev.phoneagent.collab
 
 /**
  * CHECKPOINT 5 data model (directive §9): cross-device agent messaging.
@@ -14,9 +14,9 @@ package dev.phoneagent.desktop.collab
  *  - **capability descriptor** — exchanged on hello so both sides know what
  *    the other supports before proposing work.
  *
- * Pure JVM, no `android.*` (desktop gate). Transport is deliberately NOT in
- * this package: sessions exchange raw strings, so file-drop/local-socket
- * transports plug in later without touching this code.
+ * Pure JVM, no `android.*`. [CollabSession] is still transport-free (raw
+ * strings). [CollabNode] + [EncryptedLink] + [TcpCollabTransport] are the
+ * optional wire.
  */
 
 /** The 12 contract kinds (agent-messaging.v1.json). */

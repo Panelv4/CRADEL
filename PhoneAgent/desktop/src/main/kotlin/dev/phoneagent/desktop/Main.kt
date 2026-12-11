@@ -14,6 +14,7 @@ import dev.phoneagent.desktop.context.ContextPermissionRegistry
 import dev.phoneagent.desktop.context.ContextRecord
 import dev.phoneagent.desktop.context.SharePolicy
 import dev.phoneagent.desktop.context.TaskStateProvider
+import dev.phoneagent.desktop.gui.hasDisplay
 import dev.phoneagent.desktop.proactive.PipelineInput
 import dev.phoneagent.desktop.proactive.buildPipeline
 import dev.phoneagent.desktop.suggest.SuggestionRepl
@@ -85,6 +86,9 @@ Options:
   --suggest             after the run, open the terminal suggestion session
                         (accept prepares a proposal — nothing runs without
                         your approval)
+  --gui                 launch the desktop GUI instead of the CLI (also the
+                        default when the app starts with no arguments on a
+                        machine with a display)
   -h, --help            this text
 
 Surface: stub records actions without executing them; cdp observes and drives
@@ -176,6 +180,20 @@ class CliApprovalHandler(private val approveAll: Boolean) : ApprovalHandler {
 }
 
 fun main(args: Array<String>) {
+    // GUI dispatch (desktop GUI phase): `--gui`, or NO arguments on a machine
+    // with a display, opens the Swing GUI. CliArgs.parse is untouched — every
+    // existing flag and exit code keeps working, and a headless no-args
+    // invocation still falls through to the usage error (exit 2) exactly as
+    // before, so CI behavior is unchanged. See docs/DESKTOP_GUI_PLAN.md.
+    val wantGui = args.contains("--gui") || (args.isEmpty() && hasDisplay())
+    if (wantGui) {
+        if (!hasDisplay()) {
+            System.err.println("error: --gui needs a display (headless environment)")
+            exitProcess(2)
+        }
+        dev.phoneagent.desktop.gui.GuiMain.launch()
+        return
+    }
     val cfg = try {
         CliArgs.parse(args)
     } catch (e: IllegalArgumentException) {

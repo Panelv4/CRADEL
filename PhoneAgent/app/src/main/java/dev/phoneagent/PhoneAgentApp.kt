@@ -15,6 +15,9 @@ class PhoneAgentApp : Application() {
     val conversation: dev.phoneagent.data.ConversationRepository by lazy {
         dev.phoneagent.data.ConversationRepository(this)
     }
+    val collab: dev.phoneagent.collab.AndroidCollabHost by lazy {
+        dev.phoneagent.collab.AndroidCollabHost(this)
+    }
 
     companion object {
         lateinit var instance: PhoneAgentApp

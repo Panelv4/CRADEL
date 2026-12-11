@@ -1,0 +1,196 @@
+name: Desktop package (Windows)
+
+# Phase 5: Windows .exe via jpackage. Existing Desktop / Android / iOS
+# workflows are unchanged. Two paths:
+#   A. Testing — this workflow uploads a versioned installer artifact.
+#      It never creates a GitHub Release.
+#   B. Release — workflow_dispatch with publish_release=true, on a v* tag.
+#      Default is false; nothing is published unless authorized.
+#
+# The installer is UNSIGNED. Signing is not configured. Do not claim otherwise.
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publish a GitHub Release (authorized only; default artifact-only)"
+        type: boolean
+        default: false
+      app_version:
+        description: "Installer version (x.y.z)"
+        type: string
+        default: "0.1.0"
+  push:
+    branches:
+      - "arena/c81ef63b-phone-agent"
+    paths:
+      - ".github/workflows/desktop-package.yml"
+      - "PhoneAgent/desktop/**"
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: jpackage Windows .exe
+    runs-on: windows-latest
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      artifact: ${{ steps.meta.outputs.artifact }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Version
+        id: meta
+        shell: pwsh
+        run: |
+          $version = "0.1.0"
+          if ("${{ github.event.inputs.app_version }}" -ne "") {
+            $version = "${{ github.event.inputs.app_version }}"
+          }
+          if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -like "v*") {
+            $version = $env:GITHUB_REF_NAME.TrimStart("v")
+          }
+          $sha = $env:GITHUB_SHA.Substring(0, 7)
+          $artifact = "CRADEL-desktop-$version-$sha.exe"
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "artifact=$artifact" >> $env:GITHUB_OUTPUT
+          "sha=$sha" >> $env:GITHUB_OUTPUT
+          Write-Host "version=$version artifact=$artifact"
+
+      - name: Test + assets + installDist
+        working-directory: PhoneAgent
+        shell: cmd
+        run: gradlew.bat --stacktrace :desktop:test :desktop:generateDesktopAssets :desktop:installDist
+
+      - name: Ensure WiX 3 (required by jpackage --type exe)
+        shell: pwsh
+        run: |
+          function Find-Wix {
+            $candle = Get-Command candle -ErrorAction SilentlyContinue
+            if ($candle) { return $candle.Source }
+            $candidates = @(
+              "$env:PROGRAMFILES(X86)\WiX Toolset v3.14\bin\candle.exe",
+              "$env:PROGRAMFILES(X86)\WiX Toolset v3.11\bin\candle.exe",
+              "$env:PROGRAMFILES\WiX Toolset v3.14\bin\candle.exe"
+            )
+            foreach ($c in $candidates) { if (Test-Path $c) { return $c } }
+            return $null
+          }
+          if (Find-Wix) {
+            Write-Host "WiX already on PATH/disk"
+            exit 0
+          }
+          $zip = Join-Path $env:RUNNER_TEMP "wix3.zip"
+          $dest = Join-Path $env:RUNNER_TEMP "wix3"
+          $url = "https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip"
+          try {
+            Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing
+            Expand-Archive -Path $zip -DestinationPath $dest -Force
+          } catch {
+            Write-Host "::error::WiX 3 binaries could not be downloaded ($url): $_"
+            Write-Host "::error::jpackage --type exe cannot run without candle/light. Refusing to fake an installer."
+            exit 1
+          }
+          $candle = Join-Path $dest "candle.exe"
+          if (-not (Test-Path $candle)) {
+            Write-Host "::error::WiX zip unpacked but candle.exe is missing. Refusing to fake an installer."
+            exit 1
+          }
+          echo "$dest" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          Write-Host "WiX 3 binaries installed to $dest"
+
+      - name: Verify WiX + jpackage
+        shell: pwsh
+        run: |
+          $candle = Get-Command candle -ErrorAction SilentlyContinue
+          if (-not $candle) {
+            Write-Host "::error::candle.exe not on PATH after WiX install. jpackage --type exe cannot run."
+            exit 1
+          }
+          Write-Host "candle: $($candle.Source)"
+          & candle -? | Select-Object -First 3
+          $jp = Get-Command jpackage -ErrorAction SilentlyContinue
+          if (-not $jp) {
+            Write-Host "::error::jpackage not found (Temurin 17 is required)."
+            exit 1
+          }
+          Write-Host "jpackage: $($jp.Source)"
+
+      - name: jpackage exe
+        working-directory: PhoneAgent
+        shell: pwsh
+        run: |
+          $lib = "desktop/build/install/desktop/lib"
+          if (-not (Test-Path $lib)) { throw "installDist lib missing: $lib" }
+          $mainJar = Get-ChildItem $lib -Filter "desktop*.jar" | Select-Object -First 1
+          if (-not $mainJar) { throw "desktop jar missing under $lib" }
+          $icon = "desktop/build/craedel-assets/cradel.ico"
+          if (-not (Test-Path $icon)) { throw "cradel.ico missing — generateDesktopAssets did not run" }
+          $dest = "desktop/build/jpackage"
+          New-Item -ItemType Directory -Force $dest | Out-Null
+          $version = "${{ steps.meta.outputs.version }}"
+          Write-Host "jpackage main-jar=$($mainJar.Name) version=$version"
+          & jpackage `
+            --type exe `
+            --name CRADEL `
+            --app-version $version `
+            --vendor "CRADEL" `
+            --description "CRADEL Desktop — unsigned test installer" `
+            --dest $dest `
+            --input $lib `
+            --main-jar $mainJar.Name `
+            --main-class dev.phoneagent.desktop.MainKt `
+            --icon $icon `
+            --java-options "-Dfile.encoding=UTF-8" `
+            --win-dir-chooser `
+            --win-shortcut `
+            --win-menu `
+            --win-menu-group "CRADEL" `
+            --win-per-user-install `
+            --win-upgrade-uuid "a81e6c3f-2d14-4b9a-9f0e-6c4d8b1a7e22"
+          if ($LASTEXITCODE -ne 0) { throw "jpackage failed: $LASTEXITCODE" }
+          $built = Get-ChildItem $dest -Filter "*.exe" | Select-Object -First 1
+          if (-not $built) { throw "jpackage produced no .exe in $dest" }
+          $target = Join-Path $dest "${{ steps.meta.outputs.artifact }}"
+          Move-Item $built.FullName $target -Force
+          Write-Host "installer=$target size=$((Get-Item $target).Length)"
+          Write-Host "UNSIGNED: signing is not configured. SmartScreen will warn."
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.meta.outputs.artifact }}
+          path: PhoneAgent/desktop/build/jpackage/${{ steps.meta.outputs.artifact }}
+          if-no-files-found: error
+
+  release:
+    name: GitHub Release (authorized only)
+    needs: package
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.publish_release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.package.outputs.artifact }}
+          path: dist
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "::error::Refusing to publish: this job is gated on publish_release=true, but creating a GitHub Release still requires an explicit human authorization in the project rules. Wire gh release create here only after that authorization."
+          ls -la dist
+          exit 1

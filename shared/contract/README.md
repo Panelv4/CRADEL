@@ -17,7 +17,7 @@ each artifact below records the exact shape they already implement.
 | `audit-schema.json` | `data/AuditLog.Entry` (field list) | iOS audit writer; any cross-platform audit reader |
 | `run-taxonomy.json` | `agent/AgentModels.kt` (`RunStatus`, `RunOutcome`, `statusForOutcome`) | iOS `RunModels`; status displays |
 | `prompt-contract.md` | `agent/PromptBuilder.kt` | iOS `PromptBuilder` (byte-shape parity where stated) |
-| `agent-messaging.v1.json` **(new, additive — desktop-first)** | `PhoneAgent/desktop/.../collab/` (CHECKPOINT 5) | desktop `CollabSession` (unit-tested); phone side: **future** — implementing this same file is documented remaining work; no Android code changed |
+| `agent-messaging.v1.json` | `PhoneAgent/core/agent/.../collab/` (shared JVM) | Android + desktop `CollabSession` / `CollabNode`; 12 kinds unchanged |
 
 > v1's `riskClasses` block contradicted its own declared Android source (AUTH/SENSITIVE
 > tiers inverted, DESTRUCTIVE/INSTALL missing). v2 fixes it **additively** — v1 was left

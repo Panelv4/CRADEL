@@ -76,6 +76,7 @@ fun PhoneAgentRoot(
             ApprovalDialogHost()
             // P4: SAF folder-grant prompt for read_file, same hosting rules.
             dev.phoneagent.ui.files.FileAccessDialogHost()
+            dev.phoneagent.ui.devices.IncomingCollabHost()
         }
     }
 }

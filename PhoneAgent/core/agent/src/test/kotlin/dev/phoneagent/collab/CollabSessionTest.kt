@@ -1,4 +1,4 @@
-package dev.phoneagent.desktop.collab
+package dev.phoneagent.collab
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

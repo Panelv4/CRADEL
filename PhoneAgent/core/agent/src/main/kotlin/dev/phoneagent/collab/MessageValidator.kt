@@ -1,4 +1,4 @@
-package dev.phoneagent.desktop.collab
+package dev.phoneagent.collab
 
 /**
  * Recipient-side validation (directive §9): the RECEIVER decides, never the
