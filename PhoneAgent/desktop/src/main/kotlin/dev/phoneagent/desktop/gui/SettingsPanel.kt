@@ -1,5 +1,6 @@
 package dev.phoneagent.desktop.gui
 
+import dev.phoneagent.agent.ActionSpeed
 import dev.phoneagent.llm.ProviderProtocol
 import java.awt.BorderLayout
 import java.awt.GridBagConstraints
@@ -31,6 +32,7 @@ class SettingsPanel(
     internal val model = JTextField()
     internal val apiKey = JPasswordField()
     internal val maxSteps = JSpinner(SpinnerNumberModel(30, 1, 200, 1))
+    internal val actionSpeed = JComboBox(ActionSpeed.entries.toTypedArray())
     internal val dryRun = JCheckBox("Dry run (plan only — no actions executed)")
     internal val surface = JComboBox(arrayOf("stub", "cdp"))
     internal val cdpUrl = JTextField()
@@ -62,6 +64,7 @@ class SettingsPanel(
         addRow("Model", styleField(model))
         addRow("API key (not shown in logs)", styleField(apiKey))
         addRow("Max steps", maxSteps)
+        addRow("Action speed", actionSpeed)
         addRow("Surface", surface)
         addRow("CDP URL", styleField(cdpUrl))
         dryRun.foreground = Theme.Text
@@ -113,6 +116,7 @@ class SettingsPanel(
         model.text = s.model
         apiKey.text = s.apiKey ?: ""
         maxSteps.value = s.maxSteps
+        actionSpeed.selectedItem = s.actionSpeed
         dryRun.isSelected = s.dryRun
         surface.selectedItem = s.surface
         cdpUrl.text = s.cdpUrl
@@ -129,6 +133,7 @@ class SettingsPanel(
                 model = model.text.trim().ifBlank { it.model },
                 apiKey = key,
                 maxSteps = (maxSteps.value as Number).toInt(),
+                actionSpeed = actionSpeed.selectedItem as ActionSpeed,
                 dryRun = dryRun.isSelected,
                 surface = surface.selectedItem as String,
                 cdpUrl = cdpUrl.text.trim().ifBlank { it.cdpUrl },

@@ -50,7 +50,8 @@ class SettingsRepository(private val context: Context) {
             backendKind = prefs[KEY_BACKEND_KIND]
                 ?.let { name -> BackendKind.entries.firstOrNull { it.name == name } }
                 ?: BackendKind.LLAMA_SERVER,
-            autopilot = prefs[KEY_AUTOPILOT] ?: false
+            autopilot = prefs[KEY_AUTOPILOT] ?: false,
+            actionSpeed = dev.phoneagent.agent.ActionSpeed.fromPersisted(prefs[KEY_ACTION_SPEED]),
         )
     }
 
@@ -168,7 +169,8 @@ class SettingsRepository(private val context: Context) {
                 backendKind = prefs[KEY_BACKEND_KIND]
                     ?.let { name -> BackendKind.entries.firstOrNull { it.name == name } }
                     ?: BackendKind.LLAMA_SERVER,
-                autopilot = prefs[KEY_AUTOPILOT] ?: false
+                autopilot = prefs[KEY_AUTOPILOT] ?: false,
+                actionSpeed = dev.phoneagent.agent.ActionSpeed.fromPersisted(prefs[KEY_ACTION_SPEED]),
             )
             val next = transform(current).sanitized()
             prefs[KEY_BASE_URL] = next.baseUrl
@@ -194,6 +196,7 @@ class SettingsRepository(private val context: Context) {
             prefs[KEY_TOOL_CALLS_EXPERIMENT] = next.toolCallsExperiment
             prefs[KEY_BACKEND_KIND] = next.backendKind.name
             prefs[KEY_AUTOPILOT] = next.autopilot
+            prefs[KEY_ACTION_SPEED] = next.actionSpeed.name
         }
     }
 
@@ -223,6 +226,7 @@ class SettingsRepository(private val context: Context) {
         val KEY_TOOL_CALLS_EXPERIMENT = booleanPreferencesKey("tool_calls_experiment")
         val KEY_BACKEND_KIND = stringPreferencesKey("backend_kind")
         val KEY_AUTOPILOT = booleanPreferencesKey("autopilot")
+        val KEY_ACTION_SPEED = stringPreferencesKey("action_speed")
         val KEY_PROVIDERS = stringPreferencesKey("providers_json")
         val KEY_ACTIVE_PROVIDER = stringPreferencesKey("active_provider_id")
     }

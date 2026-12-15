@@ -1032,4 +1032,42 @@ class AgentLoopTest {
         assertTrue("outcome=$outcome", outcome is RunOutcome.Aborted)
         assertTrue((outcome as RunOutcome.Aborted).reason.contains("step limit"))
     }
+
+    @Test
+    fun `speculative unique tap fires before the model`() = runTest {
+        val backend = ScriptedBackend(
+            listOf("""{"action":"done","params":{"summary":"wifi handled"}}"""),
+        )
+        val runner = RecordingRunner()
+        val loop = AgentLoop(
+            backend,
+            FakeScreen(listOf("h1", "h2")),
+            runner,
+            config(),
+            options = AgentLoopOptions(enableSpeculative = true),
+        )
+        val outcome = loop.run()
+        assertTrue(outcome is RunOutcome.Success)
+        assertTrue(runner.actions.first() is Action.TapNode)
+        assertEquals("n0", (runner.actions.first() as Action.TapNode).nodeId)
+        assertEquals(1, backend.calls)
+    }
+
+    @Test
+    fun `live directive is in the next model prompt`() = runTest {
+        var directive: String? = "now the bluetooth row"
+        val backend = ScriptedBackend(
+            listOf("""{"action":"done","params":{"summary":"ok"}}"""),
+        )
+        val loop = AgentLoop(
+            backend,
+            FakeScreen(listOf("h1")),
+            RecordingRunner(),
+            config(),
+            options = AgentLoopOptions(pollDirective = { directive.also { directive = null } }),
+        )
+        loop.run()
+        assertTrue(backend.prompts.first().contains("LIVE DIRECTIVE"))
+        assertTrue(backend.prompts.first().contains("bluetooth"))
+    }
 }

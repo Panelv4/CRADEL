@@ -1,5 +1,6 @@
 package dev.phoneagent.desktop.gui
 
+import dev.phoneagent.agent.ActionSpeed
 import dev.phoneagent.agent.AgentLoop
 import dev.phoneagent.agent.AgentLoopOptions
 import dev.phoneagent.agent.LoopConfig
@@ -21,6 +22,7 @@ import dev.phoneagent.service.GuardedActionRunner
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +75,10 @@ class AgentRunController(
     private val gate: PolicyGate = AppPolicyEngine,
 ) {
     private val stopFlag = AtomicBoolean(false)
+    private val userControl = AtomicBoolean(false)
+    private val liveDirective = AtomicReference<String?>(null)
+    private val highlight = MutableStateFlow<Pair<String, String>?>(null)
+    val liveHighlight: StateFlow<Pair<String, String>?> get() = highlight
     private var job: Job? = null
 
     private val _snapshot = MutableStateFlow<RunSnapshot?>(null)
@@ -118,6 +124,18 @@ class AgentRunController(
      * same flag+cancel pair the Android service uses.
      */
     @Synchronized
+    /** Spoken/typed redirect while a run is live — next model step sees it. */
+    fun bargeIn(text: String) {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return
+        liveDirective.set(trimmed)
+        log(ActivityEvent.Kind.SYSTEM, "live directive: ${trimmed.take(80)}")
+    }
+
+    fun setUserHasControl(held: Boolean) {
+        userControl.set(held)
+    }
+
     fun stop() {
         stopFlag.set(true)
         val active = job
@@ -187,7 +205,15 @@ class AgentRunController(
                     maxSteps = s.maxSteps,
                     dryRun = s.dryRun,
                 ),
-                options = AgentLoopOptions(stopRequested = { stopFlag.get() }),
+                options = AgentLoopOptions(
+                    speed = s.actionSpeed,
+                    stopRequested = { stopFlag.get() },
+                    enableSpeculative = s.actionSpeed == ActionSpeed.FAST ||
+                        s.actionSpeed == ActionSpeed.FASTEST,
+                    pollDirective = { liveDirective.getAndSet(null) },
+                    userHasControl = { userControl.get() },
+                    onHighlight = { id, label -> highlight.value = id to label },
+                ),
             )
 
             val liveLoop = loop

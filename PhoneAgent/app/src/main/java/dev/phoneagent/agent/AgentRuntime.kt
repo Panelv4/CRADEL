@@ -313,14 +313,16 @@ object AgentRuntime {
             ),
             screenBudgetChars = profile.treeBudgetChars,
             options = AgentLoopOptions(
-                delayAfterActionMs = if (settings.observationMode ==
-                    dev.phoneagent.data.ObservationMode.VISION
-                ) 500 else 350,
+                speed = settings.actionSpeed,
                 screenWidthPx = metrics.widthPixels,
                 screenHeightPx = metrics.heightPixels,
                 modelTimeoutMs = modelTimeoutMs,
                 stopRequested = { StopStore.isStopRequested() },
                 onRequestScreenshot = { forceCaptureOnce = true },
+                enableSpeculative = settings.actionSpeed ==
+                    dev.phoneagent.agent.ActionSpeed.FAST ||
+                    settings.actionSpeed == dev.phoneagent.agent.ActionSpeed.FASTEST,
+                userHasControl = { StopStore.userHasControl() },
             )
         )
 

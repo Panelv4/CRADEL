@@ -5,10 +5,18 @@ import dev.phoneagent.agent.RunStatus
 import dev.phoneagent.desktop.context.ContextPermissionRegistry
 import dev.phoneagent.desktop.suggest.PreparedProposal
 import dev.phoneagent.desktop.suggest.SuggestionSurfaceController
+import java.awt.AWTEvent
 import java.awt.BorderLayout
 import java.awt.Dimension
 import java.awt.FlowLayout
+import java.awt.GraphicsEnvironment
+import java.awt.KeyEventDispatcher
+import java.awt.KeyboardFocusManager
+import java.awt.Toolkit
+import java.awt.event.KeyEvent
+import java.awt.event.MouseEvent
 import javax.swing.BorderFactory
+import javax.swing.Timer
 import javax.swing.JButton
 import javax.swing.JLabel
 import javax.swing.JPanel
@@ -72,6 +80,25 @@ class DesktopGuiPanel(
     internal val taskField = JTextField()
     internal val runButton = JButton("Run")
     internal val stopButton = JButton("Stop")
+    internal val hud = LiveDriveHud { controller.stop() }
+    private var lastEscAt = 0L
+    private val resumeTimer = Timer(500) { controller.setUserHasControl(false) }.apply {
+        isRepeats = false
+    }
+    private val keyDispatcher = KeyEventDispatcher { e ->
+        if (e.id == KeyEvent.KEY_PRESSED && e.keyCode == KeyEvent.VK_ESCAPE) {
+            val now = System.currentTimeMillis()
+            if (now - lastEscAt <= 1_000L) {
+                controller.stop()
+                true
+            } else {
+                lastEscAt = now
+                false
+            }
+        } else {
+            false
+        }
+    }
 
     init {
         background = Theme.Background
@@ -107,6 +134,7 @@ class DesktopGuiPanel(
         wireActions()
         observeAll()
         refreshOrb()
+        installLiveControls()
     }
 
     // ------------------------------------------------------------------ UI
@@ -234,15 +262,34 @@ class DesktopGuiPanel(
     }
 
     internal fun submitTask(): Boolean {
+        if (controller.isRunning) {
+            val text = taskField.text.trim()
+            if (text.isEmpty()) return false
+            controller.bargeIn(text)
+            statusLabel.text = "live directive sent — acting on it at the next step"
+            return true
+        }
         val started = controller.start(taskField.text)
         if (!started) {
             if (taskField.text.isBlank()) {
                 statusLabel.text = "type a task first — nothing was started"
-            } else if (controller.isRunning) {
-                statusLabel.text = "a run is already active — STOP it first"
             }
         }
         return started
+    }
+
+    private fun installLiveControls() {
+        if (GraphicsEnvironment.isHeadless()) return
+        KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(keyDispatcher)
+        Toolkit.getDefaultToolkit().addAWTEventListener(
+            { ev ->
+                if (ev is MouseEvent && ev.id == MouseEvent.MOUSE_MOVED && controller.isRunning) {
+                    controller.setUserHasControl(true)
+                    resumeTimer.restart()
+                }
+            },
+            AWTEvent.MOUSE_MOTION_EVENT_MASK,
+        )
     }
 
     // ------------------------------------------------------------- observers
@@ -279,6 +326,9 @@ class DesktopGuiPanel(
         observe(settingsStore.flow) {
             modelLabel.text = it.modelLine()
         }
+        observe(controller.liveHighlight) { pair ->
+            hud.setHighlight(pair?.let { "${it.first} ${it.second}".take(80) } ?: " ")
+        }
     }
 
     private fun refreshOrb() {
@@ -291,28 +341,37 @@ class DesktopGuiPanel(
                 statusLabel.text = "idle"
                 statusLabel.foreground = Theme.TextMuted
                 runButton.isEnabled = true
+                runButton.text = "Run"
                 stopButton.isEnabled = false
+                hud.hide()
             }
             is GuiPhase.Running -> {
                 lastStepSeen = 0
                 lastErrorSeen = null
                 modelLabel.text = controller.settingsLine()
-                statusLabel.text = "running — ${phase.task.take(80)}"
+                statusLabel.text = "live — ${phase.task.take(80)}"
                 statusLabel.foreground = Theme.Cyan
-                runButton.isEnabled = false
+                runButton.isEnabled = true
+                runButton.text = "Steer"
                 stopButton.isEnabled = true
+                hud.setStatus("CRADEL Live · ${phase.task.take(48)}")
+                hud.showOnDisplay()
             }
             is GuiPhase.Finished -> {
                 statusLabel.text = "finished (exit ${phase.exitCode}) — audit: ${phase.auditPath}"
                 statusLabel.foreground = if (phase.exitCode == 0) Theme.Success else Theme.Warning
                 runButton.isEnabled = true
+                runButton.text = "Run"
                 stopButton.isEnabled = false
+                hud.hide()
             }
             is GuiPhase.Failed -> {
                 statusLabel.text = "error — ${phase.message}"
                 statusLabel.foreground = Theme.Danger
                 runButton.isEnabled = true
+                runButton.text = "Run"
                 stopButton.isEnabled = false
+                hud.hide()
             }
         }
     }
@@ -377,6 +436,12 @@ class DesktopGuiPanel(
     fun shutdown() {
         suggestionsPanel.shutdown()
         devicesPanel.shutdown()
+        hud.hide()
+        resumeTimer.stop()
+        runCatching {
+            KeyboardFocusManager.getCurrentKeyboardFocusManager()
+                .removeKeyEventDispatcher(keyDispatcher)
+        }
         uiScope.cancel()
         orb.reducedMotion = true // stops the timer if it was running
     }

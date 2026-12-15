@@ -455,6 +455,26 @@ fun SettingsScreen() {
                         )
                     }
                 }
+                Text("Action speed", style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    dev.phoneagent.agent.ActionSpeed.entries.forEach { speed ->
+                        FilterChip(
+                            selected = settings.actionSpeed == speed,
+                            onClick = {
+                                scope.launch {
+                                    app.settings.update { it.copy(actionSpeed = speed) }
+                                }
+                            },
+                            label = { Text(speed.displayName) },
+                        )
+                    }
+                }
+                Text(
+                    "Fast is the default (Skydive-class pacing: almost no wait after a tap). " +
+                        "Fastest drops screenshots entirely. Deliberate slows the cursor so you can follow.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Text(
                     "Text only is the default: cheaper, faster, and works with small local models. " +
                         "Vision adds an annotated, downscaled screenshot per step — it needs a " +

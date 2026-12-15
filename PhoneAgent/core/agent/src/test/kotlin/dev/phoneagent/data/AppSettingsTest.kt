@@ -13,6 +13,7 @@ class AppSettingsTest {
         assertEquals("http://127.0.0.1:8080/v1", s.baseUrl)
         assertTrue(s.localOnly)
         assertEquals(ObservationMode.TEXT_ONLY, s.observationMode)
+        assertEquals(dev.phoneagent.agent.ActionSpeed.FAST, s.actionSpeed)
         assertEquals(30, s.maxSteps)
     }
 

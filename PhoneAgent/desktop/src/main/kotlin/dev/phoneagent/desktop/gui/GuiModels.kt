@@ -24,6 +24,7 @@ data class GuiRunSettings(
     val surface: String = "stub",
     val cdpUrl: String = "http://localhost:9222",
     val auditDir: String = "audit",
+    val actionSpeed: dev.phoneagent.agent.ActionSpeed = dev.phoneagent.agent.ActionSpeed.DEFAULT,
 ) {
     /** One-line model/backend descriptor for the header — never includes the key. */
     fun modelLine(): String = "${protocol.name.lowercase()} · $model · $endpoint"

@@ -1,5 +1,6 @@
 package dev.phoneagent.data
 
+import dev.phoneagent.agent.ActionSpeed
 import dev.phoneagent.llm.BackendKind
 
 /**
@@ -75,6 +76,11 @@ data class AppSettings(
      * NOT affected — those floors hold regardless.
      */
     val autopilot: Boolean = false,
+    /**
+     * See/click pacing. Default FAST — Skydive-class: no extra settle, ~40ms
+     * post-action wait. FASTEST drops vision payloads entirely.
+     */
+    val actionSpeed: ActionSpeed = ActionSpeed.DEFAULT,
 ) {
     companion object {
         /**
@@ -114,6 +120,7 @@ data class AppSettings(
         modelProfile = if (modelProfile in MODEL_PROFILE_IDS) modelProfile else "auto",
         modelTimeoutSeconds = modelTimeoutSeconds.coerceIn(MODEL_TIMEOUT_SECONDS_RANGE)
             .let { if (it in 1 until MIN_MODEL_TIMEOUT_SECONDS) MIN_MODEL_TIMEOUT_SECONDS else it },
-        contextWindow = contextWindow.coerceIn(CONTEXT_WINDOW_RANGE)
+        contextWindow = contextWindow.coerceIn(CONTEXT_WINDOW_RANGE),
+        actionSpeed = actionSpeed,
     )
 }

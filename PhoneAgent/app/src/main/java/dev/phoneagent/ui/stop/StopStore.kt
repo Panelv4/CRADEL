@@ -30,12 +30,23 @@ object StopStore {
         _stopEvents.value += 1
     }
 
+    @Volatile
+    private var lastUserTouchMs: Long = 0L
+
     fun requestPause() {
+        lastUserTouchMs = System.currentTimeMillis()
         _pauseEvents.value += 1
+    }
+
+    /** True for ~1.5s after the human grabbed the screen — agent yields the pointer. */
+    fun userHasControl(): Boolean {
+        val t = lastUserTouchMs
+        return t > 0L && System.currentTimeMillis() - t < 1_500L
     }
 
     /** Called when a new run starts. */
     fun reset() {
         stopRequested = false
+        lastUserTouchMs = 0L
     }
 }
