@@ -1,19 +1,16 @@
-e: The daemon has terminated unexpectedly on startup attempt #1 with error code: 0. The daemon process output:
-> Task :core:agent:compileTestKotlin FAILED
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/agent/AgentLoopTest.kt:1089:20 Argument type mismatch: actual type is 'kotlin.Boolean', but 'kotlin.String!' was expected.
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/agent/AgentLoopTest.kt:1089:54 Argument type mismatch: actual type is 'kotlin.String', but 'kotlin.Boolean' was expected.
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/agent/AgentLoopTest.kt:1113:20 Argument type mismatch: actual type is 'kotlin.Boolean', but 'kotlin.String!' was expected.
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/agent/AgentLoopTest.kt:1113:66 Argument type mismatch: actual type is 'kotlin.String', but 'kotlin.Boolean' was expected.
+dev.phoneagent.agent.ClockTimeTest > typing 4 AM conflicts with 4 PM task FAILED
+dev.phoneagent.agent.TaskSlotsTest > calendar event keeps title and evening time FAILED
+658 tests completed, 2 failed
+> Task :core:agent:test FAILED
 * What went wrong:
-Execution failed for task ':core:agent:compileTestKotlin'.
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':core:agent:compileTestKotlin'.
-BUILD FAILED in 1m 15s
-> Task :core:agent:compileTestKotlin FAILED
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/agent/AgentLoopTest.kt:1089:20 Argument type mismatch: actual type is 'kotlin.Boolean', but 'kotlin.String!' was expected.
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/agent/AgentLoopTest.kt:1089:54 Argument type mismatch: actual type is 'kotlin.String', but 'kotlin.Boolean' was expected.
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/agent/AgentLoopTest.kt:1113:20 Argument type mismatch: actual type is 'kotlin.Boolean', but 'kotlin.String!' was expected.
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/agent/AgentLoopTest.kt:1113:66 Argument type mismatch: actual type is 'kotlin.String', but 'kotlin.Boolean' was expected.
+Execution failed for task ':core:agent:test'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':core:agent:test'.
+BUILD FAILED in 1m 10s
+dev.phoneagent.agent.ClockTimeTest > typing 4 AM conflicts with 4 PM task FAILED
+dev.phoneagent.agent.TaskSlotsTest > calendar event keeps title and evening time FAILED
+658 tests completed, 2 failed
+> Task :core:agent:test FAILED
 * What went wrong:
-Execution failed for task ':core:agent:compileTestKotlin'.
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':core:agent:compileTestKotlin'.
-BUILD FAILED in 10s
+Execution failed for task ':core:agent:test'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':core:agent:test'.
+BUILD FAILED in 12s
