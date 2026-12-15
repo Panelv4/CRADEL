@@ -1086,7 +1086,7 @@ class AgentLoopTest {
         val outcome = loop.run()
         assertTrue(outcome is RunOutcome.Success)
         val summary = (outcome as RunOutcome.Success).summary
-        assertTrue(summary.contains("not verified"), summary)
+        assertTrue(summary, summary.contains("not verified"))
         assertEquals(RunStatus.UNVERIFIED, loop.state.value.status)
     }
 
@@ -1110,7 +1110,7 @@ class AgentLoopTest {
             config(task = "Send WhatsApp to Shreya saying hi", steps = 4),
         )
         loop.run()
-        assertTrue(runner.actions.none { it is Action.TapNode }, "Send must not execute")
+        assertTrue("Send must not execute", runner.actions.none { it is Action.TapNode })
         assertTrue(loop.state.value.steps.any { it.result.startsWith("BLOCKED") })
     }
 }
