@@ -1,7 +1,12 @@
-dev.phoneagent.collab.CollabNodeTest > STOP cancels in-flight remote work and does not complete FAILED
-658 tests completed, 1 failed
-> Task :core:agent:test FAILED
+> Task :core:agent:compileKotlin FAILED
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/main/kotlin/dev/phoneagent/agent/NativeHotPath.kt:60:68 Returns are prohibited for functions with an expression body. Use block body '{...}'.
 * What went wrong:
-Execution failed for task ':core:agent:test'.
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':core:agent:test'.
-BUILD FAILED in 1m 9s
+Execution failed for task ':core:agent:compileKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':core:agent:compileKotlin'.
+BUILD FAILED in 34s
+> Task :core:agent:compileKotlin FAILED
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/main/kotlin/dev/phoneagent/agent/NativeHotPath.kt:60:68 Returns are prohibited for functions with an expression body. Use block body '{...}'.
+* What went wrong:
+Execution failed for task ':core:agent:compileKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':core:agent:compileKotlin'.
+BUILD FAILED in 6s
