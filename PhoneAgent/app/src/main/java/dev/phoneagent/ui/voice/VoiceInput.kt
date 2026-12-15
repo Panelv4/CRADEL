@@ -120,6 +120,7 @@ fun rememberConversationVoice(
     onError: (String) -> Unit,
     onPartial: (String) -> Unit = {},
     onBeginningOfSpeech: () -> Unit = {},
+    onRms: (Float) -> Unit = {},
     prompt: String = "Describe the task",
     duplex: Boolean = true,
 ): () -> Unit {
@@ -165,7 +166,7 @@ fun rememberConversationVoice(
         engine.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) = Unit
             override fun onBeginningOfSpeech() = onBeginningOfSpeech()
-            override fun onRmsChanged(rmsdB: Float) = Unit
+            override fun onRmsChanged(rmsdB: Float) = onRms(rmsdB)
             override fun onBufferReceived(buffer: ByteArray?) = Unit
             override fun onEndOfSpeech() = Unit
             override fun onError(error: Int) {

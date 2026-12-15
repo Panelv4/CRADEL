@@ -2,6 +2,7 @@ package dev.phoneagent.desktop.gui
 
 import dev.phoneagent.agent.RunSnapshot
 import dev.phoneagent.agent.RunStatus
+import dev.phoneagent.agent.WakeArm
 import dev.phoneagent.desktop.context.ContextPermissionRegistry
 
 import dev.phoneagent.desktop.suggest.PreparedProposal
@@ -519,8 +520,16 @@ class DesktopGuiPanel(
     private fun syncWakeListen() {
         if (settingsStore.value.wakeWord && speech.isAvailable()) {
             wakeArmed = speech.startWakeListen { raw ->
-                val cmd = WakeCommandParser.parse(raw) ?: return@startWakeListen
-                SwingUtilities.invokeLater { onWakeCommand(cmd) }
+                when (val decision = WakeArm.decide(raw)) {
+                    is WakeArm.Decision.StartTask ->
+                        SwingUtilities.invokeLater { onWakeCommand(decision.task) }
+                    WakeArm.Decision.Listening ->
+                        SwingUtilities.invokeLater {
+                            statusLabel.text = "Listening. Say the task."
+                            statusLabel.foreground = Theme.TextMuted
+                        }
+                    WakeArm.Decision.Pass -> Unit
+                }
             }
         } else {
             speech.stopWakeListen()

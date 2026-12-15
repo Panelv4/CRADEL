@@ -10,14 +10,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,7 +25,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -65,18 +61,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.phoneagent.PhoneAgentApp
-import dev.phoneagent.R
 import dev.phoneagent.actions.SpeechPrefetch
 import dev.phoneagent.agent.AgentRuntime
 import dev.phoneagent.agent.ChatRoute
@@ -88,7 +79,9 @@ import dev.phoneagent.agent.SpokenClauses
 import dev.phoneagent.agent.VoiceDedup
 import dev.phoneagent.agent.VoiceEcho
 import dev.phoneagent.agent.VoicePhase
-import dev.phoneagent.agent.WakeCommandParser
+import dev.phoneagent.agent.WakeArm
+import dev.phoneagent.ui.components.CradelOrb
+import dev.phoneagent.ui.theme.Cradel
 import dev.phoneagent.data.AppSettings
 import dev.phoneagent.data.ConversationMessage
 import dev.phoneagent.data.ConversationRepository
@@ -112,11 +105,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val Ink = Color(0xFF080705)
-private val Panel = Color(0xFF17110B)
-private val Amber = Color(0xFFFF9D36)
-private val Gold = Color(0xFFFFD179)
-private val Muted = Color(0xFFAA9780)
+private val Ink = Cradel.Bg
+private val Panel = Cradel.Surface
+private val Amber = Cradel.Amber
+private val Gold = Cradel.Gold
+private val Muted = Cradel.Muted
 
 /** Conversational cockpit: everyday chat and device tasks share one durable thread. */
 @Composable
@@ -138,6 +131,16 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
     var ttsReady by remember { mutableStateOf(false) }
     var sawAgentRun by remember { mutableStateOf(false) }
     var lastSpoken by remember { mutableStateOf("") }
+    var voiceRms by remember { mutableStateOf(0f) }
+
+    LaunchedEffect(voicePhase) {
+        val live = voicePhase == VoicePhase.LISTENING
+        FloatingOrbService.markVoiceActive(context, live)
+        if (!live) {
+            voiceRms = 0f
+            FloatingOrbService.setVoiceRms(0f)
+        }
+    }
 
     DisposableEffect(context, settings.localOnly) {
         val holder = arrayOfNulls<TextToSpeech>(1)
@@ -197,9 +200,63 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
     var chatJob by remember { mutableStateOf<Job?>(null) }
     var chatGen by remember { mutableStateOf(0) }
 
+    fun beginDeviceTask(spoken: String, task: String, ack: String = "On it.") {
+        scope.launch {
+            app.conversation.append(ConversationMessage(System.currentTimeMillis(), "user", spoken))
+            val reply = when {
+                AgentRuntime.isRunning && !AgentRuntime.isIdleRun ->
+                    "$ack Your current task is still running: “${AgentRuntime.state.value.task}”. I won't replace or interrupt it."
+                !PermissionChecks.readAll(context).accessibility ->
+                    "I understand the task, but Accessibility isn't enabled yet. Open Setup and enable the PhoneAgent service, then ask me again."
+                !PermissionChecks.overlayGranted(context) ->
+                    "I understand the task, but the floating STOP control needs overlay permission. Grant it in Setup, then ask me again."
+                else -> {
+                    AgentService.start(context, task)
+                    "$ack I'll keep you posted here while I work. You can still chat with me; ordinary conversation won't interrupt the task."
+                }
+            }
+            app.conversation.append(
+                ConversationMessage(
+                    System.currentTimeMillis(),
+                    "assistant",
+                    reply,
+                    kind = ConversationRepository.KIND_TASK,
+                )
+            )
+            withContext(Dispatchers.Main) { speak(reply, flush = true) }
+        }
+    }
+
     fun sendMessage(raw: String) {
         val text = raw.trim()
         if (text.isEmpty()) return
+        when (val decision = WakeArm.decide(text)) {
+            is WakeArm.Decision.StartTask -> {
+                draft = ""
+                beginDeviceTask(spoken = text, task = decision.task)
+                return
+            }
+            WakeArm.Decision.Listening -> {
+                draft = ""
+                scope.launch {
+                    app.conversation.append(ConversationMessage(System.currentTimeMillis(), "user", text))
+                    app.conversation.append(
+                        ConversationMessage(
+                            System.currentTimeMillis(),
+                            "assistant",
+                            "Listening. Say the task.",
+                            kind = ConversationRepository.KIND_CHAT,
+                        ),
+                    )
+                    withContext(Dispatchers.Main) {
+                        speak("Yes?", flush = true)
+                        voicePhase = VoicePhase.LISTENING
+                    }
+                }
+                return
+            }
+            WakeArm.Decision.Pass -> Unit
+        }
         draft = ""
         transientError = null
         val gen = chatGen + 1
@@ -376,43 +433,18 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
         }
     }
 
-    fun beginDeviceTask(spoken: String, task: String, ack: String = "On it.") {
-        scope.launch {
-            app.conversation.append(ConversationMessage(System.currentTimeMillis(), "user", spoken))
-            val reply = when {
-                AgentRuntime.isRunning && !AgentRuntime.isIdleRun ->
-                    "$ack Your current task is still running: “${AgentRuntime.state.value.task}”. I won't replace or interrupt it."
-                !PermissionChecks.readAll(context).accessibility ->
-                    "I understand the task, but Accessibility isn't enabled yet. Open Setup and enable the PhoneAgent service, then ask me again."
-                !PermissionChecks.overlayGranted(context) ->
-                    "I understand the task, but the floating STOP control needs overlay permission. Grant it in Setup, then ask me again."
-                else -> {
-                    AgentService.start(context, task)
-                    "$ack I'll keep you posted here while I work. You can still chat with me; ordinary conversation won't interrupt the task."
-                }
-            }
-            app.conversation.append(
-                ConversationMessage(
-                    System.currentTimeMillis(),
-                    "assistant",
-                    reply,
-                    kind = ConversationRepository.KIND_TASK,
-                )
-            )
-            withContext(Dispatchers.Main) { speak(reply, flush = true) }
-        }
-    }
-
     fun handleSpoken(raw: String) {
         if (VoiceEcho.isEcho(raw, lastSpoken)) return
         if (!VoiceDedup.accept(raw)) return
-        val cmd = if (settings.wakeWord) WakeCommandParser.parse(raw) else null
-        if (cmd != null) beginDeviceTask(spoken = raw, task = cmd) else sendMessage(raw)
+        when (val decision = WakeArm.decide(raw)) {
+            is WakeArm.Decision.StartTask -> beginDeviceTask(spoken = raw, task = decision.task)
+            WakeArm.Decision.Listening -> sendMessage(raw)
+            WakeArm.Decision.Pass -> sendMessage(raw)
+        }
     }
 
     val startVoice = rememberConversationVoice(
         onResult = {
-            FloatingOrbService.markVoiceActive(context, false)
             handleSpoken(it)
         },
         onError = { err ->
@@ -430,6 +462,11 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
             tts?.stop()
             chatJob?.cancel()
             voicePhase = VoicePhase.LISTENING
+            FloatingOrbService.markVoiceActive(context, true)
+        },
+        onRms = { rms ->
+            voiceRms = rms
+            FloatingOrbService.setVoiceRms(rms)
         },
         prompt = if (settings.wakeWord) "Say CRADEL, then what to do" else "Describe the task",
         duplex = true,
@@ -473,13 +510,14 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
     }
 
     Box(
-        Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF130C06), Ink, Color(0xFF080705))))
+        Modifier.fillMaxSize().background(Ink)
     ) {
         Column(Modifier.fillMaxSize()) {
             AssistantHeader(
                 modelName = settings.modelName,
                 localOnly = settings.localOnly,
+                voicePhase = voicePhase,
+                voiceRms = voiceRms,
                 activeTask = run.task.takeIf { run.isActive },
                 activeStatus = buildString {
                     append(run.status.name.replace('_', ' ').lowercase())
@@ -538,21 +576,21 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                     null -> ""
                 }
                 Text(
-                    "LAST TASK  ·  $outcomeLine",
+                    outcomeLine,
                     color = if (run.status == dev.phoneagent.agent.RunStatus.FAILED ||
                         run.status == dev.phoneagent.agent.RunStatus.UNVERIFIED
-                    ) Color(0xFFFFB4AB) else Muted,
-                    fontSize = 10.sp,
+                    ) Cradel.Danger else Muted,
+                    fontSize = 12.sp,
                     maxLines = 2,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 5.dp)
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)
                 )
             }
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Filled.VolumeUp, contentDescription = null, tint = if (settings.speakResults) Amber else Muted, modifier = Modifier.size(18.dp))
-                Text("  Voice replies · natural on-device voice", color = Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Icon(Icons.Filled.VolumeUp, contentDescription = null, tint = if (settings.speakResults) Amber else Muted, modifier = Modifier.size(16.dp))
+                Text("  Speak replies", color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
                 Switch(
                     checked = settings.speakResults,
                     onCheckedChange = { on ->
@@ -567,7 +605,7 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (transcript.isEmpty()) {
-                    item { WelcomePanel(onPrompt = { sendMessage(it) }) }
+                    item { WelcomePanel(onPrompt = { sendMessage(it) }, phase = voicePhase, level = voiceRms) }
                 }
                 val newestMessageId = transcript.lastOrNull()?.id
                 items(transcript, key = { it.id }) { item ->
@@ -592,28 +630,47 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                 onValueChange = { draft = it },
                 onSend = { sendMessage(draft) },
                 onVoice = { requestVoiceInput() },
-                busy = thinking
+                busy = thinking,
+                listening = voicePhase == VoicePhase.LISTENING,
             )
         }
     }
 }
 
 @Composable
-private fun AssistantHeader(modelName: String, localOnly: Boolean, activeTask: String?, activeStatus: String) {
-    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 4.dp)) {
+private fun AssistantHeader(
+    modelName: String,
+    localOnly: Boolean,
+    voicePhase: VoicePhase,
+    voiceRms: Float,
+    activeTask: String?,
+    activeStatus: String,
+) {
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            AssistantOrb(Modifier.size(48.dp), active = activeTask != null)
+            CradelOrb(
+                modifier = Modifier.size(56.dp),
+                size = 56.dp,
+                phase = voicePhase,
+                level = voiceRms,
+            )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("CRADEL", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
-                Text("PERSONAL PHONE INTELLIGENCE", color = Muted, fontSize = 9.sp, letterSpacing = 1.4.sp)
+                Text("Cradel", color = Cradel.Text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    when (voicePhase) {
+                        VoicePhase.LISTENING -> "Listening"
+                        VoicePhase.SPEAKING -> "Speaking"
+                        VoicePhase.THINKING -> "Thinking"
+                        VoicePhase.IDLE -> if (localOnly) "On-device" else "Ready"
+                    },
+                    color = Muted,
+                    fontSize = 13.sp,
+                )
             }
             Column(horizontalAlignment = Alignment.End) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(Gold))
-                    Text(if (localOnly) "  LOCAL MODE" else "  REMOTE MODE", color = Gold, fontSize = 9.sp, letterSpacing = 1.sp)
-                }
-                Text(modelName.take(22), color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
+                Text(if (localOnly) "Local" else "Cloud", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Text(modelName.take(22), color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
             }
         }
         AnimatedVisibility(
@@ -623,16 +680,16 @@ private fun AssistantHeader(modelName: String, localOnly: Boolean, activeTask: S
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFF21150B)).border(1.dp, Color(0xFF68401E), RoundedCornerShape(8.dp)).padding(11.dp),
+                    .background(Cradel.Surface2).border(1.dp, Cradel.Line, RoundedCornerShape(14.dp)).padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(Modifier.size(7.dp).clip(CircleShape).background(Amber))
-                Column(Modifier.padding(start = 9.dp).weight(1f)) {
-                    Text("TASK IN PROGRESS · $activeStatus", color = Amber, fontSize = 9.sp, letterSpacing = 1.sp)
-                    Text(activeTask.orEmpty(), color = Color(0xFFFFE7C7), fontSize = 12.sp, maxLines = 1)
+                Box(Modifier.size(8.dp).clip(CircleShape).background(Amber))
+                Column(Modifier.padding(start = 10.dp).weight(1f)) {
+                    Text(activeStatus.replaceFirstChar { it.uppercase() }, color = Amber, fontSize = 11.sp)
+                    Text(activeTask.orEmpty(), color = Cradel.Text, fontSize = 13.sp, maxLines = 1)
                 }
                 IconButton(onClick = { AgentRuntime.stop() }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Filled.Stop, contentDescription = "Stop task", tint = Color(0xFFFF9C8F))
+                    Icon(Icons.Filled.Stop, contentDescription = "Stop task", tint = Cradel.Danger)
                 }
             }
         }
@@ -640,191 +697,33 @@ private fun AssistantHeader(modelName: String, localOnly: Boolean, activeTask: S
 }
 
 @Composable
-private fun AssistantOrb(modifier: Modifier = Modifier, active: Boolean = false) {
-    if (active) {
-        val scale by rememberInfiniteTransition(label = "brand-mark-pulse").animateFloat(
-            initialValue = 1f,
-            targetValue = 1.055f,
-            animationSpec = infiniteRepeatable(
-                tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse
-            ),
-            label = "brand-mark-scale"
-        )
-        BrandMarkImage(modifier, scale)
-    } else {
-        BrandMarkImage(modifier, 1f)
-    }
-}
-
-@Composable
-private fun BrandMarkImage(modifier: Modifier, scale: Float) {
-    Box(modifier, contentAlignment = Alignment.Center) {
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.radialGradient(listOf(Amber.copy(alpha = .24f), Color.Transparent))
-            )
-        )
-        Image(
-            painter = painterResource(R.drawable.ic_launcher_foreground),
-            contentDescription = "CRADEL phone-and-ember logo",
-            modifier = Modifier.fillMaxSize().graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-        )
-    }
-}
-
-@Composable
-private fun HologramCore(modifier: Modifier = Modifier) {
-    val rotation by rememberInfiniteTransition(label = "hologram").animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(14000, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart),
-        label = "hologram-rotation"
-    )
-    val pulse by rememberInfiniteTransition(label = "core-pulse").animateFloat(
-        initialValue = .84f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "core-glow"
-    )
-    Canvas(modifier.graphicsLayer { rotationZ = rotation }) {
-        val c = center
-        val unit = size.minDimension
-        val radius = unit * .40f
-        drawCircle(
-            Brush.radialGradient(listOf(Amber.copy(alpha = .20f * pulse), Color.Transparent), center = c, radius = radius * 1.65f),
-            radius * 1.65f, c
-        )
-        drawCircle(
-            Brush.radialGradient(
-                listOf(Color(0xFFFFE6A7), Color(0xFFFFA02C), Color(0xFF9D3D0A), Color(0xFF281207), Color(0xFF090705)),
-                center = c, radius = radius * .95f
-            ), radius * .72f, c
-        )
-        val sphereRadius = radius * .72f
-        val spherePath = androidx.compose.ui.graphics.Path().apply {
-            addOval(androidx.compose.ui.geometry.Rect(c.x - sphereRadius, c.y - sphereRadius, c.x + sphereRadius, c.y + sphereRadius))
-        }
-        val phase = Math.toRadians(rotation.toDouble())
-        clipPath(spherePath) {
-            val shimmer = androidx.compose.ui.geometry.Offset(
-                c.x + kotlin.math.cos(phase).toFloat() * sphereRadius * .34f,
-                c.y + kotlin.math.sin(phase * .72).toFloat() * sphereRadius * .24f
-            )
-            drawCircle(
-                Brush.radialGradient(listOf(Color(0xFFFFF4C7).copy(alpha = .72f * pulse), Amber.copy(alpha = .42f), Color.Transparent), center = shimmer, radius = sphereRadius * .92f),
-                sphereRadius * .92f, shimmer
-            )
-            for (latitude in -4..4) {
-                val y = latitude / 5f
-                val width = sphereRadius * kotlin.math.sqrt((1f - y * y).coerceAtLeast(.1f))
-                val bandHeight = (unit * .07f * (1f - kotlin.math.abs(y) * .55f)).coerceAtLeast(1.dp.toPx())
-                drawOval(
-                    color = Gold.copy(alpha = if (latitude == 0) .48f else .22f),
-                    topLeft = androidx.compose.ui.geometry.Offset(c.x - width, c.y + y * sphereRadius - bandHeight / 2f),
-                    size = androidx.compose.ui.geometry.Size(width * 2f, bandHeight),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = (unit * .004f).coerceAtLeast(.7f))
-                )
-            }
-            for (meridian in -3..3) {
-                val angle = phase + meridian * .52
-                val width = sphereRadius * (.08f + kotlin.math.abs(kotlin.math.cos(angle).toFloat()) * .9f)
-                drawOval(
-                    color = Amber.copy(alpha = .18f + kotlin.math.abs(kotlin.math.sin(angle).toFloat()) * .34f),
-                    topLeft = androidx.compose.ui.geometry.Offset(c.x - width, c.y - sphereRadius),
-                    size = androidx.compose.ui.geometry.Size(width * 2f, sphereRadius * 2f),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = (unit * .005f).coerceAtLeast(.8f))
-                )
-            }
-        }
-        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = (unit * .006f).coerceAtLeast(1.dp.toPx()))
-        drawCircle(Gold.copy(alpha = .28f), radius * 1.02f, c, style = stroke)
-        drawCircle(Amber.copy(alpha = .23f), radius * .83f, c, style = stroke)
-        for (layer in 0..2) {
-            val orbitRadius = radius * (1.08f + layer * .10f)
-            drawArc(
-                color = (if (layer == 1) Gold else Amber).copy(alpha = .72f - layer * .12f),
-                startAngle = rotation * (if (layer == 1) -1f else 1f) + layer * 119f,
-                sweepAngle = 62f + layer * 16f,
-                useCenter = false,
-                topLeft = androidx.compose.ui.geometry.Offset(c.x - orbitRadius, c.y - orbitRadius),
-                size = androidx.compose.ui.geometry.Size(orbitRadius * 2f, orbitRadius * 2f),
-                style = androidx.compose.ui.graphics.drawscope.Stroke(width = (unit * .009f).coerceAtLeast(1.dp.toPx()))
-            )
-        }
-        for (orbit in 0..3) {
-            val orbitX = radius * (1.00f + orbit * .075f)
-            val orbitY = orbitX * (.34f + orbit * .12f)
-            drawArc(
-                color = (if (orbit % 2 == 0) Gold else Amber).copy(alpha = .18f + orbit * .045f),
-                startAngle = 0f,
-                sweepAngle = 360f,
-                useCenter = false,
-                topLeft = androidx.compose.ui.geometry.Offset(c.x - orbitX, c.y - orbitY),
-                size = androidx.compose.ui.geometry.Size(orbitX * 2f, orbitY * 2f),
-                style = androidx.compose.ui.graphics.drawscope.Stroke(width = (unit * .004f).coerceAtLeast(.8f))
-            )
-            val satelliteAngle = phase * (1.1 + orbit * .23) + orbit * 1.7
-            val satellite = androidx.compose.ui.geometry.Offset(
-                c.x + kotlin.math.cos(satelliteAngle).toFloat() * orbitX,
-                c.y + kotlin.math.sin(satelliteAngle).toFloat() * orbitY
-            )
-            drawCircle(if (orbit % 2 == 0) Gold else Amber, (unit * (.012f - orbit * .0015f)).coerceAtLeast(.8f), satellite)
-        }
-        for (tick in 0 until 72) {
-            val angle = Math.PI * 2.0 * tick / 72.0
-            val outer = radius * 1.24f
-            val length = if (tick % 6 == 0) unit * .035f else unit * .014f
-            val start = androidx.compose.ui.geometry.Offset(c.x + kotlin.math.cos(angle).toFloat() * (outer - length), c.y + kotlin.math.sin(angle).toFloat() * (outer - length))
-            val end = androidx.compose.ui.geometry.Offset(c.x + kotlin.math.cos(angle).toFloat() * outer, c.y + kotlin.math.sin(angle).toFloat() * outer)
-            drawLine(Gold.copy(alpha = if (tick % 6 == 0) .5f else .18f), start, end, strokeWidth = (unit * .004f).coerceAtLeast(.7f))
-        }
-        for (i in 0 until 84) {
-            val angle = i * 2.39996 + rotation * (if (i % 2 == 0) .006f else -.004f)
-            val radial = radius * (.72f + ((i * 29) % 39) / 100f)
-            val point = androidx.compose.ui.geometry.Offset(
-                c.x + kotlin.math.cos(angle).toFloat() * radial,
-                c.y + kotlin.math.sin(angle).toFloat() * radial
-            )
-            val spark = if (i % 7 == 0) Gold else Amber
-            val dot = (unit * if (i % 7 == 0) .014f else .006f).coerceAtLeast(.7f)
-            drawCircle(spark.copy(alpha = if (i % 4 == 0) .88f else .42f), dot, point)
-        }
-        drawLine(Gold.copy(alpha = .8f * pulse), androidx.compose.ui.geometry.Offset(c.x - radius * .54f, c.y), androidx.compose.ui.geometry.Offset(c.x + radius * .54f, c.y), strokeWidth = (unit * .012f).coerceAtLeast(1.dp.toPx()))
-        drawCircle(Color(0xFFFFF2D1).copy(alpha = .9f), (unit * .018f).coerceAtLeast(1.dp.toPx()), c)
-    }
-}
-
-@Composable
-private fun WelcomePanel(onPrompt: (String) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().height(218.dp), contentAlignment = Alignment.Center) {
-            HologramCore(Modifier.size(206.dp))
-            Text("01", color = Gold.copy(alpha = .8f), fontSize = 9.sp, letterSpacing = 2.sp, modifier = Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 20.dp))
-            Text("CORE / ACTIVE", color = Muted, fontSize = 8.sp, letterSpacing = 1.5.sp, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 12.dp))
-        }
-        Text("CRADEL SYSTEM ONLINE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 2.2.sp)
-        Text("Good to have you here.", color = Color(0xFFFFF4E5), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+private fun WelcomePanel(
+    onPrompt: (String) -> Unit,
+    phase: VoicePhase = VoicePhase.IDLE,
+    level: Float = 0f,
+) {
+    Column(
+        Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp, start = 8.dp, end = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        CradelOrb(modifier = Modifier.size(120.dp), size = 120.dp, phase = phase, level = level)
+        Text("Good to have you here.", color = Cradel.Text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
         Text(
-            "Talk naturally, or tap the mic and say CRADEL, then the task. I’ll keep the conversation and the work connected.",
-            color = Muted, fontSize = 13.sp, lineHeight = 19.sp,
+            "Tap the mic and say Cradel, then the task — or just talk.",
+            color = Muted, fontSize = 14.sp, lineHeight = 20.sp,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = Modifier.padding(top = 6.dp, bottom = 18.dp, start = 12.dp, end = 12.dp)
+            modifier = Modifier.padding(top = 6.dp, bottom = 22.dp, start = 12.dp, end = 12.dp)
         )
-        Text("QUICK START  /  CHOOSE YOUR FIRST SIGNAL", color = Muted, fontSize = 8.sp, letterSpacing = 1.4.sp, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
-        listOf("Hey, how's your day going?", "Open Settings", "Tell me something interesting").forEachIndexed { index, prompt ->
+        listOf("Hey, how's your day going?", "Open Settings", "Set an alarm for 7 AM").forEach { prompt ->
             Surface(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 7.dp).clickable { onPrompt(prompt) },
-                shape = RoundedCornerShape(5.dp), color = Color(0xFF120D08),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF4A3019))
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).clickable { onPrompt(prompt) },
+                shape = RoundedCornerShape(14.dp),
+                color = Cradel.Surface,
+                border = androidx.compose.foundation.BorderStroke(1.dp, Cradel.Line)
             ) {
-                Row(Modifier.padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("0${index + 1}", color = Amber, fontSize = 9.sp, letterSpacing = 1.sp)
-                    Spacer(Modifier.width(12.dp))
-                    Text(prompt, color = Color(0xFFEBD9C1), fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    Text("↗", color = Gold, fontSize = 14.sp)
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(prompt, color = Cradel.Text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    Text("→", color = Gold, fontSize = 16.sp)
                 }
             }
         }
@@ -835,10 +734,10 @@ private fun WelcomePanel(onPrompt: (String) -> Unit) {
 private fun MessageBubble(message: ConversationMessage, animateEntrance: Boolean = false) {
     val fromUser = message.role == "user"
     val shape = RoundedCornerShape(
-        topStart = 9.dp,
-        topEnd = 9.dp,
-        bottomStart = if (fromUser) 9.dp else 2.dp,
-        bottomEnd = if (fromUser) 2.dp else 9.dp
+        topStart = 18.dp,
+        topEnd = 18.dp,
+        bottomStart = if (fromUser) 18.dp else 6.dp,
+        bottomEnd = if (fromUser) 6.dp else 18.dp
     )
     AnimatedVisibility(
         visible = true,
@@ -852,17 +751,16 @@ private fun MessageBubble(message: ConversationMessage, animateEntrance: Boolean
         Row(Modifier.fillMaxWidth(), horizontalArrangement = if (fromUser) Arrangement.End else Arrangement.Start) {
             Column(
                 Modifier.fillMaxWidth(.88f).clip(shape)
-                    .background(if (fromUser) Brush.linearGradient(listOf(Color(0xFF4B280F), Color(0xFF26170D))) else Brush.linearGradient(listOf(Color(0xFF17110C), Color(0xFF100C08))))
-                    .border(1.dp, if (fromUser) Color(0xFF8F5422) else Color(0xFF4A321E), shape)
+                    .background(if (fromUser) Cradel.Surface2 else Cradel.Surface)
                     .padding(horizontal = 14.dp, vertical = 11.dp)
             ) {
                 if (!fromUser && message.kind == ConversationRepository.KIND_TASK) {
-                    Text("PHONE TASK  /  CRADEL", color = Amber, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(bottom = 4.dp))
+                    Text("Task", color = Amber, fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(bottom = 4.dp))
                 }
                 if (!fromUser && message.kind == ConversationRepository.KIND_CLARIFICATION) {
-                    Text("NEEDS YOUR INPUT  /  CRADEL", color = Color(0xFFFF9C8F), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(bottom = 4.dp))
+                    Text("Needs you", color = Cradel.Danger, fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(bottom = 4.dp))
                 }
-                Text(message.text, color = if (fromUser) Color(0xFFFFEBD2) else Color(0xFFE9D9C6), fontSize = 14.sp, lineHeight = 20.sp)
+                Text(message.text, color = Cradel.Text, fontSize = 15.sp, lineHeight = 22.sp)
             }
         }
     }
@@ -893,41 +791,49 @@ private fun ThinkingIndicator() {
                     .background(Amber.copy(alpha = alpha))
             )
         }
-        Text("CRADEL is thinking…", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp))
+        Text("Thinking…", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp))
     }
 }
 
 @Composable
-private fun Composer(value: String, onValueChange: (String) -> Unit, onSend: () -> Unit, onVoice: () -> Unit, busy: Boolean) {
+private fun Composer(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onSend: () -> Unit,
+    onVoice: () -> Unit,
+    busy: Boolean,
+    listening: Boolean = false,
+) {
     Row(
-        Modifier.fillMaxWidth().imePadding().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)
-            .clip(RoundedCornerShape(9.dp)).background(Color(0xFF120D08))
-            .border(1.dp, Color(0xFF5B3A1E), RoundedCornerShape(9.dp)).padding(start = 12.dp, end = 7.dp, top = 6.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth().imePadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp)
+            .clip(RoundedCornerShape(24.dp)).background(Cradel.Surface)
+            .border(1.dp, if (listening) Amber else Cradel.Line, RoundedCornerShape(24.dp))
+            .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
             modifier = Modifier.weight(1f),
-            placeholder = { Text("Message CRADEL…", color = Muted, fontSize = 14.sp) },
+            placeholder = { Text(if (listening) "Listening…" else "Message Cradel", color = Muted, fontSize = 15.sp) },
             maxLines = 4,
             singleLine = false,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { onSend() }),
-            shape = RoundedCornerShape(7.dp),
+            shape = RoundedCornerShape(20.dp),
             colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent,
-                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                focusedTextColor = Cradel.Text, unfocusedTextColor = Cradel.Text,
                 cursorColor = Amber
             )
         )
-        IconButton(onClick = onVoice, modifier = Modifier.size(40.dp)) {
-            Icon(Icons.Filled.Mic, contentDescription = "Speak", tint = Muted)
+        IconButton(onClick = onVoice, modifier = Modifier.size(42.dp)) {
+            Icon(Icons.Filled.Mic, contentDescription = "Speak", tint = if (listening) Amber else Muted)
         }
         IconButton(
             onClick = onSend,
             enabled = value.isNotBlank() && !busy,
-            modifier = Modifier.size(40.dp).clip(CircleShape).background(if (value.isNotBlank() && !busy) Amber else Color(0xFF263749))
+            modifier = Modifier.size(42.dp).clip(CircleShape).background(if (value.isNotBlank() && !busy) Amber else Cradel.Surface2)
         ) {
             Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = if (value.isNotBlank() && !busy) Ink else Muted, modifier = Modifier.size(18.dp))
         }

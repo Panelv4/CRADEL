@@ -168,6 +168,15 @@ class FloatingOrbService : Service() {
             runCatching { context.startService(intent) }
         }
 
+        /** Latest recognizer RMS for overlay waves. 0 when idle. */
+        @Volatile
+        var voiceRms: Float = 0f
+            private set
+
+        fun setVoiceRms(value: Float) {
+            voiceRms = value.coerceAtLeast(0f)
+        }
+
         private fun setEnabled(context: Context, enabled: Boolean) {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit()

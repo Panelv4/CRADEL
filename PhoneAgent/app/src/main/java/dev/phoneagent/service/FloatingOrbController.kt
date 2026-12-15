@@ -7,7 +7,6 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.RadialGradient
-import android.graphics.RectF
 import android.graphics.Shader
 import android.os.Build
 import android.provider.Settings
@@ -16,7 +15,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -72,8 +70,8 @@ class FloatingOrbController(
                 }
         }
         val lp = WindowManager.LayoutParams(
-            dp(62),
-            dp(62),
+            dp(112),
+            dp(112),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
@@ -118,16 +116,13 @@ class FloatingOrbController(
     private class OrbView(context: Context) : View(context) {
         private val density = resources.displayMetrics.density
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val bounds = RectF()
         private var rotation = 0f
-        private var pulse = 0f
         private var listening = false
         private val animator = ValueAnimator.ofFloat(0f, 360f).apply {
             duration = 10_000L
             repeatCount = ValueAnimator.INFINITE
             addUpdateListener {
                 rotation = it.animatedValue as Float
-                pulse = (sin(Math.toRadians(rotation.toDouble())) * .5 + .5).toFloat()
                 invalidate()
             }
         }
@@ -138,6 +133,7 @@ class FloatingOrbController(
 
         fun setListening(active: Boolean) {
             listening = active
+            animator.duration = if (active) 1100L else 12_000L
             invalidate()
         }
 
@@ -146,76 +142,43 @@ class FloatingOrbController(
             val cx = width / 2f
             val cy = height / 2f
             val unit = minOf(width, height).toFloat()
-            val r = unit * .29f
-            val orange = if (listening) Color.rgb(255, 213, 119) else Color.rgb(255, 157, 54)
-            val halo = r * (1.6f + pulse * (if (listening) .28f else .09f))
+            val r = unit * 0.16f
+            val orange = if (listening) Color.rgb(255, 213, 119) else Color.rgb(232, 160, 74)
+            val rms = FloatingOrbService.voiceRms
+            val amp = ((rms / 10f).coerceIn(0f, 1f) * 0.5f) + if (listening) 0.35f else 0.08f
+            val waveT = (rotation / 360f)
 
-            paint.style = Paint.Style.FILL
-            paint.shader = RadialGradient(
-                cx, cy, halo,
-                intArrayOf(Color.argb(if (listening) 112 else 76, 255, 132, 38), Color.TRANSPARENT),
-                null, Shader.TileMode.CLAMP
-            )
-            canvas.drawCircle(cx, cy, halo, paint)
-            paint.shader = null
-
-            // Multi-plane, continuously rotating orbital cage.
-            val orbitR = r * 1.47f
-            for (plane in 0..3) {
-                val save = canvas.save()
-                canvas.rotate(rotation * (if (plane % 2 == 0) 1f else -.68f) + plane * 43f, cx, cy)
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = (if (plane == 0) 1.15f else .72f) * density
-                paint.color = Color.argb(55 + plane * 13, 255, if (plane % 2 == 0) 173 else 126, 49)
-                bounds.set(cx - orbitR, cy - orbitR * (.34f + plane * .12f), cx + orbitR, cy + orbitR * (.34f + plane * .12f))
-                canvas.drawOval(bounds, paint)
-                paint.style = Paint.Style.FILL
-                paint.color = if (plane % 2 == 0) Color.rgb(255, 220, 147) else orange
-                canvas.drawCircle(cx + orbitR, cy, (1.2f + plane * .25f) * density, paint)
-                canvas.restoreToCount(save)
+            paint.style = Paint.Style.STROKE
+            for (i in 0..2) {
+                val t = (waveT + i * 0.28f) % 1f
+                val rr = r * (1.35f + t * (1.15f + amp))
+                val a = ((1f - t) * (if (listening) 130 else 28) * (0.55f + amp)).toInt().coerceIn(0, 180)
+                paint.strokeWidth = (1.5f + (1f - t) * 1.8f) * density
+                paint.color = Color.argb(a, 255, 209, 121)
+                canvas.drawCircle(cx, cy, rr, paint)
             }
 
             paint.style = Paint.Style.FILL
             paint.shader = RadialGradient(
-                cx - r * .22f, cy - r * (.22f + pulse * .09f), r * 1.4f,
-                intArrayOf(Color.rgb(255, 241, 183), orange, Color.rgb(107, 39, 9), Color.rgb(14, 9, 5)),
-                floatArrayOf(0f, .28f, .67f, 1f), Shader.TileMode.CLAMP
+                cx - r * 0.22f, cy - r * 0.28f, r * 1.35f,
+                intArrayOf(Color.rgb(255, 243, 214), orange, Color.rgb(184, 117, 40), Color.rgb(26, 18, 8)),
+                floatArrayOf(0f, 0.35f, 0.72f, 1f), Shader.TileMode.CLAMP
             )
             canvas.drawCircle(cx, cy, r, paint)
             paint.shader = null
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 1f * density
-            paint.color = Color.argb(205, 255, 191, 94)
+            paint.strokeWidth = 1.2f * density
+            paint.color = Color.argb(180, 255, 217, 160)
             canvas.drawCircle(cx, cy, r, paint)
-
-            // Fine animated longitude / latitude traces make the tiny globe read as a sphere.
-            val meshSave = canvas.save()
-            canvas.rotate(rotation * .82f, cx, cy)
-            for (line in -2..2) {
-                val squeeze = .12f + abs(cos(Math.toRadians(rotation.toDouble()) + line * .55)).toFloat() * .72f
-                paint.strokeWidth = .65f * density
-                paint.color = Color.argb(66 + line * 13, 255, 193, 93)
-                bounds.set(cx - r * squeeze, cy - r * .94f, cx + r * squeeze, cy + r * .94f)
-                canvas.drawOval(bounds, paint)
-            }
-            for (line in -2..2) {
-                val y = line * r * .28f
-                val widthAt = r * kotlin.math.sqrt((1f - (y / r) * (y / r)).coerceAtLeast(.12f))
-                paint.color = Color.argb(if (line == 0) 118 else 62, 255, 208, 132)
-                bounds.set(cx - widthAt, cy + y - density, cx + widthAt, cy + y + density)
-                canvas.drawOval(bounds, paint)
-            }
-            canvas.restoreToCount(meshSave)
             paint.style = Paint.Style.FILL
-            paint.color = Color.WHITE
-            canvas.drawCircle(cx - r * .22f, cy - r * .27f, density, paint)
-            if (listening) {
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = density
-                paint.color = Color.argb((95 + pulse * 120).toInt().coerceIn(0, 215), 255, 209, 121)
-                canvas.drawCircle(cx, cy, r * (1.24f + pulse * .12f), paint)
-                paint.style = Paint.Style.FILL
-            }
+            paint.color = Color.argb(90, 255, 217, 160)
+            val tick = Math.toRadians(rotation.toDouble())
+            canvas.drawCircle(
+                cx + cos(tick).toFloat() * r * 1.28f,
+                cy + sin(tick).toFloat() * r * 1.28f,
+                2.2f * density,
+                paint,
+            )
         }
 
         override fun onDetachedFromWindow() {
