@@ -1,15 +1,14 @@
-dev.phoneagent.collab.CollabNodeTest > STOP cancels in-flight remote work and does not complete FAILED
 dev.phoneagent.collab.CollabNodeTest > api keys in task text never travel on the wire FAILED
-595 tests completed, 2 failed
+603 tests completed, 1 failed
 > Task :core:agent:test FAILED
 * What went wrong:
 Execution failed for task ':core:agent:test'.
 org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':core:agent:test'.
-BUILD FAILED in 1m 25s
+BUILD FAILED in 1m 31s
 dev.phoneagent.collab.CollabNodeTest > api keys in task text never travel on the wire FAILED
+603 tests completed, 1 failed
 > Task :core:agent:test FAILED
-595 tests completed, 1 failed
 * What went wrong:
 Execution failed for task ':core:agent:test'.
 org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':core:agent:test'.
-BUILD FAILED in 15s
+BUILD FAILED in 16s
