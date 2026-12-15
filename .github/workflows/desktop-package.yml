@@ -19,7 +19,7 @@ on:
       app_version:
         description: "Installer version (x.y.z)"
         type: string
-        default: "0.1.0"
+        default: "0.2.0"
   push:
     branches:
       - "arena/c81ef63b-phone-agent"
@@ -54,7 +54,7 @@ jobs:
         id: meta
         shell: pwsh
         run: |
-          $version = "0.1.0"
+          $version = "0.2.0"
           if ("${{ github.event.inputs.app_version }}" -ne "") {
             $version = "${{ github.event.inputs.app_version }}"
           }
@@ -191,6 +191,21 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "::error::Refusing to publish: this job is gated on publish_release=true, but creating a GitHub Release still requires an explicit human authorization in the project rules. Wire gh release create here only after that authorization."
+          set -euo pipefail
+          VERSION="${{ needs.package.outputs.version }}"
+          TAG="v${VERSION}"
           ls -la dist
-          exit 1
+          FILE=$(ls dist/*.exe | head -1)
+          test -n "$FILE"
+          NOTES="PhoneAgent/docs/RELEASE-NOTES-0.2.0.md"
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" --repo "${{ github.repository }}" --clobber "$FILE"
+            gh release edit "$TAG" --repo "${{ github.repository }}" --notes-file "$NOTES"
+          else
+            gh release create "$TAG" "$FILE" \
+              --repo "${{ github.repository }}" \
+              --title "CRADEL ${VERSION} — desktop" \
+              --notes-file "$NOTES" \
+              --target "${{ github.sha }}"
+          fi
+          echo "https://github.com/${{ github.repository }}/releases/tag/${TAG}"

@@ -4,12 +4,16 @@ import dev.phoneagent.agent.ActionSpeed
 import dev.phoneagent.agent.AgentLoop
 import dev.phoneagent.agent.AgentLoopOptions
 import dev.phoneagent.agent.LoopConfig
+import dev.phoneagent.agent.PromptBuilder
 import dev.phoneagent.agent.RunOutcome
 import dev.phoneagent.agent.RunSnapshot
 import dev.phoneagent.desktop.DesktopAudit
 import dev.phoneagent.desktop.DesktopSurface
 import dev.phoneagent.desktop.StubSurface
+import dev.phoneagent.desktop.memory.TaskLog
+import dev.phoneagent.desktop.memory.UserMemory
 import dev.phoneagent.desktop.surface.cdp.CdpSurface
+import dev.phoneagent.desktop.surface.mac.MacAxSurface
 import dev.phoneagent.desktop.surface.uia.UiaSurface
 import dev.phoneagent.llm.LlmBackend
 import dev.phoneagent.llm.createBackend
@@ -74,6 +78,7 @@ class AgentRunController(
         when (s.surface.lowercase()) {
             "cdp" -> CdpSurface(s.cdpUrl)
             "uia", "win", "windows" -> UiaSurface()
+            "ax", "mac", "macos" -> MacAxSurface()
             else -> StubSurface()
         }
     },
@@ -174,6 +179,9 @@ class AgentRunController(
             backend = backendFactory(s)
             // Same defaults the CLI applies at run start.
             AppPolicyEngine.configure(PolicyEngine.PolicyConfig())
+            val mem = memoryDirOf(s)
+            PromptBuilder.memorySummary = UserMemory.renderSummary(UserMemory.load(mem))
+            TaskLog.appendOpen(mem, task)
             surface = surfaceFactory(s)
 
             runner = GuardedActionRunner(
@@ -332,6 +340,9 @@ class AgentRunController(
         val exitCode = exitCodeOf(outcome)
         log(ActivityEvent.Kind.OUTCOME, "run $runId finished: $outcome")
         log(ActivityEvent.Kind.AUDIT, "audit: ${auditFile.absolutePath}")
+        if (snapshot.task.isNotBlank()) {
+            TaskLog.mark(memoryDirOf(s), snapshot.task, done = outcome is RunOutcome.Success)
+        }
         _phase.value = GuiPhase.Finished(outcome, exitCode, auditFile.absolutePath, runId)
     }
 

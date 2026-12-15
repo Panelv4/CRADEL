@@ -19,7 +19,8 @@ did.
 | On-screen status / annotations | Live HUD + highlight of the node about to be used |
 | Deliberate / Balanced / Fast cursor | Settings → Action speed |
 | Voice / floating orb | Desktop: always-on-top orb. Say **“CRADEL do …”** (Hey Google style). Mic stays on while wake listening is enabled. Talk / Ctrl+Space is fallback. Windows Speech only. |
-| Native desktop control | **UI Automation** tree (`--surface uia`, GUI default on Windows). Foreground window, same `n0 Button "Save"` grammar. No screenshot loop. |
+| Native desktop control | **UI Automation** on Windows (`uia`), **Accessibility** on Mac (`ax`). Same `n0 Button "Save"` grammar. No screenshot loop. |
+| Daily memory | **Absorb** (opt-in) writes `user.md` from Desktop/Documents/Downloads **names**. `tasks.md` logs done / not done. |
 
 ## What we did not fake
 
@@ -30,6 +31,10 @@ did.
 - Overlay drawings on *other* Windows apps would need JNI; the HUD is CRADEL's
   own always-on-top strip. Native **clicks** go through UI Automation (Invoke /
   clickable point), not through a video model.
+- Skydive on Mac is **Screen Recording** (live video into the model) plus
+  **Accessibility** (click/type). We take the Accessibility tree. We do not
+  send a live desktop video feed anywhere.
+- Absorb does **not** read the whole disk.
 
 ## How to use it
 
@@ -51,5 +56,9 @@ unchanged; touching the screen pauses the agent briefly.
 
 `SpeculativeStartTest`, `ActionSpeedTest`, two `AgentLoopTest` cases
 (speculative tap skips the model; live directive lands in the prompt),
-`DesktopSpeechTest`, `DesktopVoiceTest`, `WakeCommandParserTest`, and `UiaSurfaceTest`.
+`DesktopSpeechTest`, `DesktopVoiceTest`, `WakeCommandParserTest`, `UiaSurfaceTest`,
+`UserMemoryTest`, `TaskLogTest`, `VoicePickerTest`, and `MacAxSurfaceTest`.
 This sandbox may not have a JDK — do not treat this file as a green CI run.
+
+Desktop **0.2.0**: [RELEASE-NOTES-0.2.0.md](RELEASE-NOTES-0.2.0.md),
+[GitHub release v0.2.0](https://github.com/Panelv4/CRADEL/releases/tag/v0.2.0).

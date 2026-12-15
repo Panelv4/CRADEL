@@ -1,20 +1,39 @@
-# PhoneAgent
+# CRADEL / PhoneAgent
 
-An open-source Android app that lets a **model you configure** observe and control the phone it
-runs on — through the Accessibility API, with a policy layer between the model and the device.
+An open-source agent that lets a **model you configure** observe and control **your phone or your
+PC** — accessibility tree first, with a policy layer between the model and the device.
 
-Single APK. No server. No exposed API. No telemetry. Apache-2.0.
-Built entirely from a phone: edit on GitHub → Actions builds → download the APK.
+No telemetry. Apache-2.0. Android APK + Windows desktop.
 
-> **Status: feature-complete (Phases 1–7) and hardened.** Text and vision observation, an agent
-> loop with verification and loop detection, a policy layer with approvals and default-deny lists
-> (deep policy audit merged), a floating STOP, an audit log, local-model support via llama.cpp in
-> Termux, and an in-app **Profile & memory** flow that collects only basic facts with per-permission
-> consent. **603 unit tests, 0 failures, no emulator required.**
+> **Status: 0.2.0 desktop.** Wake word **“CRADEL do …”**, Windows UI Automation, macOS
+> Accessibility tree, Absorb → `user.md` / `tasks.md`, daily apps (Gmail, Canvas, …).
+> Android remains feature-complete (Phases 1–7). We match Skydive’s *pacing and tree control*,
+> not their live desktop video into GPT-6.
+
+### Try the desktop build
+
+| | |
+|---|---|
+| **Windows** | [CRADEL 0.2.0 release](https://github.com/Panelv4/CRADEL/releases/tag/v0.2.0) — unsigned `.exe`. SmartScreen will warn. |
+| **Run** | Start menu → **CRADEL**, or say **“CRADEL do open notepad”**. Surface **uia** is the default on Windows. |
+| **Mac** | Same JVM app, surface **ax** (Accessibility). No `.dmg` in this cut. |
+| **Docs** | [`PhoneAgent/docs/LIVE_DRIVE.md`](PhoneAgent/docs/LIVE_DRIVE.md) · [`PhoneAgent/docs/RELEASE-NOTES-0.2.0.md`](PhoneAgent/docs/RELEASE-NOTES-0.2.0.md) |
 
 ---
 
 ## What it does
+
+### Desktop (0.2.0)
+
+1. **Listen** — say **“CRADEL do …”** (mic on only while wake listening is enabled).
+2. **See** — Windows UI Automation or macOS Accessibility tree (`n0 Button "Save"`), not a screenshot loop.
+3. **Act** — tap_node / type / open_app, Fast/Fastest pacing, Steer mid-task, Esc Esc stops.
+4. **Remember** — Life tab **Absorb** writes `user.md` from Desktop/Documents/Downloads *names* (not the whole disk). `tasks.md` marks done / not done.
+5. **Daily apps** — Gmail identity, Canvas API token (in memory), one-click Calendar / Drive / WhatsApp / Notion.
+
+### Phone
+
+You type a goal — *\"open Settings and turn on Wi-Fi\"*. The app:
 
 You type a goal — *"open Settings and turn on Wi-Fi"*. The app:
 
@@ -224,6 +243,8 @@ app/src/main/java/dev/phoneagent/
 
 ## Docs
 
+- `PhoneAgent/docs/LIVE_DRIVE.md` — Skydive-class desktop loop, wake word, UIA/AX, Absorb.
+- `PhoneAgent/docs/RELEASE-NOTES-0.2.0.md` — desktop 0.2.0.
 - `docs/audit/` — the deep policy audit trail: proposals, reports, and the remediation log
   (`00-audit.md` … `10-remediation-audit.md`).
 - `docs/audit-missing-action-investigation.md` — investigation of an action the parser never saw.

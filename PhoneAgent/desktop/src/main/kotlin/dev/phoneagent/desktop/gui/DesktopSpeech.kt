@@ -28,6 +28,7 @@ object DesktopSpeech : DesktopSpeechClient {
     private val wakeLock = Any()
     private var wakeProc: Process? = null
     private var wakeScript: java.io.File? = null
+    @Volatile private var chosenVoice: String? = null
 
     override fun isAvailable(): Boolean =
         WindowsShell.isWindows() && WindowsShell.findPowershell() != null
@@ -82,10 +83,18 @@ object DesktopSpeech : DesktopSpeechClient {
         val ps = WindowsShell.findPowershell() ?: return
         if (!WindowsShell.isWindows()) return
         try {
+            val voice = resolveVoice()
+            val select = if (voice == null) {
+                ""
+            } else {
+                val safe = voice.replace("'", "''")
+                "try { \$s.SelectVoice('$safe'); } catch {} "
+            }
             val proc = ProcessBuilder(
                 ps, "-NoProfile", "-NonInteractive", "-Command",
                 "Add-Type -AssemblyName System.Speech; " +
                     "\$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; " +
+                    select +
                     "\$s.Speak([Console]::In.ReadToEnd()); \$s.Dispose()",
             ).start()
             proc.outputStream.bufferedWriter(Charsets.UTF_8).use { it.write(spoken) }
@@ -94,6 +103,33 @@ object DesktopSpeech : DesktopSpeechClient {
         } catch (_: Exception) {
             // TTS is best-effort; never fail a run because the speaker is muted.
         }
+    }
+
+    internal fun resolveVoice(): String? {
+        chosenVoice?.let { return it }
+        val names = listVoices()
+        val pick = VoicePicker.pick(names, System.getProperty("user.name").orEmpty())
+        chosenVoice = pick
+        return pick
+    }
+
+    internal fun listVoices(): List<String> {
+        val ps = WindowsShell.findPowershell() ?: return emptyList()
+        if (!WindowsShell.isWindows()) return emptyList()
+        return runCatching {
+            val proc = ProcessBuilder(
+                ps, "-NoProfile", "-NonInteractive", "-Command",
+                "Add-Type -AssemblyName System.Speech; " +
+                    "(New-Object System.Speech.Synthesis.SpeechSynthesizer)." +
+                    "GetInstalledVoices() | ForEach-Object { \$_.VoiceInfo.Name }",
+            ).redirectErrorStream(true).start()
+            val out = proc.inputStream.bufferedReader().readText()
+            if (!proc.waitFor(4, TimeUnit.SECONDS)) {
+                proc.destroyForcibly()
+                return@runCatching emptyList()
+            }
+            out.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
+        }.getOrDefault(emptyList())
     }
 
     override fun startWakeListen(onHeard: (String) -> Unit): Boolean {

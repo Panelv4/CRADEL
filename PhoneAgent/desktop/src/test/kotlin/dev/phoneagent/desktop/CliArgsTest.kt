@@ -81,6 +81,10 @@ class CliArgsTest {
             arrayOf("--task", "t", "--endpoint", "e", "--model", "m", "--surface", "windows"),
         )
         assertEquals("uia", win.surface)
+        val ax = CliArgs.parse(
+            arrayOf("--task", "t", "--endpoint", "e", "--model", "m", "--surface", "ax"),
+        )
+        assertEquals("ax", ax.surface)
         assertFailsWith<IllegalArgumentException> {
             CliArgs.parse(
                 arrayOf("--task", "t", "--endpoint", "e", "--model", "m", "--surface", "magic"),

@@ -5,6 +5,7 @@ import dev.phoneagent.collab.CollabPrefsStore
 import dev.phoneagent.collab.PairingStore
 import dev.phoneagent.collab.TaskStore
 import dev.phoneagent.desktop.context.ContextPermissionRegistry
+import dev.phoneagent.desktop.os.MacShell
 import dev.phoneagent.desktop.win.WindowsShell
 import dev.phoneagent.desktop.proactive.buildPipeline
 import dev.phoneagent.desktop.suggest.SuggestionSurfaceController
@@ -36,7 +37,14 @@ object GuiMain {
         val shown = CountDownLatch(1)
         SwingUtilities.invokeLater {
             val store = GuiSettingsStore(
-                GuiRunSettings(surface = if (WindowsShell.isWindows()) "uia" else "stub"),
+                GuiRunSettings(
+                    surface = when {
+                        WindowsShell.isWindows() -> "uia"
+                        MacShell.isMac() -> "ax"
+                        else -> "stub"
+                    },
+                    memoryDir = File(System.getProperty("user.home"), ".craedel").absolutePath,
+                ),
             )
             val permissions = ContextPermissionRegistry()
             val pipeline = buildPipeline(permissions, File(store.value.auditDir))

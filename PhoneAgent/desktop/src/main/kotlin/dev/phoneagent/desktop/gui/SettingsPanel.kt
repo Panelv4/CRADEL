@@ -34,7 +34,7 @@ class SettingsPanel(
     internal val maxSteps = JSpinner(SpinnerNumberModel(30, 1, 200, 1))
     internal val actionSpeed = JComboBox(ActionSpeed.entries.toTypedArray())
     internal val dryRun = JCheckBox("Dry run (plan only — no actions executed)")
-    internal val surface = JComboBox(arrayOf("stub", "cdp", "uia"))
+    internal val surface = JComboBox(arrayOf("stub", "cdp", "uia", "ax"))
     internal val cdpUrl = JTextField()
     internal val reducedMotion = JCheckBox("Reduced motion (static orb)")
     internal val floatingOrb = JCheckBox("Floating orb (always on top)")
@@ -137,8 +137,9 @@ class SettingsPanel(
 
         val note = JLabel(
             "<html>Keys stay in memory for this session. They are never written to disk " +
-                "or printed in the activity log. Surface <b>uia</b> is Windows UI Automation " +
-                "(tree-first native apps). <b>cdp</b> is Chromium. <b>stub</b> records only.</html>",
+                "or printed in the activity log. Surface <b>uia</b> is Windows UI Automation, " +
+                "<b>ax</b> is macOS Accessibility (tree-first). <b>cdp</b> is Chromium. " +
+                "<b>stub</b> records only.</html>",
         ).apply {
             foreground = Theme.TextDim
             font = Theme.smallFont()

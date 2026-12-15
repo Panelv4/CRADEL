@@ -20,6 +20,7 @@ import dev.phoneagent.desktop.proactive.buildPipeline
 import dev.phoneagent.desktop.suggest.SuggestionRepl
 import dev.phoneagent.desktop.suggest.SuggestionSurfaceController
 import dev.phoneagent.desktop.surface.cdp.CdpSurface
+import dev.phoneagent.desktop.surface.mac.MacAxSurface
 import dev.phoneagent.desktop.surface.uia.UiaSurface
 import dev.phoneagent.llm.ProviderProtocol
 import dev.phoneagent.llm.createBackend
@@ -79,7 +80,7 @@ Options:
   --api-key <k>         API key; falls back to env CRADEL_API_KEY
   --max-steps <n>       loop step budget           (default: 30)
   --audit-dir <path>    audit JSONL output dir     (default: ./audit)
-  --surface <s>         stub | cdp | uia           (default: stub)
+  --surface <s>         stub | cdp | uia | ax      (default: stub)
   --cdp-url <url>       DevTools endpoint for --surface cdp
                         (default: http://localhost:9222)
   --dry-run             plan only — the loop never executes actions
@@ -94,7 +95,8 @@ Options:
 
 Surface: stub records actions without executing them; cdp observes and drives
 one Chromium page started with --remote-debugging-port=9222; uia is the
-Windows UI Automation tree (native apps, tree-first, no screenshots).
+Windows UI Automation tree (native apps, tree-first, no screenshots);
+ax is macOS Accessibility (System Events), also tree-first.
 Approvals without --approve-all prompt on stdin.
 Exit codes: 0 ok · 1 failed · 2 usage · 3 needs input · 130 stopped."""
 
@@ -134,9 +136,13 @@ Exit codes: 0 ok · 1 failed · 2 usage · 3 needs input · 130 stopped."""
                     ?: throw IllegalArgumentException("--max-steps needs a number")
                 "--audit-dir" -> auditDir = value()
                 "--surface" -> when (val s = value().lowercase()) {
-                    "stub", "cdp", "uia", "win", "windows" ->
-                        surface = if (s == "win" || s == "windows") "uia" else s
-                    else -> throw IllegalArgumentException("unknown surface '$s' (stub | cdp | uia)")
+                    "stub", "cdp", "uia", "win", "windows", "ax", "mac", "macos" ->
+                        surface = when (s) {
+                            "win", "windows" -> "uia"
+                            "mac", "macos" -> "ax"
+                            else -> s
+                        }
+                    else -> throw IllegalArgumentException("unknown surface '$s' (stub | cdp | uia | ax)")
                 }
                 "--cdp-url" -> cdpUrl = value()
                 "--suggest" -> suggest = true
@@ -230,6 +236,7 @@ internal suspend fun execute(cfg: CliConfig): Int {
     val surface: DesktopSurface = when (cfg.surface) {
         "cdp" -> CdpSurface(cfg.cdpUrl)
         "uia" -> UiaSurface()
+        "ax" -> MacAxSurface()
         else -> StubSurface()
     }
     var pendingDecision: ActionDecision = ActionDecision.Allow
@@ -270,6 +277,7 @@ internal suspend fun execute(cfg: CliConfig): Int {
             "stub" -> " — actions are recorded, not executed"
             "cdp" -> " — browser via CDP"
             "uia" -> " — Windows UI Automation (tree-first)"
+            "ax" -> " — macOS Accessibility (tree-first)"
             else -> ""
         },
     )

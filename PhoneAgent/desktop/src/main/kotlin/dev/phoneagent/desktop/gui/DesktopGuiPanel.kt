@@ -3,6 +3,7 @@ package dev.phoneagent.desktop.gui
 import dev.phoneagent.agent.RunSnapshot
 import dev.phoneagent.agent.RunStatus
 import dev.phoneagent.desktop.context.ContextPermissionRegistry
+
 import dev.phoneagent.desktop.suggest.PreparedProposal
 import dev.phoneagent.desktop.suggest.SuggestionSurfaceController
 import java.awt.AWTEvent
@@ -80,6 +81,7 @@ class DesktopGuiPanel(
         floatingOrb.setReducedMotion(reduced)
     }
     internal val devicesPanel = devices ?: DevicesPanel(null)
+    internal val lifePanel = LifePanel(settingsStore) { memoryDirOf(settingsStore.value) }
 
     internal val modelLabel = JLabel("no run yet")
     internal val statusLabel = JLabel("idle")
@@ -132,6 +134,7 @@ class DesktopGuiPanel(
             addTab("Suggestions", suggestionsPanel)
             addTab("Permissions", permissionsPanel)
             addTab("Devices", this.devicesPanel)
+            addTab("Life", lifePanel)
             addTab("Settings", settingsPanel)
         }
         val split = JSplitPane(JSplitPane.HORIZONTAL_SPLIT, logScroll, tabs).apply {
@@ -359,6 +362,7 @@ class DesktopGuiPanel(
             onPhase(phase)
             activityPanel.showPhase(phase)
             refreshOrb()
+            if (phase is GuiPhase.Finished || phase is GuiPhase.Idle) lifePanel.refresh()
         }
         observe(controller.snapshot) { snap ->
             snap?.let { onSnapshot(it) }

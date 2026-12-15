@@ -31,10 +31,20 @@ data class GuiRunSettings(
     val speakResults: Boolean = true,
     /** Hey-Google-style: mic stays on and “CRADEL …” starts a task. */
     val wakeWord: Boolean = true,
+    /** Gmail identity for Absorb / daily apps. Not a password. */
+    val gmailAddress: String = "",
+    val canvasUrl: String = "",
+    /** In-memory only, never written to user.md. */
+    val canvasToken: String? = null,
+    /** Empty = use [auditDir]. GUI sets ~/.craedel. */
+    val memoryDir: String = "",
 ) {
     /** One-line model/backend descriptor for the header — never includes the key. */
     fun modelLine(): String = "${protocol.name.lowercase()} · $model · $endpoint"
 }
+
+fun memoryDirOf(settings: GuiRunSettings): java.io.File =
+    java.io.File(settings.memoryDir.ifBlank { settings.auditDir })
 
 /** Lifecycle of one agent run as the GUI sees it (execution state, not UI state). */
 sealed interface GuiPhase {
