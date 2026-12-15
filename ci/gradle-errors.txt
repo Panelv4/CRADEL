@@ -1,0 +1,20 @@
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/service/FloatingOrbController.kt:56:29 Unresolved reference 'abs'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/service/FloatingOrbController.kt:56:48 Unresolved reference 'abs'.
+> Task :app:compileDebugKotlin FAILED
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugKotlin'.
+BUILD FAILED in 51s
+dev.phoneagent.agent.WakeCommandParserTest > without a task the wake word is ignored FAILED
+> Task :app:compileDebugKotlin FAILED
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/service/FloatingOrbController.kt:56:29 Unresolved reference 'abs'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/service/FloatingOrbController.kt:56:48 Unresolved reference 'abs'.
+681 tests completed, 1 failed
+> Task :core:agent:test FAILED
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugKotlin'.
+* What went wrong:
+Execution failed for task ':core:agent:test'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':core:agent:test'.
+BUILD FAILED in 12s

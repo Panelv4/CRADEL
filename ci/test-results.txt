@@ -1,2 +1,3 @@
-tests=742 failures=0 errors=0 skipped=0 suites=84
-all tests passed
+tests=681 failures=1 errors=0 skipped=0 suites=73
+failed tests:
+  - dev.phoneagent.agent.WakeCommandParserTest.without a task the wake word is ignored
