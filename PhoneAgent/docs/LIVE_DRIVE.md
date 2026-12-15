@@ -64,3 +64,4 @@ This sandbox may not have a JDK — do not treat this file as a green CI run.
 
 Desktop **0.2.0**: [RELEASE-NOTES-0.2.0.md](RELEASE-NOTES-0.2.0.md),
 [GitHub release v0.2.0](https://github.com/Panelv4/CRADEL/releases/tag/v0.2.0).
+Phone daily-life **0.3.0**: [RELEASE-NOTES-0.3.0.md](RELEASE-NOTES-0.3.0.md).

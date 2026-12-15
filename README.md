@@ -5,18 +5,19 @@ PC** — accessibility tree first, with a policy layer between the model and the
 
 No telemetry. Apache-2.0. Android APK + Windows desktop.
 
-> **Status: 0.2.0.** Wake word **“CRADEL do …”**, Absorb → `user.md` / `tasks.md`, daily apps
+> **Status: 0.3.0.** Wake word **“CRADEL do …”**, Absorb → `user.md` / `tasks.md`, daily apps
 > (Gmail, Canvas, …) on **desktop and phone**. Phone orb stays tap-to-talk (mic off until you tap).
 > We match Skydive’s *pacing and tree control*, not their live desktop video into GPT-6.
 
-### Try the desktop build
+### Try the builds
 
 | | |
 |---|---|
-| **Windows** | [CRADEL 0.2.0 release](https://github.com/Panelv4/CRADEL/releases/tag/v0.2.0) — unsigned `.exe`. SmartScreen will warn. |
-| **Run** | Start menu → **CRADEL**, or say **“CRADEL do open notepad”**. Surface **uia** is the default on Windows. |
+| **Windows** | [CRADEL 0.3.0 release](https://github.com/Panelv4/CRADEL/releases/tag/v0.3.0) — unsigned `.exe`. SmartScreen will warn. |
+| **Android** | Same release — debug APK (sideload). Tap the orb, then say **“CRADEL do …”**. |
+| **Run (PC)** | Start menu → **CRADEL**, or say **“CRADEL do open notepad”**. Surface **uia** is the default on Windows. |
 | **Mac** | Same JVM app, surface **ax** (Accessibility). No `.dmg` in this cut. |
-| **Docs** | [`PhoneAgent/docs/LIVE_DRIVE.md`](PhoneAgent/docs/LIVE_DRIVE.md) · [`PhoneAgent/docs/RELEASE-NOTES-0.2.0.md`](PhoneAgent/docs/RELEASE-NOTES-0.2.0.md) |
+| **Docs** | [`PhoneAgent/docs/LIVE_DRIVE.md`](PhoneAgent/docs/LIVE_DRIVE.md) · [`PhoneAgent/docs/RELEASE-NOTES-0.3.0.md`](PhoneAgent/docs/RELEASE-NOTES-0.3.0.md) |
 
 ---
 

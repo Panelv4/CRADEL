@@ -28,16 +28,7 @@ The installer filename from CI may include a git SHA (`CRADEL-desktop-0.2.0-<sha
 4. Settings → Surface = **uia**. Life → Absorb after you connect Gmail/Canvas if you want memory.
 5. Uninstall: Settings → Apps → CRADEL.
 
-## Phone (same branch, not a new tag)
-
-The Android app now shares the 0.2.0 daily-life contract:
-
-- Tap the mic or orb, then say **“CRADEL do …”** (mic stays **off** until you tap).
-- Natural on-device TTS (Pico / compact voices scored out).
-- Life tab **Absorb**: Downloads / Documents / DCIM **names only**. `tasks.md` on each run.
-- Gmail identity + Canvas token in memory (never `user.md`). Daily-app buttons.
-
-No second desktop tag. No live video.
+Phone daily-life (Life tab, wake-on-STT, Absorb, natural TTS) shipped in **[0.3.0](RELEASE-NOTES-0.3.0.md)**.
 
 ## Not in this cut
 
