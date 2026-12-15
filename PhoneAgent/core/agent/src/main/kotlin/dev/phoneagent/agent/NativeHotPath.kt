@@ -54,14 +54,16 @@ object NativeHotPath {
         }
     }
 
-    private fun openOnly(slots: TaskSlots): Action? = when (slots.kind) {
-        TaskSlots.Kind.MESSAGE -> {
-            val who = slots.recipient ?: return null
-            if (who.length < 3 || who.lowercase() in NOT_A_PERSON) return null
-            Action.OpenApp(slots.app ?: "WhatsApp")
+    private fun openOnly(slots: TaskSlots): Action? {
+        return when (slots.kind) {
+            TaskSlots.Kind.MESSAGE -> {
+                val who = slots.recipient ?: return null
+                if (who.length < 3 || who.lowercase() in NOT_A_PERSON) return null
+                Action.OpenApp(slots.app ?: "WhatsApp")
+            }
+            TaskSlots.Kind.ALARM -> Action.OpenApp(slots.app ?: "Clock")
+            TaskSlots.Kind.CALENDAR -> Action.OpenApp(slots.app ?: "Calendar")
+            TaskSlots.Kind.OTHER -> null
         }
-        TaskSlots.Kind.ALARM -> Action.OpenApp(slots.app ?: "Clock")
-        TaskSlots.Kind.CALENDAR -> Action.OpenApp(slots.app ?: "Calendar")
-        TaskSlots.Kind.OTHER -> null
     }
 }
