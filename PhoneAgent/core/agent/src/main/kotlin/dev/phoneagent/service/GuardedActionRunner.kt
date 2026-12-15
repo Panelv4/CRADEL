@@ -175,6 +175,8 @@ class GuardedActionRunner(
         is Action.Fail -> "give up"
         is Action.RequestScreenshot -> "request a screenshot"
         is Action.ReadFile -> "read " + action.path + (action.query?.let { " ?$it" } ?: "")
+        is Action.SetAlarm -> "set alarm ${action.hour24}:${action.minute}"
+        is Action.CreateEvent -> "create event \"${action.title.take(40)}\""
     }
 
     /** Risk shown to the user when the dialog opens; used for the heads-up notification text. */

@@ -123,7 +123,12 @@ class AgentLoop(
                 var parsed: ActionParser.Parsed? = null
                 var lastError: String? = null
                 var attempts = 0
-                if (options.enableSpeculative && stepIndex == 0) {
+                if (parsed == null && stepIndex == 0) {
+                    NativeHotPath.commit(slots)?.let { hot ->
+                        parsed = ActionParser.Parsed(thought = "native hot path", action = hot)
+                    }
+                }
+                if (parsed == null && options.enableSpeculative && stepIndex == 0) {
                     SpeculativeStart.propose(config.task, before.treeText)?.let { fast ->
                         parsed = ActionParser.Parsed(thought = "speculative", action = fast)
                     }

@@ -121,6 +121,26 @@ class ActionParserTest {
     }
 
     @Test
+    fun `set_alarm parses 24h hour`() {
+        val a = ok("""{"action":"set_alarm","params":{"hour":16,"minute":0}}""").action as Action.SetAlarm
+        assertEquals(16, a.hour24)
+        assertEquals(0, a.minute)
+        assertTrue(ActionParser.ACTION_NAMES.contains("set_alarm"))
+        assertTrue(err("""{"action":"set_alarm","params":{"hour":24,"minute":0}}""").contains("0-23"))
+    }
+
+    @Test
+    fun `create_event needs title and hour`() {
+        val a = ok(
+            """{"action":"create_event","params":{"title":"hi","hour":19,"minute":0}}""",
+        ).action as Action.CreateEvent
+        assertEquals("hi", a.title)
+        assertEquals(19, a.hour24)
+        assertTrue(ActionParser.ACTION_NAMES.contains("create_event"))
+        assertTrue(err("""{"action":"create_event","params":{"hour":19}}""").contains("title"))
+    }
+
+    @Test
     fun `open_url rejects non-http schemes`() {
         assertTrue(err("""{"action":"open_url","params":{"url":"file:///etc/passwd"}}""")
             .contains("http(s)"))

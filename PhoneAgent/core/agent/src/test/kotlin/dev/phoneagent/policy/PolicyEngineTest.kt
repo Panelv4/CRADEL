@@ -134,6 +134,18 @@ class PolicyEngineTest {
     }
 
     @Test
+    fun `set_alarm and create_event need no approval`() {
+        assertEquals(
+            ActionDecision.Allow,
+            engine().checkAction(Action.SetAlarm(16, 0), obs()),
+        )
+        assertEquals(
+            ActionDecision.Allow,
+            engine().checkAction(Action.CreateEvent("hi", 19, 0), obs()),
+        )
+    }
+
+    @Test
     fun `request_screenshot needs no approval — no device effect (D26)`() {
         assertEquals(
             ActionDecision.Allow,

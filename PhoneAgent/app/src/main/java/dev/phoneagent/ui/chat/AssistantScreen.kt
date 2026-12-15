@@ -77,13 +77,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.phoneagent.PhoneAgentApp
 import dev.phoneagent.R
+import dev.phoneagent.actions.SpeechPrefetch
 import dev.phoneagent.agent.AgentRuntime
 import dev.phoneagent.agent.ChatRoute
 import dev.phoneagent.agent.ChatRouter
 import dev.phoneagent.agent.ConversationContext
 import dev.phoneagent.agent.ConversationIntentParser
 import dev.phoneagent.agent.JsonReplyStream
+import dev.phoneagent.agent.SpokenClauses
 import dev.phoneagent.agent.VoiceDedup
+import dev.phoneagent.agent.VoiceEcho
 import dev.phoneagent.agent.VoicePhase
 import dev.phoneagent.agent.WakeCommandParser
 import dev.phoneagent.data.AppSettings
@@ -134,6 +137,7 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
     var ttsReady by remember { mutableStateOf(false) }
     var sawAgentRun by remember { mutableStateOf(false) }
+    var lastSpoken by remember { mutableStateOf("") }
 
     DisposableEffect(context, settings.localOnly) {
         val holder = arrayOfNulls<TextToSpeech>(1)
@@ -160,11 +164,13 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
         if (transcript.isNotEmpty()) listState.animateScrollToItem(transcript.lastIndex)
     }
 
-    val speak = { text: String ->
-        if (settings.speakResults && ttsReady) {
+    val speak = { text: String, flush: Boolean ->
+        if (settings.speakResults && ttsReady && text.isNotBlank()) {
             voicePhase = VoicePhase.SPEAKING
-            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "phoneagent-reply")
-        } else {
+            lastSpoken = text
+            val mode = if (flush) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+            tts?.speak(text, mode, null, "phoneagent-reply")
+        } else if (flush) {
             voicePhase = VoicePhase.IDLE
         }
     }
@@ -185,7 +191,7 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
             dev.phoneagent.agent.RunOutcome.StoppedByUser -> "Stopped."
             null -> return@LaunchedEffect
         }.trim()
-        if (line.isNotEmpty()) speak(line)
+        if (line.isNotEmpty()) speak(line, flush = true)
     }
 
     var chatJob by remember { mutableStateOf<Job?>(null) }
@@ -202,6 +208,7 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
         streamingDraft = ""
         voicePhase = VoicePhase.THINKING
         tts?.stop()
+        lastSpoken = ""
         chatJob?.cancel()
         // Conversational context only — task exchanges stay out. Older turns
         // collapse to an extractive summary instead of dumping the whole thread.
@@ -278,6 +285,7 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                 }
                 val mainHandler = Handler(Looper.getMainLooper())
                 val streamed = StringBuilder()
+                val spokenThrough = java.util.concurrent.atomic.AtomicInteger(0)
                 suspend fun once() = backend.completeStreaming(
                     messages = listOf(ChatMessage.system(systemPrompt)) + history + ChatMessage.user(text),
                     temperature = 0.65,
@@ -285,7 +293,14 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                     onDelta = { piece ->
                         streamed.append(piece)
                         val shown = JsonReplyStream.replySoFar(streamed.toString()).orEmpty()
-                        mainHandler.post { streamingDraft = shown }
+                        mainHandler.post {
+                            streamingDraft = shown
+                            val nxt = SpokenClauses.next(spokenThrough.get(), shown)
+                            if (nxt != null) {
+                                spokenThrough.set(nxt.first)
+                                speak(nxt.second, flush = false)
+                            }
+                        }
                     },
                 )
                 val raw = try {
@@ -330,7 +345,9 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                     is ChatRoute.Reply -> ConversationRepository.KIND_CHAT
                 }
                 app.conversation.append(ConversationMessage(System.currentTimeMillis(), "assistant", reply, kind = kind))
-                withContext(Dispatchers.Main) { speak(reply) }
+                withContext(Dispatchers.Main) {
+                    if (spokenThrough.get() == 0) speak(reply, flush = true)
+                }
             } catch (e: CancellationException) {
                 // A newer utterance replaced this turn. Do not write a notice, and
                 // do not stop an unrelated device task.
@@ -382,11 +399,12 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                     kind = ConversationRepository.KIND_TASK,
                 )
             )
-            withContext(Dispatchers.Main) { speak(reply) }
+            withContext(Dispatchers.Main) { speak(reply, flush = true) }
         }
     }
 
     fun handleSpoken(raw: String) {
+        if (VoiceEcho.isEcho(raw, lastSpoken)) return
         if (!VoiceDedup.accept(raw)) return
         val cmd = if (settings.wakeWord) WakeCommandParser.parse(raw) else null
         if (cmd != null) beginDeviceTask(spoken = raw, task = cmd) else sendMessage(raw)
@@ -398,7 +416,6 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
             handleSpoken(it)
         },
         onError = { err ->
-            FloatingOrbService.markVoiceActive(context, false)
             // Dismissing the recognizer is not a task failure. Do not stop AgentRuntime.
             if (err.contains("cancelled", ignoreCase = true)) {
                 transientError = null
@@ -406,7 +423,16 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                 transientError = err
             }
         },
+        onPartial = { partial ->
+            SpeechPrefetch.fromPartial(context, partial)
+        },
+        onBeginningOfSpeech = {
+            tts?.stop()
+            chatJob?.cancel()
+            voicePhase = VoicePhase.LISTENING
+        },
         prompt = if (settings.wakeWord) "Say CRADEL, then what to do" else "Describe the task",
+        duplex = true,
     )
 
     fun requestVoiceInput() {

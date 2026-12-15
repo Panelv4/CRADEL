@@ -1091,6 +1091,28 @@ class AgentLoopTest {
     }
 
     @Test
+    fun `alarm task fires set_alarm before the model`() = runTest {
+        val backend = ScriptedBackend(
+            listOf("""{"action":"done","params":{"summary":"alarm is set"}}"""),
+        )
+        val tree = """
+            n0 Text "4:00 PM" [0,0][80,40]
+            n1 Text "Alarm" [0,40][80,80]
+        """.trimIndent()
+        val runner = RecordingRunner()
+        val loop = AgentLoop(
+            backend,
+            FakeScreen(listOf("h1", "h2"), tree = tree),
+            runner,
+            config(task = "Set an alarm for 4:00 PM", steps = 4),
+        )
+        loop.run()
+        assertTrue(runner.actions.first() is Action.SetAlarm)
+        assertEquals(16, (runner.actions.first() as Action.SetAlarm).hour24)
+        assertEquals(1, backend.calls)
+    }
+
+    @Test
     fun `send tap is not executed before the message body is typed`() = runTest {
         val backend = ScriptedBackend(
             listOf(

@@ -54,13 +54,16 @@ object PromptBuilder {
           request_screenshot {}                           ask for a fresh screenshot (next step)
           read_file  {"path":"/abs/path","query":"q"}    read-only: file text, directory
                                                           listing, or line search (grep)
+          set_alarm  {"hour":16,"minute":0}             Android AlarmClock intent (4:00 PM = 16)
+          create_event {"title":"hi","hour":19,"minute":0}  calendar insert intent, not a tap loop
 
         RULES
         1. One action per reply. "action" is a plain string. Never use Python-style calls or
            <|tool_call_start|> tags — output the raw JSON object only. Never explain outside
            "thought".
         2. Use node ids from the CURRENT SCREEN list only. Ids change when the screen changes.
-        3. Prefer open_app / press over tapping through launchers and menus.
+        3. Prefer set_alarm / create_event / open_app / press over tapping through Clock,
+           Calendar, or the launcher. Never tap Send until the body is visible.
         4. If the previous step reported "no visible change", do something different.
         5. Never enter passwords, payment details, or confirm destructive dialogs. Use ask_user.
         6. Keep "thought" under 12 words. Keep replies under 200 tokens.

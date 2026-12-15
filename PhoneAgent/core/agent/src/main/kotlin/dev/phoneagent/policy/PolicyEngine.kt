@@ -341,6 +341,13 @@ class PolicyEngine(private val config: PolicyConfig) {
                 Unit
             }
 
+            is Action.SetAlarm, is Action.CreateEvent -> {
+                // Native clock/calendar intents. They do not send messages or
+                // move money. DonePostcondition still refuses to claim success
+                // without tree evidence.
+                Unit
+            }
+
             is Action.OpenUrl -> {
                 escalate(RiskClass.SENSITIVE, "Opening a link from screen content.", "url.open")
             }

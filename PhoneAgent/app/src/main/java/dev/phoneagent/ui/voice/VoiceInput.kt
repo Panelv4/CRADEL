@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -47,6 +49,9 @@ object VoiceInput {
             )
             putExtra(RecognizerIntent.EXTRA_PROMPT, prompt)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 700)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 400)
         }
         return intent
     }
@@ -113,7 +118,10 @@ private fun hasRecordAudio(context: Context): Boolean =
 fun rememberConversationVoice(
     onResult: (String) -> Unit,
     onError: (String) -> Unit,
+    onPartial: (String) -> Unit = {},
+    onBeginningOfSpeech: () -> Unit = {},
     prompt: String = "Describe the task",
+    duplex: Boolean = true,
 ): () -> Unit {
     val context = LocalContext.current
     val popup = rememberVoiceInput(onResult, onError, prompt)
@@ -124,8 +132,23 @@ fun rememberConversationVoice(
             null
         }
     }
+    var sessionActive by remember { mutableStateOf(false) }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
     DisposableEffect(recognizer) {
-        onDispose { recognizer?.destroy() }
+        onDispose {
+            sessionActive = false
+            mainHandler.removeCallbacksAndMessages(null)
+            recognizer?.cancel()
+            recognizer?.destroy()
+        }
+    }
+
+    fun listenAgain(engine: SpeechRecognizer, intent: Intent) {
+        if (!sessionActive || !duplex) return
+        mainHandler.postDelayed({
+            if (!sessionActive) return@postDelayed
+            runCatching { engine.startListening(intent) }
+        }, 280)
     }
 
     fun startInApp() {
@@ -138,19 +161,28 @@ fun rememberConversationVoice(
             onError("No speech recogniser is installed on this phone.")
             return
         }
+        sessionActive = true
         engine.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) = Unit
-            override fun onBeginningOfSpeech() = Unit
+            override fun onBeginningOfSpeech() = onBeginningOfSpeech()
             override fun onRmsChanged(rmsdB: Float) = Unit
             override fun onBufferReceived(buffer: ByteArray?) = Unit
             override fun onEndOfSpeech() = Unit
             override fun onError(error: Int) {
-                if (error == SpeechRecognizer.ERROR_CLIENT ||
-                    error == SpeechRecognizer.ERROR_NO_MATCH
-                ) {
-                    onError("Voice input cancelled.")
-                } else {
-                    onError("Speech recogniser error $error")
+                when (error) {
+                    SpeechRecognizer.ERROR_CLIENT,
+                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> {
+                        if (sessionActive && duplex) listenAgain(engine, intent)
+                        else onError("Voice input cancelled.")
+                    }
+                    SpeechRecognizer.ERROR_NO_MATCH,
+                    SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
+                        listenAgain(engine, intent)
+                    }
+                    else -> {
+                        onError("Speech recogniser error $error")
+                        listenAgain(engine, intent)
+                    }
                 }
             }
             override fun onResults(results: Bundle?) {
@@ -160,8 +192,16 @@ fun rememberConversationVoice(
                     ?.trim()
                     ?.takeIf { it.isNotEmpty() }
                 if (text != null) onResult(text) else onError("No speech was recognised.")
+                listenAgain(engine, intent)
             }
-            override fun onPartialResults(partialResults: Bundle?) = Unit
+            override fun onPartialResults(partialResults: Bundle?) {
+                val text = partialResults
+                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull()
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+                if (text != null) onPartial(text)
+            }
             override fun onEvent(eventType: Int, params: Bundle?) = Unit
         })
         engine.startListening(intent)

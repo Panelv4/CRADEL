@@ -132,13 +132,18 @@ text; this cut **does not** rewrite it to 04:00. The loop can still type
 
 ## 11. Voice lifecycle
 
-`rememberVoiceInput` uses `StartActivityForResult`. Cancel →
-`Voice input cancelled.` That string no longer becomes a blocking error, and
-it never called `AgentRuntime.stop()` (confirmed). Chat-job cancel on a new
-utterance also does not stop the device run.
+`rememberConversationVoice` uses in-app `SpeechRecognizer` when RECORD_AUDIO
+is granted (system popup otherwise). Partials prefetch `open_app` only.
+Beginning-of-speech stops TTS and cancels the **chat** HTTP call, not
+`AgentRuntime`. Duplex restarts listening after a final. TTS starts on the
+first completed sentence of the streamed `"reply"` field.
 
-Remaining: speech is still a per-utterance activity, not a first-class
-always-on conversation session. Duplicate finals are dropped for 1500ms.
+Cancel → `Voice input cancelled.` That string no longer becomes a blocking
+error. Duplicate finals are dropped for 1500ms. Echo of our own TTS is
+dropped. This is still the system recognizer (often cloud), not a local
+speech-to-speech model.
+
+Skydive bake-off: **not measured**.
 
 ## 12. UI / Autopilot
 

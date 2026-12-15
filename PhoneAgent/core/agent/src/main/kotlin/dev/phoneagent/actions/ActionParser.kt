@@ -51,7 +51,7 @@ object ActionParser {
     val ACTION_NAMES = listOf(
         "tap", "tap_node", "swipe", "scroll", "type_text", "press",
         "open_app", "open_url", "wait", "ask_user", "done", "fail",
-        "request_screenshot", "read_file",
+        "request_screenshot", "read_file", "set_alarm", "create_event",
     )
 
     fun parse(raw: String?): Result {
@@ -185,6 +185,30 @@ object ActionParser {
                     path = path,
                     query = params.str("query", "grep", "search", "contains", "filter"),
                 )
+            }
+            "set_alarm" -> {
+                val hour = params.int("hour", "hour24", "h")
+                    ?: return Result.Error("set_alarm needs numeric \"hour\" (0-23).", ErrorKind.MISSING_FIELD)
+                val minute = params.int("minute", "min", "m") ?: 0
+                if (hour !in 0..23 || minute !in 0..59) {
+                    return Result.Error("set_alarm hour must be 0-23 and minute 0-59.", ErrorKind.INVALID_VALUE)
+                }
+                Action.SetAlarm(
+                    hour24 = hour,
+                    minute = minute,
+                    message = params.str("message", "label", "name"),
+                )
+            }
+            "create_event" -> {
+                val title = params.str("title", "name", "summary")
+                    ?: return Result.Error("create_event needs \"title\".", ErrorKind.MISSING_FIELD)
+                val hour = params.int("hour", "hour24", "h")
+                    ?: return Result.Error("create_event needs numeric \"hour\" (0-23).", ErrorKind.MISSING_FIELD)
+                val minute = params.int("minute", "min", "m") ?: 0
+                if (hour !in 0..23 || minute !in 0..59) {
+                    return Result.Error("create_event hour must be 0-23 and minute 0-59.", ErrorKind.INVALID_VALUE)
+                }
+                Action.CreateEvent(title = title, hour24 = hour, minute = minute)
             }
             else -> null
         }

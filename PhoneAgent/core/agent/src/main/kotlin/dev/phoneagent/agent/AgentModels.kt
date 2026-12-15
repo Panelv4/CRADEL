@@ -374,6 +374,8 @@ fun Action.signature(): String = when (this) {
     is Action.Fail -> "fail"
     is Action.RequestScreenshot -> "request_screenshot"
     is Action.ReadFile -> "read_file:$path${query?.let { ":$it" } ?: ""}"
+    is Action.SetAlarm -> "set_alarm:$hour24:$minute"
+    is Action.CreateEvent -> "create_event:$hour24:$minute:$title"
 }
 
 /** Short human description of an action, for logs and the run view. */
@@ -392,4 +394,6 @@ fun Action.describe(): String = when (this) {
     is Action.Fail -> "fail"
     is Action.RequestScreenshot -> "request screenshot"
     is Action.ReadFile -> "read_file $path" + (query?.let { " ?$it" } ?: "")
+    is Action.SetAlarm -> "set_alarm ${"%02d:%02d".format(hour24, minute)}"
+    is Action.CreateEvent -> "create_event \"$title\" ${"%02d:%02d".format(hour24, minute)}"
 }
