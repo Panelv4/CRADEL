@@ -764,7 +764,8 @@ class AgentLoopTest {
         )
         // First verify read looks unchanged; the settling re-observe sees the new screen.
         val loop = AgentLoop(
-            backend, FakeScreen(listOf("a", "a", "b")), RecordingRunner(), config()
+            backend, FakeScreen(listOf("a", "a", "b")), RecordingRunner(), config(),
+            options = AgentLoopOptions(speed = ActionSpeed.DELIBERATE),
         )
         val outcome = loop.run()
         assertTrue(outcome is RunOutcome.Success)

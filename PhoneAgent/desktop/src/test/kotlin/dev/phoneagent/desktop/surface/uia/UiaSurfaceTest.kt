@@ -144,7 +144,7 @@ class UiaSurfaceTest {
     }
 
     companion object {
-        const val SAMPLE = """
+        val SAMPLE = """
             {"ok":true,"process":"notepad","title":"Untitled - Notepad","nodes":[
               {"id":"n0","role":"Window","name":"Untitled - Notepad","autoId":"","x":0,"y":0,"w":800,"h":600,"invoke":false,"edit":false,"scroll":false,"password":false,"enabled":true},
               {"id":"n1","role":"EditText","name":"Text Editor","autoId":"15","x":8,"y":40,"w":784,"h":520,"invoke":false,"edit":true,"scroll":true,"password":false,"enabled":true},
