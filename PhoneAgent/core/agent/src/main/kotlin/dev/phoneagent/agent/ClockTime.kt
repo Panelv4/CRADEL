@@ -36,23 +36,23 @@ object ClockTime {
             return Hms(hour24, minute)
         }
         H24.find(t)?.let { m ->
-            val hour = m.groupValues[1].toInt()
+            val rawHour = m.groupValues[1]
+            val hour = rawHour.toInt()
             val minute = m.groupValues[2].toInt()
             if (hour !in 0..23 || minute !in 0..59) return null
-            // 13:00–23:59 is unambiguously 24h. 00:00 is midnight.
-            if (hour >= 13 || hour == 0) return Hms(hour, minute)
-            // 01:00–12:59 without am/pm is ambiguous — refuse to guess 04:00.
+            // 13:00–23:59, 00:00, and zero-padded 04:00 are 24-hour.
+            // Bare "4:00" / "10:00" without am/pm stays ambiguous.
+            val zeroPadded = rawHour.length == 2 && rawHour.startsWith("0")
+            if (hour >= 13 || hour == 0 || zeroPadded) return Hms(hour, minute)
             return null
         }
         return null
     }
 
     fun isAmbiguous(raw: String): Boolean {
+        if (parse(raw) != null) return false
         val t = raw.trim()
-        if (MERIDIEM.containsMatchIn(t)) return false
-        val m = H24.find(t) ?: return false
-        val hour = m.groupValues[1].toInt()
-        return hour in 1..12
+        return H24.containsMatchIn(t) && !MERIDIEM.containsMatchIn(t)
     }
 
     /** True when [typed] is a different clock time than [expected] (4 AM ≠ 4 PM). */

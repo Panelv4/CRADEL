@@ -67,7 +67,10 @@ data class TaskSlots(
                 )
             }
             if (CALENDAR_CREATE.containsMatchIn(t)) {
-                val title = TITLE.find(t)?.groupValues?.getOrNull(1)?.trim()
+                val title = TITLE.find(t)?.groupValues
+                    ?.drop(1)
+                    ?.firstOrNull { it.isNotBlank() }
+                    ?.trim()
                     ?: quoted(t)
                 return TaskSlots(
                     runId = runId,
@@ -125,7 +128,7 @@ data class TaskSlots(
             "messages", "sms", "app", "phone",
         )
         private val SAYING = Regex("""(?i)(?:saying|that says|:)\s*[\"']?(.+?)[\"']?\s*$""")
-        private val TITLE = Regex("""(?i)(?:titled|called|title)\s+[\"']?([^\"']+?)[\"']?(?:\s+at|\s+on|$)""")
+        private val TITLE = Regex("""(?i)(?:titled|called|title)\s+(?:[\"']([^\"']+)[\"']|(\S+))""")
         private val QUOTED = Regex("""[\"']([^\"']{1,80})[\"']""")
     }
 }
