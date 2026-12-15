@@ -95,6 +95,7 @@ import dev.phoneagent.llm.createBackend
 import dev.phoneagent.llm.runRefusal
 import dev.phoneagent.service.AgentService
 import dev.phoneagent.service.FloatingOrbService
+import dev.phoneagent.service.LiveHud
 import dev.phoneagent.ui.stop.ApprovalBroker
 import dev.phoneagent.ui.setup.PermissionChecks
 import dev.phoneagent.ui.voice.rememberConversationVoice
@@ -132,6 +133,7 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
     var sawAgentRun by remember { mutableStateOf(false) }
     var lastSpoken by remember { mutableStateOf("") }
     var voiceRms by remember { mutableStateOf(0f) }
+    var liveHeard by remember { mutableStateOf("") }
 
     LaunchedEffect(voicePhase) {
         val live = voicePhase == VoicePhase.LISTENING
@@ -139,6 +141,13 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
         if (!live) {
             voiceRms = 0f
             FloatingOrbService.setVoiceRms(0f)
+        }
+    }
+
+    LaunchedEffect(voicePhase, run.isActive) {
+        if (voicePhase == VoicePhase.IDLE && !run.isActive) {
+            liveHeard = ""
+            LiveHud.hide()
         }
     }
 
@@ -211,6 +220,9 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                 !PermissionChecks.overlayGranted(context) ->
                     "I understand the task, but the floating STOP control needs overlay permission. Grant it in Setup, then ask me again."
                 else -> {
+                    LiveHud.ensure(context)
+                    LiveHud.setAction(ack)
+                    LiveHud.setHeard(task)
                     AgentService.start(context, task)
                     "$ack I'll keep you posted here while I work. You can still chat with me; ordinary conversation won't interrupt the task."
                 }
@@ -436,6 +448,8 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
     fun handleSpoken(raw: String) {
         if (VoiceEcho.isEcho(raw, lastSpoken)) return
         if (!VoiceDedup.accept(raw)) return
+        liveHeard = raw
+        LiveHud.setHeard(raw)
         when (val decision = WakeArm.decide(raw)) {
             is WakeArm.Decision.StartTask -> beginDeviceTask(spoken = raw, task = decision.task)
             WakeArm.Decision.Listening -> sendMessage(raw)
@@ -456,6 +470,10 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
             }
         },
         onPartial = { partial ->
+            liveHeard = partial
+            voicePhase = VoicePhase.LISTENING
+            LiveHud.ensure(context)
+            LiveHud.setHeard(partial)
             SpeechPrefetch.fromPartial(context, partial)
         },
         onBeginningOfSpeech = {
@@ -468,13 +486,18 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
             voiceRms = rms
             FloatingOrbService.setVoiceRms(rms)
         },
-        prompt = if (settings.wakeWord) "Say CRADEL, then what to do" else "Describe the task",
+        prompt = "Say what to do",
         duplex = true,
     )
 
     fun requestVoiceInput() {
         tts?.stop()
         voicePhase = VoicePhase.LISTENING
+        liveHeard = ""
+        WakeArm.arm()
+        LiveHud.ensure(context)
+        LiveHud.setAction("Listening")
+        LiveHud.setHeard("Speak the task")
         FloatingOrbService.markVoiceActive(context, true)
         if (settings.localOnly) showVoicePrivacy = true else startVoice()
     }
@@ -624,6 +647,15 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
             }
             transientError?.let { error ->
                 Text(error, color = Color(0xFFFFB4AB), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            }
+            if (liveHeard.isNotBlank() && (voicePhase == VoicePhase.LISTENING || voicePhase == VoicePhase.SPEAKING)) {
+                Text(
+                    "“$liveHeard”",
+                    color = Cradel.Text,
+                    fontSize = 16.sp,
+                    lineHeight = 22.sp,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 6.dp),
+                )
             }
             Composer(
                 value = draft,

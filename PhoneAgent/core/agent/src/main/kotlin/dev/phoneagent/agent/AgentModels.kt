@@ -378,6 +378,26 @@ fun Action.signature(): String = when (this) {
     is Action.CreateEvent -> "create_event:$hour24:$minute:$title"
 }
 
+/** Skydive-style on-screen line — what the user should see while we act. */
+fun Action.overlayLine(): String = when (this) {
+    is Action.TypeText -> text.ifBlank { "Typing" }
+    is Action.Tap -> "Tapping"
+    is Action.TapNode -> "Tapping"
+    is Action.Swipe -> "Swiping"
+    is Action.Scroll -> "Scrolling"
+    is Action.Press -> "Pressing $button"
+    is Action.OpenApp -> "Opening $packageOrName"
+    is Action.OpenUrl -> "Opening $url"
+    is Action.Wait -> "Waiting"
+    is Action.AskUser -> question
+    is Action.Done -> summary
+    is Action.Fail -> reason
+    is Action.RequestScreenshot -> "Looking"
+    is Action.ReadFile -> "Reading"
+    is Action.SetAlarm -> "Alarm %02d:%02d".format(hour24, minute)
+    is Action.CreateEvent -> title.ifBlank { "New event" }
+}
+
 /** Short human description of an action, for logs and the run view. */
 fun Action.describe(): String = when (this) {
     is Action.Tap -> "tap ($x,$y)"

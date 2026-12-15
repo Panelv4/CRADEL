@@ -12,6 +12,7 @@ import dev.phoneagent.observation.UiTreeFormatter
 import dev.phoneagent.policy.ActionDecision
 import dev.phoneagent.policy.ScreenDecision
 import dev.phoneagent.service.GuardedActionRunner
+import dev.phoneagent.service.LiveHud
 import dev.phoneagent.service.PhoneAgentAccessibilityService
 import dev.phoneagent.ui.stop.ApprovalBroker
 import dev.phoneagent.ui.stop.StopStore
@@ -330,6 +331,10 @@ object AgentRuntime {
                     dev.phoneagent.agent.ActionSpeed.FAST ||
                     settings.actionSpeed == dev.phoneagent.agent.ActionSpeed.FASTEST,
                 userHasControl = { StopStore.userHasControl() },
+                onHighlight = { _, label ->
+                    LiveHud.ensure(appCtx)
+                    LiveHud.setAction(label)
+                },
             )
         )
 

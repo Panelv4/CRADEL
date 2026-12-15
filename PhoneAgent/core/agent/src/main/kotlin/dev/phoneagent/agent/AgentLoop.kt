@@ -433,11 +433,10 @@ class AgentLoop(
                     currentCoroutineContext().ensureActive()
                     if (pausedFor >= 30_000L) break
                 }
-                when (val highlight = action) {
-                    is Action.TapNode -> options.onHighlight(highlight.nodeId, highlight.describe())
-                    is Action.Tap -> options.onHighlight("", highlight.describe())
-                    else -> Unit
-                }
+                options.onHighlight(
+                    (action as? Action.TapNode)?.nodeId.orEmpty(),
+                    action.overlayLine(),
+                )
                 update { it.copy(status = RunStatus.ACTING) }
                 val blocked = order.block(action, before.treeText)
                 if (blocked != null) lastError = blocked

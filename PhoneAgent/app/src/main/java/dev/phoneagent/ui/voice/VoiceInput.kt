@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import dev.phoneagent.agent.SpeechEndpointer
 
 /**
  * Voice task entry using the system recognizer.
@@ -50,8 +51,9 @@ object VoiceInput {
             putExtra(RecognizerIntent.EXTRA_PROMPT, prompt)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 700)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 400)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1_200)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 900)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 700)
         }
         return intent
     }
@@ -133,8 +135,24 @@ fun rememberConversationVoice(
             null
         }
     }
+    val pointer = remember { SpeechEndpointer() }
+    val cbs = remember {
+        object {
+            var result: (String) -> Unit = {}
+            var error: (String) -> Unit = {}
+            var partial: (String) -> Unit = {}
+            var begin: () -> Unit = {}
+            var rms: (Float) -> Unit = {}
+        }
+    }
+    cbs.result = onResult
+    cbs.error = onError
+    cbs.partial = onPartial
+    cbs.begin = onBeginningOfSpeech
+    cbs.rms = onRms
     var sessionActive by remember { mutableStateOf(false) }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    val restartPosted = remember { booleanArrayOf(false) }
     DisposableEffect(recognizer) {
         onDispose {
             sessionActive = false
@@ -144,12 +162,27 @@ fun rememberConversationVoice(
         }
     }
 
+    fun emit(text: String) {
+        cbs.result(text)
+    }
+
     fun listenAgain(engine: SpeechRecognizer, intent: Intent) {
-        if (!sessionActive || !duplex) return
+        if (!sessionActive || !duplex || restartPosted[0]) return
+        restartPosted[0] = true
         mainHandler.postDelayed({
+            restartPosted[0] = false
             if (!sessionActive) return@postDelayed
+            pointer.resetUtterance()
             runCatching { engine.startListening(intent) }
-        }, 280)
+        }, 550)
+    }
+
+    fun tick(engine: SpeechRecognizer, intent: Intent) {
+        val text = pointer.due(System.currentTimeMillis())
+        if (text != null) {
+            emit(text)
+            listenAgain(engine, intent)
+        }
     }
 
     fun startInApp() {
@@ -159,29 +192,37 @@ fun rememberConversationVoice(
             return
         }
         val intent = VoiceInput.intent(prompt) ?: run {
-            onError("No speech recogniser is installed on this phone.")
+            cbs.error("No speech recogniser is installed on this phone.")
             return
         }
+        sessionActive = false
+        runCatching { engine.cancel() }
+        mainHandler.removeCallbacksAndMessages(null)
+        restartPosted[0] = false
         sessionActive = true
+        pointer.resetUtterance()
         engine.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) = Unit
-            override fun onBeginningOfSpeech() = onBeginningOfSpeech()
-            override fun onRmsChanged(rmsdB: Float) = onRms(rmsdB)
+            override fun onBeginningOfSpeech() = cbs.begin()
+            override fun onRmsChanged(rmsdB: Float) = cbs.rms(rmsdB)
             override fun onBufferReceived(buffer: ByteArray?) = Unit
-            override fun onEndOfSpeech() = Unit
+            override fun onEndOfSpeech() {
+                val at = pointer.onEndOfSpeech(System.currentTimeMillis()) ?: return
+                mainHandler.postDelayed({ tick(engine, intent) }, (at - System.currentTimeMillis()).coerceAtLeast(0L))
+            }
             override fun onError(error: Int) {
+                val recovered = pointer.onNoMatch()
+                if (recovered != null) emit(recovered)
                 when (error) {
                     SpeechRecognizer.ERROR_CLIENT,
                     SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> {
                         if (sessionActive && duplex) listenAgain(engine, intent)
-                        else onError("Voice input cancelled.")
+                        else if (recovered == null) cbs.error("Voice input cancelled.")
                     }
                     SpeechRecognizer.ERROR_NO_MATCH,
-                    SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
-                        listenAgain(engine, intent)
-                    }
+                    SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> listenAgain(engine, intent)
                     else -> {
-                        onError("Speech recogniser error $error")
+                        if (recovered == null) cbs.error("Speech recogniser error $error")
                         listenAgain(engine, intent)
                     }
                 }
@@ -192,7 +233,8 @@ fun rememberConversationVoice(
                     ?.firstOrNull()
                     ?.trim()
                     ?.takeIf { it.isNotEmpty() }
-                if (text != null) onResult(text) else onError("No speech was recognised.")
+                val committed = text?.let { pointer.onResults(it) } ?: pointer.onNoMatch()
+                if (committed != null) emit(committed)
                 listenAgain(engine, intent)
             }
             override fun onPartialResults(partialResults: Bundle?) {
@@ -201,7 +243,10 @@ fun rememberConversationVoice(
                     ?.firstOrNull()
                     ?.trim()
                     ?.takeIf { it.isNotEmpty() }
-                if (text != null) onPartial(text)
+                    ?: return
+                cbs.partial(text)
+                val at = pointer.onPartial(text, System.currentTimeMillis()) ?: return
+                mainHandler.postDelayed({ tick(engine, intent) }, (at - System.currentTimeMillis()).coerceAtLeast(0L))
             }
             override fun onEvent(eventType: Int, params: Bundle?) = Unit
         })

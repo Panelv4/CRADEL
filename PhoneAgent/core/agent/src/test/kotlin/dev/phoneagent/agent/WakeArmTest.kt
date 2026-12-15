@@ -57,4 +57,20 @@ class WakeArmTest {
         assertEquals(WakeArm.Decision.Pass, WakeArm.decide("hey, how's your day going?"))
         assertNull(SpokenTask.direct("how would I set an alarm"))
     }
+
+    @Test
+    fun `mic tap arms then a command is the task`() {
+        val t0 = 2_000_000L
+        WakeArm.arm(t0)
+        val d = WakeArm.decide("turn on wifi", t0 + 500)
+        assertTrue(d is WakeArm.Decision.StartTask)
+        assertEquals("turn on wifi", (d as WakeArm.Decision.StartTask).task)
+    }
+
+    @Test
+    fun `mic tap then a greeting stays chat`() {
+        val t0 = 2_000_000L
+        WakeArm.arm(t0)
+        assertEquals(WakeArm.Decision.Pass, WakeArm.decide("how's your day going?", t0 + 500))
+    }
 }
