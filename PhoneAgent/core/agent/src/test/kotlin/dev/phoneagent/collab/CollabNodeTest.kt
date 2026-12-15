@@ -8,6 +8,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -37,9 +39,9 @@ class CollabNodeTest {
 
     private fun pair(a: CollabNode, b: CollabNode, pin: String = "123456") = runBlocking {
         val (ta, tb) = InMemoryTransport.connected()
-        kotlinx.coroutines.coroutineScope {
-            val listen = kotlinx.coroutines.async { a.acceptPairing(ta, pin) }
-            val join = kotlinx.coroutines.async { b.initiatePairing(tb, pin) }
+        coroutineScope {
+            val listen = async { a.acceptPairing(ta, pin) }
+            val join = async { b.initiatePairing(tb, pin) }
             listen.await()
             join.await()
         }
@@ -67,9 +69,9 @@ class CollabNodeTest {
         val desktop = node("desktop")
         val (ta, tb) = InMemoryTransport.connected()
         try {
-            kotlinx.coroutines.coroutineScope {
-                val listen = kotlinx.coroutines.async { phone.acceptPairing(ta, "111111") }
-                val join = kotlinx.coroutines.async { desktop.initiatePairing(tb, "000000") }
+            coroutineScope {
+                val listen = async { phone.acceptPairing(ta, "111111") }
+                val join = async { desktop.initiatePairing(tb, "000000") }
                 join.await()
                 listen.await()
             }
@@ -93,9 +95,9 @@ class CollabNodeTest {
         assertNull(phone.pairing.activePeer(desktop.identity().deviceId))
         val (ta, tb) = InMemoryTransport.connected()
         try {
-            kotlinx.coroutines.coroutineScope {
-                val l = kotlinx.coroutines.async { phone.acceptIncoming(ta, pin = null) }
-                val j = kotlinx.coroutines.async { desktop.reconnectAsJoiner(tb) }
+            coroutineScope {
+                val l = async { phone.acceptIncoming(ta, pin = null) }
+                val j = async { desktop.reconnectAsJoiner(tb) }
                 j.await()
                 l.await()
             }
