@@ -74,6 +74,35 @@ object TermuxGuide {
     fun listModelsCommand(port: Int): String = "curl -s http://127.0.0.1:$port/v1/models"
 
     /**
+     * llama.cpp RPC worker. Bound to loopback. Not an inference API — ggml-rpc-server
+     * is unauthenticated; do not pass `--host 0.0.0.0` on an open network.
+     */
+    fun rpcWorkerCommand(port: Int = 50052, cache: Boolean = true): String = buildString {
+        append("llama-rpc-server --host 127.0.0.1 --port ").append(port.coerceIn(1024, 65535))
+        if (cache) append(" -c")
+    }
+
+    /**
+     * Coordinator llama-server talking to already-paired RPC workers.
+     * [rpcEndpoints] must be explicit host:port pairs from the scheduler, never guessed.
+     */
+    fun rpcCoordinatorCommand(
+        port: Int,
+        modelFile: String,
+        contextSize: Int,
+        threads: Int,
+        rpcEndpoints: List<String>,
+        jinja: Boolean = true,
+    ): String {
+        require(rpcEndpoints.isNotEmpty()) { "rpcEndpoints must come from a viable scheduler plan" }
+        val rpc = rpcEndpoints.joinToString(",")
+        return buildString {
+            append(startCommand(port, modelFile, contextSize, threads, jinja = jinja))
+            append(" --rpc ").append(rpc)
+        }
+    }
+
+    /**
      * Minimal POSIX single-quote escaping: wrap in quotes and escape embedded quotes.
      * Model file names routinely contain spaces, parentheses and dots.
      */

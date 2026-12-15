@@ -94,4 +94,24 @@ class TermuxGuideTest {
         assertTrue(vision.contains("--mmproj"))
     }
 
+    @Test
+    fun `rpc worker binds loopback never all interfaces`() {
+        val cmd = TermuxGuide.rpcWorkerCommand(50052)
+        assertTrue(cmd.contains("--host 127.0.0.1"))
+        assertFalse(cmd.contains("0.0.0.0"))
+        assertTrue(cmd.contains("--port 50052"))
+    }
+
+    @Test
+    fun `rpc coordinator appends scheduler endpoints`() {
+        val cmd = TermuxGuide.rpcCoordinatorCommand(
+            port = 8080,
+            modelFile = "m.gguf",
+            contextSize = 4096,
+            threads = 4,
+            rpcEndpoints = listOf("10.0.0.8:50052", "10.0.0.4:50052"),
+        )
+        assertTrue(cmd.contains("--rpc 10.0.0.8:50052,10.0.0.4:50052"))
+        assertTrue(cmd.contains("--host 127.0.0.1"))
+    }
 }
