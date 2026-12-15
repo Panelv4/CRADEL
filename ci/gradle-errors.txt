@@ -1,7 +1,16 @@
-dev.phoneagent.collab.CollabNodeTest > STOP cancels in-flight remote work and does not complete FAILED
-604 tests completed, 1 failed
-> Task :core:agent:test FAILED
+e: The daemon has terminated unexpectedly on startup attempt #1 with error code: 0. The daemon process output:
+e: The daemon has terminated unexpectedly on startup attempt #2 with error code: 0. The daemon process output:
+> Task :core:agent:compileTestKotlin FAILED
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/agent/ConversationIntentParserTest.kt:236:9 Unresolved reference 'assertFalse'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/agent/ConversationIntentParserTest.kt:259:9 Unresolved reference 'assertFalse'.
 * What went wrong:
-Execution failed for task ':core:agent:test'.
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':core:agent:test'.
-BUILD FAILED in 1m 2s
+Execution failed for task ':core:agent:compileTestKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':core:agent:compileTestKotlin'.
+BUILD FAILED in 1m 7s
+> Task :core:agent:compileTestKotlin FAILED
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/agent/ConversationIntentParserTest.kt:236:9 Unresolved reference 'assertFalse'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/agent/ConversationIntentParserTest.kt:259:9 Unresolved reference 'assertFalse'.
+* What went wrong:
+Execution failed for task ':core:agent:compileTestKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':core:agent:compileTestKotlin'.
+BUILD FAILED in 9s
