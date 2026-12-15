@@ -26,6 +26,22 @@ interface LlmBackend {
     ): ChatCompletionResponse
 
     /**
+     * Token streaming. Default: one-shot [complete] then a single delta.
+     * Chat UI uses this; the agent loop stays on [complete] (JSON actions).
+     */
+    suspend fun completeStreaming(
+        messages: List<ChatMessage>,
+        temperature: Double = 0.2,
+        maxTokens: Int = 512,
+        onDelta: (String) -> Unit,
+    ): ChatCompletionResponse {
+        val response = complete(messages, temperature, maxTokens)
+        val text = response.choices.firstOrNull()?.message?.content.orEmpty()
+        if (text.isNotEmpty()) onDelta(text)
+        return response
+    }
+
+    /**
      * Vision request. Default implementation reports "not supported" so text-only backends
      * (and old code) keep working without a flag day.
      */
@@ -303,6 +319,35 @@ class OpenAiCompatBackend(
         }
     }
 
+    override suspend fun completeStreaming(
+        messages: List<ChatMessage>,
+        temperature: Double,
+        maxTokens: Int,
+        onDelta: (String) -> Unit,
+    ): ChatCompletionResponse {
+        val request = ChatCompletionRequest(
+            model = modelName,
+            messages = messages,
+            temperature = temperature,
+            maxTokens = maxTokens,
+            stream = true,
+            grammar = currentGrammar(),
+            responseFormat = currentSchema(),
+            tools = if (toolCallsEnabled) listOf(ActionJsonSchema.toolDef()) else null,
+        )
+        lastToolCallsSent = toolCallsEnabled
+        noteConstraints(currentGrammar() != null, currentSchema() != null)
+        return try {
+            postStream(serialize(request), onDelta)
+        } catch (h: LlmFailure.Http) {
+            val fallback = complete(messages, temperature, maxTokens)
+            fallback.choices.firstOrNull()?.message?.content
+                ?.takeIf { it.isNotEmpty() }
+                ?.let(onDelta)
+            fallback
+        }
+    }
+
     /** Encodes the request and records how long serialization took (requirement: timings). */
     private fun serialize(request: ChatCompletionRequest): String {
         val startedAt = System.nanoTime()
@@ -446,6 +491,78 @@ class OpenAiCompatBackend(
             ?: body.take(300)
     } catch (_: Exception) {
         body.take(300)
+    }
+
+    private suspend fun postStream(
+        jsonBody: String,
+        onDelta: (String) -> Unit,
+    ): ChatCompletionResponse {
+        when (val verdict = LocalOnlyPolicy.check(baseUrl, localOnly)) {
+            is EndpointVerdict.Blocked -> throw LlmFailure.PolicyBlocked(verdict.reason)
+            is EndpointVerdict.Allowed -> Unit
+        }
+        val requestBuilder = Request.Builder()
+            .url("${baseUrl.trimEnd('/')}/chat/completions")
+            .post(jsonBody.toRequestBody(JSON_MEDIA))
+            .header("Content-Type", "application/json")
+            .header("Accept", "text/event-stream")
+        if (!apiKey.isNullOrBlank()) {
+            requestBuilder.header("Authorization", "Bearer $apiKey")
+        }
+        val startedAt = System.nanoTime()
+        val call = ioClient.newCall(requestBuilder.build())
+        val response = try {
+            suspendCancellableCoroutine<Response> { cont ->
+                cont.invokeOnCancellation { call.cancel() }
+                call.enqueue(object : Callback {
+                    override fun onResponse(call: Call, response: Response) {
+                        if (cont.isActive) cont.resume(response) else response.close()
+                    }
+                    override fun onFailure(call: Call, e: IOException) {
+                        if (cont.isActive) cont.resumeWithException(e)
+                    }
+                })
+            }
+        } catch (io: IOException) {
+            throw LlmFailure.Unreachable(unreachableHint(baseUrl, io), io)
+        }
+        lastTtfbMs = response.receivedResponseAtMillis - response.sentRequestAtMillis
+        response.use { resp ->
+            if (!resp.isSuccessful) {
+                val text = try { resp.body?.string().orEmpty() } catch (_: IOException) { "" }
+                throw LlmFailure.Http(resp.code, parseErrorMessage(text))
+            }
+            val assembled = StringBuilder()
+            var reason: String? = null
+            try {
+                val reader = resp.body?.charStream()?.buffered()
+                    ?: throw LlmFailure.Malformed("Empty stream body.")
+                while (true) {
+                    val line = reader.readLine() ?: break
+                    val data = SseChatParser.payload(line) ?: continue
+                    SseChatParser.contentDelta(data)?.let { piece ->
+                        assembled.append(piece)
+                        onDelta(piece)
+                    }
+                    SseChatParser.finishReason(data)?.let { reason = it }
+                }
+            } catch (io: IOException) {
+                throw LlmFailure.Unreachable(
+                    "Connection to ${hostLabel()} dropped mid-stream. Details: ${io.message}",
+                    io,
+                )
+            }
+            lastDurationMs = (System.nanoTime() - startedAt) / 1_000_000
+            lastFinishReason = reason
+            return ChatCompletionResponse(
+                choices = listOf(
+                    ChatCompletionResponse.Choice(
+                        message = ChatMessage.assistant(assembled.toString()),
+                        finishReason = reason,
+                    )
+                )
+            )
+        }
     }
 
     companion object {

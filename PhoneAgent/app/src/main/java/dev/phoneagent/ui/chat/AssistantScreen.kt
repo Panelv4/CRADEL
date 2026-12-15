@@ -1,5 +1,7 @@
 package dev.phoneagent.ui.chat
 
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -80,7 +82,9 @@ import dev.phoneagent.agent.ChatRoute
 import dev.phoneagent.agent.ChatRouter
 import dev.phoneagent.agent.ConversationContext
 import dev.phoneagent.agent.ConversationIntentParser
+import dev.phoneagent.agent.JsonReplyStream
 import dev.phoneagent.agent.VoiceDedup
+import dev.phoneagent.agent.VoicePhase
 import dev.phoneagent.agent.WakeCommandParser
 import dev.phoneagent.data.AppSettings
 import dev.phoneagent.data.ConversationMessage
@@ -97,7 +101,7 @@ import dev.phoneagent.service.AgentService
 import dev.phoneagent.service.FloatingOrbService
 import dev.phoneagent.ui.stop.ApprovalBroker
 import dev.phoneagent.ui.setup.PermissionChecks
-import dev.phoneagent.ui.voice.rememberVoiceInput
+import dev.phoneagent.ui.voice.rememberConversationVoice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -123,6 +127,8 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
     val listState = rememberLazyListState()
     var draft by remember { mutableStateOf("") }
     var thinking by remember { mutableStateOf(false) }
+    var streamingDraft by remember { mutableStateOf("") }
+    var voicePhase by remember { mutableStateOf(VoicePhase.IDLE) }
     var transientError by remember { mutableStateOf<String?>(null) }
     var showVoicePrivacy by remember { mutableStateOf(false) }
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
@@ -156,7 +162,10 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
 
     val speak = { text: String ->
         if (settings.speakResults && ttsReady) {
+            voicePhase = VoicePhase.SPEAKING
             tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "phoneagent-reply")
+        } else {
+            voicePhase = VoicePhase.IDLE
         }
     }
 
@@ -190,6 +199,8 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
         val gen = chatGen + 1
         chatGen = gen
         thinking = true
+        streamingDraft = ""
+        voicePhase = VoicePhase.THINKING
         tts?.stop()
         chatJob?.cancel()
         // Conversational context only — task exchanges stay out. Older turns
@@ -265,11 +276,26 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                         else -> null
                     }
                 }
-                val response = backend.complete(
+                val mainHandler = Handler(Looper.getMainLooper())
+                val streamed = StringBuilder()
+                suspend fun once() = backend.completeStreaming(
                     messages = listOf(ChatMessage.system(systemPrompt)) + history + ChatMessage.user(text),
                     temperature = 0.65,
-                    maxTokens = 360
-                ).choices.firstOrNull()?.message?.content?.trim().orEmpty()
+                    maxTokens = 360,
+                    onDelta = { piece ->
+                        streamed.append(piece)
+                        val shown = JsonReplyStream.replySoFar(streamed.toString()).orEmpty()
+                        mainHandler.post { streamingDraft = shown }
+                    },
+                )
+                val raw = try {
+                    once()
+                } catch (u: LlmFailure.Unreachable) {
+                    streamed.clear()
+                    mainHandler.post { streamingDraft = "" }
+                    once()
+                }.choices.firstOrNull()?.message?.content?.trim().orEmpty()
+                val response = raw.ifBlank { streamed.toString().trim() }
                 if (response.isBlank()) error("The assistant returned an empty reply. Check your model connection.")
                 val intent = ConversationIntentParser.parse(
                     response,
@@ -324,7 +350,11 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                     ConversationMessage(System.currentTimeMillis(), "assistant", message, kind = "notice")
                 )
             } finally {
-                if (chatGen == gen) thinking = false
+                if (chatGen == gen) {
+                    thinking = false
+                    streamingDraft = ""
+                    if (voicePhase == VoicePhase.THINKING) voicePhase = VoicePhase.IDLE
+                }
             }
         }
     }
@@ -362,7 +392,7 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
         if (cmd != null) beginDeviceTask(spoken = raw, task = cmd) else sendMessage(raw)
     }
 
-    val startVoice = rememberVoiceInput(
+    val startVoice = rememberConversationVoice(
         onResult = {
             FloatingOrbService.markVoiceActive(context, false)
             handleSpoken(it)
@@ -380,6 +410,8 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
     )
 
     fun requestVoiceInput() {
+        tts?.stop()
+        voicePhase = VoicePhase.LISTENING
         FloatingOrbService.markVoiceActive(context, true)
         if (settings.localOnly) showVoicePrivacy = true else startVoice()
     }
@@ -515,7 +547,16 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                 items(transcript, key = { it.id }) { item ->
                     MessageBubble(item, animateEntrance = item.id == newestMessageId)
                 }
-                if (thinking) item { ThinkingIndicator() }
+                if (thinking) item {
+                    if (streamingDraft.isNotBlank()) {
+                        MessageBubble(
+                            ConversationMessage(-1L, "assistant", streamingDraft),
+                            animateEntrance = false,
+                        )
+                    } else {
+                        ThinkingIndicator()
+                    }
+                }
             }
             transientError?.let { error ->
                 Text(error, color = Color(0xFFFFB4AB), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
