@@ -250,14 +250,19 @@ class OpenAiCompatBackend(
         temperature: Double,
         maxTokens: Int
     ): ChatCompletionResponse {
-        fun payload(g: String?, rf: ResponseFormat?) = ChatCompletionRequest(
+        fun payload(
+            g: String?,
+            rf: ResponseFormat?,
+            msgs: List<ChatMessage> = messages,
+            sendTools: Boolean = toolCallsEnabled,
+        ) = ChatCompletionRequest(
             model = modelName,
-            messages = messages,
+            messages = msgs,
             temperature = temperature,
             maxTokens = maxTokens,
             grammar = g,
             responseFormat = rf,
-            tools = if (toolCallsEnabled) listOf(ActionJsonSchema.toolDef()) else null
+            tools = if (sendTools) listOf(ActionJsonSchema.toolDef()) else null
         )
         // The JSON schema is attached UNCONDITIONALLY (unless the server already proved it
         // cannot take it, or tools[] are attached — see currentSchema) — it must not
@@ -275,13 +280,23 @@ class OpenAiCompatBackend(
             val msg = h.message ?: ""
             if ((h.code == 400 || h.code == 500) &&
                 ActionGrammar.looksUnsupported(msg) &&
-                (activeGrammar != null || activeSchema != null)
+                (activeGrammar != null || activeSchema != null || toolCallsEnabled)
             ) {
                 noteConstraintRejection(msg)
                 activeGrammar = currentGrammar()
                 activeSchema = currentSchema()
+                lastToolCallsSent = false
                 noteConstraints(activeGrammar != null, activeSchema != null)
-                post(serialize(payload(activeGrammar, activeSchema)))
+                post(serialize(payload(activeGrammar, activeSchema, sendTools = false)))
+            } else if (h.code == 400 && ActionGrammar.looksToolContractError(msg)) {
+                // Chat path (no schema/tools): provider still rejected a model tool
+                // call. Retry once asking for content JSON only.
+                lastToolCallsSent = false
+                noteConstraints(grammarActive = false, schemaActive = false)
+                val patched = messages + ChatMessage.user(
+                    "Do not call tools or functions. Reply with a single JSON object in message content only.",
+                )
+                post(serialize(payload(null, null, msgs = patched, sendTools = false)))
             } else {
                 throw h
             }

@@ -201,18 +201,5 @@ jobs:
               || echo "::warning::push rejected (concurrent update); results kept in this run"
           fi
 
-      - name: Attach debug APK to v0.3.0
-        if: success() && github.ref == 'refs/heads/arena/c81ef63b-phone-agent'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          cd ..
-          set -euo pipefail
-          APK="PhoneAgent/app/build/outputs/apk/debug"
-          FILE=$(ls "$APK"/*.apk 2>/dev/null | head -1)
-          if [ -z "$FILE" ] && [ -f dist/PhoneAgent-debug.apk ]; then FILE=dist/PhoneAgent-debug.apk; fi
-          test -n "$FILE"
-          cp -f "$FILE" CRADEL-android-debug-0.3.0.apk
-          gh release upload v0.3.0 CRADEL-android-debug-0.3.0.apk \
-            --repo "${{ github.repository }}" --clobber
-          echo "uploaded $(ls -lh CRADEL-android-debug-0.3.0.apk)"
+      # v0.3.0 already has the debug APK. Do not clobber the release from later
+      # conversation-engine commits on this branch.

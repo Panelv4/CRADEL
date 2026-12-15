@@ -57,6 +57,24 @@ object ActionGrammar {
             "unexpected keyword" in m ||
             "not allowed" in m
     }
+
+    /**
+     * Observed in device recordings (2026-12-15):
+     *  - HTTP 400 "Tool choice is none, but model called a tool"
+     *  - HTTP 400 "attempted to call tool 'json' which was not in request.tools"
+     *
+     * These are provider rejections of a tool call we did not advertise.
+     * The next request must drop tools/schema and ask for content JSON only.
+     */
+    fun looksToolContractError(message: String): Boolean {
+        val m = message.lowercase()
+        return "tool choice is none" in m ||
+            "not in request.tools" in m ||
+            "attempted to call tool" in m ||
+            "tool 'json'" in m ||
+            "tool \"json\"" in m ||
+            ("called a tool" in m && "none" in m)
+    }
 }
 
 /**
