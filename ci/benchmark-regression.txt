@@ -1,1 +1,3 @@
-benchmark regression: 2 problem(s)
+OK prompt-benchmark.md: within frozen baseline
+OK image-payload-benchmark.md: within frozen baseline
+benchmark regression: all suites within frozen baseline

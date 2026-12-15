@@ -1,12 +1,46 @@
-> Task :core:agent:compileKotlin FAILED
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/main/kotlin/dev/phoneagent/collab/CollabCrypto.kt:54:35 None of the following candidates is applicable:
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:40:28 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:40:43 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:41:45 Unresolved reference 'async'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:41:55 Suspension functions can only be called within coroutine body.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:42:43 Unresolved reference 'async'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:42:53 Suspension functions can only be called within coroutine body.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:70:32 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:70:47 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:71:49 Unresolved reference 'async'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:71:63 Suspension functions can only be called within coroutine body.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:72:47 Unresolved reference 'async'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:72:63 Suspension functions can only be called within coroutine body.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:96:32 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:96:47 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:97:44 Unresolved reference 'async'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:97:58 Suspension functions can only be called within coroutine body.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:98:44 Unresolved reference 'async'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:98:60 Suspension functions can only be called within coroutine body.
+> Task :core:agent:compileTestKotlin FAILED
 * What went wrong:
-Execution failed for task ':core:agent:compileKotlin'.
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':core:agent:compileKotlin'.
-BUILD FAILED in 32s
-> Task :core:agent:compileKotlin FAILED
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/main/kotlin/dev/phoneagent/collab/CollabCrypto.kt:54:35 None of the following candidates is applicable:
+Execution failed for task ':core:agent:compileTestKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':core:agent:compileTestKotlin'.
+BUILD FAILED in 1m 8s
+> Task :core:agent:compileTestKotlin FAILED
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:40:28 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:40:43 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:41:45 Unresolved reference 'async'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:41:55 Suspension functions can only be called within coroutine body.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:42:43 Unresolved reference 'async'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:42:53 Suspension functions can only be called within coroutine body.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:70:32 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:70:47 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:71:49 Unresolved reference 'async'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:71:63 Suspension functions can only be called within coroutine body.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:72:47 Unresolved reference 'async'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:72:63 Suspension functions can only be called within coroutine body.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:96:32 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:96:47 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:97:44 Unresolved reference 'async'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:97:58 Suspension functions can only be called within coroutine body.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:98:44 Unresolved reference 'async'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/test/kotlin/dev/phoneagent/collab/CollabNodeTest.kt:98:60 Suspension functions can only be called within coroutine body.
 * What went wrong:
-Execution failed for task ':core:agent:compileKotlin'.
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':core:agent:compileKotlin'.
-BUILD FAILED in 4s
+Execution failed for task ':core:agent:compileTestKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':core:agent:compileTestKotlin'.
+BUILD FAILED in 20s
