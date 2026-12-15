@@ -81,7 +81,10 @@ class Phase2PanelsTest {
             settings = { GuiRunSettings() },
             backendFactory = { error("no backend") },
         )
-        val panel = DesktopGuiPanel(controller)
+        val store = GuiSettingsStore(
+            GuiRunSettings(wakeWord = false, floatingOrb = false, speakResults = false),
+        )
+        val panel = DesktopGuiPanel(controller, settingsStore = store)
         try {
             assertEquals("idle", panel.statusLabel.text)
             assertEquals(OrbState.IDLE, panel.orb.state)

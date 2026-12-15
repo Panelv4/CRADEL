@@ -197,7 +197,15 @@ class AgentRunControllerTest {
             backendFactory = { error("no backend") },
             gate = PolicyGate.Permissive,
         )
-        val panel = DesktopGuiPanel(controller)
+        val store = GuiSettingsStore(
+            GuiRunSettings(
+                auditDir = audit.absolutePath,
+                wakeWord = false,
+                floatingOrb = false,
+                speakResults = false,
+            ),
+        )
+        val panel = DesktopGuiPanel(controller, settingsStore = store)
         try {
             assertEquals("idle", panel.statusLabel.text)
             assertTrue(panel.runButton.isEnabled)

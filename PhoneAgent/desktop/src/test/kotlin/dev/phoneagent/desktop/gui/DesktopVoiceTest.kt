@@ -16,7 +16,8 @@ class DesktopVoiceTest {
             backendFactory = { error("no backend") },
         )
         val speech = ScriptedSpeech(available = false)
-        val panel = DesktopGuiPanel(controller, speech = speech)
+        val store = GuiSettingsStore(GuiRunSettings(wakeWord = false, floatingOrb = false))
+        val panel = DesktopGuiPanel(controller, settingsStore = store, speech = speech)
         try {
             panel.startVoice()
             assertEquals(0, speech.listenCalls)
@@ -36,7 +37,8 @@ class DesktopVoiceTest {
             backendFactory = { error("no backend") },
         )
         val speech = ScriptedSpeech(available = true, result = ListenResult("open calendar", null))
-        val panel = DesktopGuiPanel(controller, speech = speech)
+        val store = GuiSettingsStore(GuiRunSettings(wakeWord = false, floatingOrb = false))
+        val panel = DesktopGuiPanel(controller, settingsStore = store, speech = speech)
         try {
             panel.startVoice()
             val deadline = System.currentTimeMillis() + 3_000
@@ -60,7 +62,8 @@ class DesktopVoiceTest {
             backendFactory = { error("no backend") },
         )
         val speech = ScriptedSpeech(available = true)
-        val panel = DesktopGuiPanel(controller, speech = speech)
+        val store = GuiSettingsStore(GuiRunSettings(wakeWord = false, floatingOrb = false))
+        val panel = DesktopGuiPanel(controller, settingsStore = store, speech = speech)
         try {
             panel.onWakeCommand("open calendar")
             assertEquals("open calendar", panel.taskField.text)
