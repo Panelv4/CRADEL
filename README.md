@@ -244,6 +244,7 @@ app/src/main/java/dev/phoneagent/
 ## Docs
 
 - `PhoneAgent/docs/LIVE_DRIVE.md` — Skydive-class desktop loop, wake word, UIA/AX, Absorb.
+- `PhoneAgent/docs/LIVE_VIDEO.md` — how Skydive’s live video works and how we can add frames without faking Terra.
 - `PhoneAgent/docs/RELEASE-NOTES-0.2.0.md` — desktop 0.2.0.
 - `docs/audit/` — the deep policy audit trail: proposals, reports, and the remediation log
   (`00-audit.md` … `10-remediation-audit.md`).
