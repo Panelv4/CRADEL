@@ -51,16 +51,31 @@ object CollabCrypto {
     }
 
     fun hkdf(ikm: ByteArray, salt: ByteArray, info: ByteArray, length: Int): ByteArray {
-        val prk = hmacSha256(salt.ifEmpty { ByteArray(32) }, ikm)
+        val actualSalt = if (salt.isEmpty()) ByteArray(32) else salt
+        val prk = hmacSha256(actualSalt, ikm)
+        val result = ByteArray(length)
         var previous = ByteArray(0)
-        val out = ArrayList<Byte>(length)
+        var offset = 0
         var block = 1
-        while (out.size < length) {
-            previous = hmacSha256(prk, previous + info + byteArrayOf(block.toByte()))
-            previous.forEach { out.add(it) }
+        while (offset < length) {
+            previous = hmacSha256(prk, concat(previous, info, byteArrayOf(block.toByte())))
+            val n = minOf(previous.size, length - offset)
+            previous.copyInto(result, destinationOffset = offset, startIndex = 0, endIndex = n)
+            offset += n
             block++
         }
-        return out.take(length).toByteArray()
+        return result
+    }
+
+    private fun concat(vararg parts: ByteArray): ByteArray {
+        val n = parts.sumOf { it.size }
+        val out = ByteArray(n)
+        var i = 0
+        for (p in parts) {
+            p.copyInto(out, i)
+            i += p.size
+        }
+        return out
     }
 
     fun hmacSha256(key: ByteArray, data: ByteArray): ByteArray {
@@ -76,7 +91,7 @@ object CollabCrypto {
         val iv = randomBytes(12)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
-        return iv + cipher.doFinal(plaintext)
+        return concat(iv, cipher.doFinal(plaintext))
     }
 
     fun open(key: ByteArray, sealed: ByteArray): ByteArray {
@@ -95,7 +110,7 @@ object CollabCrypto {
 
     fun pairingMac(sharedSecret: ByteArray, pin: String, nonce: ByteArray, idA: String, idB: String): ByteArray {
         val key = hkdf(sharedSecret, pin.toByteArray(Charsets.UTF_8), "craedel-pair-v1".toByteArray(), 32)
-        val data = nonce + (listOf(idA, idB).sorted().joinToString("|")).toByteArray()
+        val data = concat(nonce, (listOf(idA, idB).sorted().joinToString("|")).toByteArray())
         return hmacSha256(key, data)
     }
 }

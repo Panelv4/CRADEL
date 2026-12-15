@@ -20,7 +20,7 @@ class LifePanelTest {
             ),
         )
         val panel = LifePanel(store, { dir }, home = dir)
-        val file = panel.absorb()
+        val file = panel.absorb(interactive = false)
         assertTrue(file != null && file.isFile)
         val text = UserMemory.load(dir)
         assertTrue(text.contains("gmail: a@b.com"), text)

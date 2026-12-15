@@ -117,8 +117,8 @@ class LifePanel(
         refresh()
     }
 
-    internal fun absorb(): File? {
-        if (!GraphicsEnvironment.isHeadless()) {
+    internal fun absorb(interactive: Boolean = !GraphicsEnvironment.isHeadless()): File? {
+        if (interactive) {
             val ok = JOptionPane.showConfirmDialog(
                 this,
                 "Absorb looks at Desktop, Documents, and Downloads file names only.\n" +
