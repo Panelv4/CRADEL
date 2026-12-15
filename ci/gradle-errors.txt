@@ -1,12 +1,34 @@
-> Task :core:agent:compileKotlin FAILED
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/main/kotlin/dev/phoneagent/agent/NativeHotPath.kt:60:68 Returns are prohibited for functions with an expression body. Use block body '{...}'.
+> Task :app:compileDebugKotlin FAILED
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/chat/AssistantScreen.kt:194:44 Named arguments are prohibited for function types.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/chat/AssistantScreen.kt:194:44 No parameter with name 'flush' found.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/chat/AssistantScreen.kt:194:44 No value passed for parameter 'p2'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/chat/AssistantScreen.kt:301:51 Named arguments are prohibited for function types.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/chat/AssistantScreen.kt:301:51 No parameter with name 'flush' found.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/chat/AssistantScreen.kt:301:51 No value passed for parameter 'p2'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/chat/AssistantScreen.kt:349:64 Named arguments are prohibited for function types.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/chat/AssistantScreen.kt:349:64 No parameter with name 'flush' found.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/chat/AssistantScreen.kt:349:64 No value passed for parameter 'p2'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/chat/AssistantScreen.kt:402:58 Named arguments are prohibited for function types.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/chat/AssistantScreen.kt:402:58 No parameter with name 'flush' found.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/chat/AssistantScreen.kt:402:58 No value passed for parameter 'p2'.
 * What went wrong:
-Execution failed for task ':core:agent:compileKotlin'.
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':core:agent:compileKotlin'.
-BUILD FAILED in 34s
-> Task :core:agent:compileKotlin FAILED
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/main/kotlin/dev/phoneagent/agent/NativeHotPath.kt:60:68 Returns are prohibited for functions with an expression body. Use block body '{...}'.
+Execution failed for task ':app:compileDebugKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugKotlin'.
+BUILD FAILED in 54s
+> Task :app:compileDebugKotlin FAILED
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/chat/AssistantScreen.kt:194:44 Named arguments are prohibited for function types.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/chat/AssistantScreen.kt:194:44 No parameter with name 'flush' found.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/chat/AssistantScreen.kt:194:44 No value passed for parameter 'p2'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/chat/AssistantScreen.kt:301:51 Named arguments are prohibited for function types.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/chat/AssistantScreen.kt:301:51 No parameter with name 'flush' found.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/chat/AssistantScreen.kt:301:51 No value passed for parameter 'p2'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/chat/AssistantScreen.kt:349:64 Named arguments are prohibited for function types.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/chat/AssistantScreen.kt:349:64 No parameter with name 'flush' found.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/chat/AssistantScreen.kt:349:64 No value passed for parameter 'p2'.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/chat/AssistantScreen.kt:402:58 Named arguments are prohibited for function types.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/chat/AssistantScreen.kt:402:58 No parameter with name 'flush' found.
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/chat/AssistantScreen.kt:402:58 No value passed for parameter 'p2'.
 * What went wrong:
-Execution failed for task ':core:agent:compileKotlin'.
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':core:agent:compileKotlin'.
-BUILD FAILED in 6s
+Execution failed for task ':app:compileDebugKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugKotlin'.
+BUILD FAILED in 13s
