@@ -146,5 +146,5 @@ Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: Compilat
 	... 2 more
 
 
-BUILD FAILED in 4s
+BUILD FAILED in 5s
 48 actionable tasks: 1 executed, 47 up-to-date

@@ -1,13 +1,12 @@
-e: The daemon has terminated unexpectedly on startup attempt #1 with error code: 0. The daemon process output:
-e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/main/kotlin/dev/phoneagent/collab/CollabCrypto.kt:54:35 None of the following candidates is applicable:
-> Task :core:agent:compileKotlin FAILED
-* What went wrong:
-Execution failed for task ':core:agent:compileKotlin'.
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':core:agent:compileKotlin'.
-BUILD FAILED in 30s
 > Task :core:agent:compileKotlin FAILED
 e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/main/kotlin/dev/phoneagent/collab/CollabCrypto.kt:54:35 None of the following candidates is applicable:
 * What went wrong:
 Execution failed for task ':core:agent:compileKotlin'.
 org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':core:agent:compileKotlin'.
-BUILD FAILED in 4s
+BUILD FAILED in 31s
+> Task :core:agent:compileKotlin FAILED
+e: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/main/kotlin/dev/phoneagent/collab/CollabCrypto.kt:54:35 None of the following candidates is applicable:
+* What went wrong:
+Execution failed for task ':core:agent:compileKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':core:agent:compileKotlin'.
+BUILD FAILED in 5s
