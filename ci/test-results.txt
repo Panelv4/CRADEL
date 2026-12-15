@@ -1,2 +1,4 @@
-tests=750 failures=0 errors=0 skipped=0 suites=85
-all tests passed
+tests=757 failures=2 errors=0 skipped=0 suites=86
+failed tests:
+  - dev.phoneagent.agent.SpeechEndpointerTest.end of speech commits the last partial
+  - dev.phoneagent.agent.SpeechEndpointerTest.stable partial commits without a final result
