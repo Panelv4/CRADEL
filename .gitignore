@@ -1,0 +1,6 @@
+
+# iOS generated artifacts (xcodegen output, Xcode user state)
+ios/CRADELApp.xcodeproj/
+ios/**/xcuserdata/
+ios/**/*.xcuserstate
+ios/DerivedData/

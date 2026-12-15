@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="dev.phoneagent" bounds="[0,0][1080,2400]">
+    <node index="0" text="What should PhoneAgent do?" resource-id="" class="android.widget.EditText" package="dev.phoneagent" bounds="[40,300][1040,500]" />
+    <node index="1" text="Start task" resource-id="" class="android.widget.Button" package="dev.phoneagent" bounds="[340,2050][740,2150]" />
+    <node index="2" text="Task" resource-id="" class="android.widget.TextView" package="dev.phoneagent" bounds="[80,2250][190,2350]" />
+    <node index="3" text="Start task (dry run)" resource-id="" class="android.widget.Button" package="dev.phoneagent" bounds="[240,1900][840,2000]" />
+    <node index="4" text="" content-desc="Task" resource-id="" class="android.widget.ImageView" package="dev.phoneagent" bounds="[100,2260][170,2340]" />
+  </node>
+</hierarchy>

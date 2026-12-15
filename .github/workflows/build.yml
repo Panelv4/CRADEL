@@ -1,0 +1,202 @@
+name: Build debug APK
+
+on:
+  push:
+  workflow_dispatch:
+
+# contents: write lets the publish step commit test results and the built APK back to
+# the branch so they can be fetched without hitting the artifact CDN / Actions logs.
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: PhoneAgent
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # GitHub-hosted runners ship an Android SDK; just make sure platform 34 is
+      # present. If sdkmanager is missing or fails, AGP auto-downloads instead.
+      - name: Ensure Android platform 34
+        run: |
+          SM="$(command -v sdkmanager || true)"
+          [ -z "$SM" ] && SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          [ -z "$SM" ] && SM="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SM" ]; then
+            yes | "$SM" --install "platforms;android-34" \
+              || echo "::warning::sdkmanager failed; AGP will auto-download the platform"
+          else
+            echo "::warning::sdkmanager not found; AGP will auto-download the platform"
+          fi
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      # One invocation for build + tests, with the full log captured so the collect
+      # step can publish a tail even when this step fails (compile errors, test failures).
+      - name: Build and test (log captured)
+        run: |
+          set -o pipefail
+          # Maven Central has been rate-limiting the JaCoCo agent download (HTTP 429).
+          # One retry of the SAME command after a pause — no flags change, no tests skipped.
+          # assembleDebugAndroidTest (P9-1): the instrumented suite must compile on
+          # every push so it can never rot silently; running it needs the emulator
+          # workflow (P9-2).
+          ./gradlew --stacktrace assembleDebug testDebugUnitTest coverageReport assembleDebugAndroidTest 2>&1 | tee gradle-run.log \
+            || { echo "::warning::build failed once (often transient dependency resolution); retrying in 45s"; \
+                 sleep 45; \
+                 ./gradlew --stacktrace assembleDebug testDebugUnitTest coverageReport assembleDebugAndroidTest 2>&1 | tee -a gradle-run.log; }
+
+      - name: Surface Gradle failure summary
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          log = Path("gradle-run.log")
+          lines = log.read_text(errors="replace").splitlines() if log.exists() else []
+          matches = [line for line in lines if re.search(
+              r"(^e: |^FAILURE:|What went wrong|Execution failed|Could not resolve|Could not find|error:|FAILED|tests? completed|BUILD FAILED|^\* What went wrong)",
+              line,
+              re.IGNORECASE,
+          )]
+          details = matches[-40:] if matches else lines[-40:]
+          for line in details:
+              safe = line.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              print(f"::error title=Gradle build diagnostic::{safe}")
+          PY
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhoneAgent-debug-apk
+          path: PhoneAgent/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload test report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: |
+            PhoneAgent/app/build/reports/tests/
+            PhoneAgent/gradle-run.log
+          if-no-files-found: ignore
+
+      # Publish machine-readable results into the branch (always runs, even on failure)
+      # so the agent can read test state without reaching the Actions log CDN.
+      - name: Collect results
+        if: always()
+        run: |
+          cd ..
+          mkdir -p ci benchmark
+          if [ -f PhoneAgent/gradle-run.log ]; then
+            grep -E "FAILED|^e: |error:|What went wrong|Execution failed|tests completed" \
+              PhoneAgent/gradle-run.log | tail -n 200 > ci/gradle-errors.txt || true
+            tail -n 150 PhoneAgent/gradle-run.log > ci/gradle-log-tail.txt || true
+          fi
+          python3 .github/collect_results.py \
+            PhoneAgent/app/build/test-results/testDebugUnitTest \
+            PhoneAgent/core/agent/build/test-results/test \
+            ci/test-results.txt \
+            || echo "collect_results.py failed" > ci/test-results.txt
+          if [ -f PhoneAgent/app/build/reports/prompt-benchmark.md ]; then
+            cp PhoneAgent/app/build/reports/prompt-benchmark.md benchmark/prompt-benchmark.md
+          fi
+          if [ -f PhoneAgent/app/build/reports/image-payload-benchmark.md ]; then
+            cp PhoneAgent/app/build/reports/image-payload-benchmark.md benchmark/image-payload-benchmark.md
+          fi
+
+      # Convenience for this session: commit results/APK to the branch so they can be
+      # pulled locally. Runs on failure too (test summary + error tail matter most then).
+      # P1-10: CI-enforced >=80% line coverage on parser/policy/loop/backend
+      # (JaCoCo from the coverageReport task). Fails the run below threshold.
+      - name: Coverage gate (P1-10)
+        if: always() && github.ref == 'refs/heads/arena/c81ef63b-phone-agent'
+        run: |
+          cd ..
+          set -o pipefail
+          python3 scripts/coverage_gate.py \
+            --xml PhoneAgent/app/build/reports/jacoco/coverageReport/coverageReport.xml \
+            --threshold 80 --enforce 2>&1 | tee ci/coverage.txt
+
+      # P1-8: aggregate every registered suite into docs/BENCHMARKS.md with
+      # device/server/model labels and honest p50/p90 (stdlib python, R5 policy
+      # printed in the report header). Runs on failure too so the report shows
+      # what was measurable in that run.
+      - name: Generate benchmark report
+        if: always() && github.ref == 'refs/heads/arena/c81ef63b-phone-agent'
+        run: |
+          cd ..
+          python3 scripts/benchmark_report.py --self-test
+          python3 scripts/benchmark_report.py
+          python3 scripts/smoke_ui.py self-test
+          bash -n scripts/device_smoke.sh
+
+      # P8 inputs: prompt-benchmark.md / image-payload-benchmark.md are written as a
+      # SIDE EFFECT of two unit tests, so a build-cache hit on testDebugUnitTest
+      # (tests restored, not executed) leaves them missing and P8 reports phantom
+      # regressions on any docs-only push. Materialize them if absent (Gradle 8.7
+      # --rerun forces exactly those suites).
+      - name: Materialize benchmark reports (P8 input)
+        if: always() && github.ref == 'refs/heads/arena/c81ef63b-phone-agent'
+        run: |
+          cd ..
+          if [ ! -f PhoneAgent/app/build/reports/prompt-benchmark.md ] || \
+             [ ! -f PhoneAgent/app/build/reports/image-payload-benchmark.md ]; then
+            echo "benchmark reports missing (testDebugUnitTest was cache-restored); re-running the two benchmark suites"
+            cd PhoneAgent
+            ./gradlew testDebugUnitTest --rerun \
+              --tests "dev.phoneagent.agent.PromptBenchmarkTest" \
+              --tests "dev.phoneagent.agent.ImagePayloadBenchmarkTest"
+          fi
+
+      # P8: frozen-baseline regression gate. Deterministic benchmark numbers
+      # (prompt sizes, JPEG payloads) may only move by a conscious --update +
+      # commit of benchmarks/baseline/. Timing columns are noise, never compared.
+      - name: Benchmark regression gate (P8)
+        if: always() && github.ref == 'refs/heads/arena/c81ef63b-phone-agent'
+        run: |
+          cd ..
+          set -o pipefail
+          python3 scripts/benchmark_regression.py --self-test
+          python3 scripts/benchmark_regression.py \
+            --baseline benchmarks/baseline \
+            --current PhoneAgent/app/build/reports \
+            2>&1 | tee ci/benchmark-regression.txt
+
+      - name: Publish results to branch
+        if: always() && github.ref == 'refs/heads/arena/c81ef63b-phone-agent'
+        run: |
+          cd ..
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p dist
+          if ls PhoneAgent/app/build/outputs/apk/debug/*.apk >/dev/null 2>&1; then
+            cp PhoneAgent/app/build/outputs/apk/debug/*.apk dist/PhoneAgent-debug.apk
+            git add dist/PhoneAgent-debug.apk
+          fi
+          git add ci benchmark docs/BENCHMARKS.md 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "Nothing new to publish"
+          else
+            git commit -m "CI results [skip ci]"
+            git push origin "HEAD:$GITHUB_REF_NAME" \
+              || echo "::warning::push rejected (concurrent update); results kept in this run"
+          fi

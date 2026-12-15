@@ -1,0 +1,91 @@
+# P6-4 (Phase 6 / D4): native engine SPIKE — build llama.cpp as an Android .so.
+#
+# Deliberately isolated from PR CI:
+#   - workflow_dispatch only (never runs on push — main build.yml is untouched),
+#   - success or failure is an honest record of the spike, not a gate for anything.
+# The produced .so alone does NOT enable on-device inference: it still needs JNI
+# wiring, a verified model (ModelStore), and the D4 benchmark gate on a device
+# (docs/ON_DEVICE_GATE.md) before any enablement decision.
+
+name: Native engine spike (llama.cpp Android)
+
+on:
+  workflow_dispatch:
+    inputs:
+      llama_cpp_ref:
+        description: "llama.cpp git ref to build (branch, tag, or commit)"
+        required: false
+        default: "master"
+
+permissions:
+  contents: read
+
+jobs:
+  build-llama-so:
+    name: Build llama.cpp Android arm64 .so (spike)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout this repo (for context only)
+        uses: actions/checkout@v4
+
+      - name: Checkout llama.cpp
+        uses: actions/checkout@v4
+        with:
+          repository: ggml-org/llama.cpp
+          ref: ${{ inputs.llama_cpp_ref }}
+          path: llama.cpp
+
+      - name: Locate Android NDK
+        id: ndk
+        run: |
+          if [ -z "${ANDROID_NDK_HOME:-}" ] || [ ! -d "$ANDROID_NDK_HOME" ]; then
+            echo "::error::ANDROID_NDK_HOME is not present on this runner"
+            exit 1
+          fi
+          echo "Using NDK at $ANDROID_NDK_HOME"
+          echo "path=$ANDROID_NDK_HOME" >> "$GITHUB_OUTPUT"
+
+      - name: Configure (arm64-v8a, shared, no curl)
+        working-directory: llama.cpp
+        run: |
+          cmake -B build-android-arm64 \
+            -DCMAKE_TOOLCHAIN_FILE="${{ steps.ndk.outputs.path }}/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-30 \
+            -DGGML_NATIVE=OFF \
+            -DLLAMA_CURL=OFF \
+            -DBUILD_SHARED_LIBS=ON \
+            -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        working-directory: llama.cpp
+        run: cmake --build build-android-arm64 --config Release -j "$(nproc)" --target llama
+
+      - name: Collect .so files
+        run: |
+          mkdir -p out
+          find llama.cpp/build-android-arm64 -name "*.so" -exec cp -v {} out/ \;
+          echo "Collected:"
+          ls -la out
+          # A spike with no shared objects is a failed spike — say so loudly.
+          ls out/*.so >/dev/null
+
+      - name: Spike report (honest summary inside the artifact)
+        run: |
+          {
+            echo "native-engine spike"
+            echo "llama.cpp ref: ${{ inputs.llama_cpp_ref }}"
+            echo "built at: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "status: .so files produced (NOT wired into the app; D4 gate still required)"
+            sha256sum out/*.so
+          } > out/SPIKE-REPORT.txt
+          cat out/SPIKE-REPORT.txt
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: llama-android-arm64-so
+          path: out/
+          retention-days: 7

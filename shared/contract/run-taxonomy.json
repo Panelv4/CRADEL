@@ -1,0 +1,28 @@
+{
+  "contract": "cadel.run-taxonomy",
+  "version": 1,
+  "source": "PhoneAgent/app/src/main/java/dev/phoneagent/agent/AgentModels.kt",
+  "runStatus": [
+    "IDLE", "RUNNING", "AWAITING_MODEL", "ACTING", "PAUSED",
+    "DONE", "FAILED", "STOPPED", "RECOVERING", "TIMED_OUT", "UNVERIFIED",
+    "INTERRUPTED", "AWAITING_INPUT"
+  ],
+  "runOutcome": [
+    { "name": "Success", "params": { "summary": "string" } },
+    { "name": "Failed", "params": { "reason": "string" } },
+    { "name": "NeedsInput", "params": { "question": "string" }, "note": "Waiting for the human — never displayed as failure." },
+    { "name": "StoppedByUser", "params": {} },
+    { "name": "Aborted", "params": { "reason": "string" } },
+    { "name": "TimedOut", "params": { "reason": "string" } }
+  ],
+  "statusForOutcome": {
+    "Success": { "when_lastStepVerified_is_false": "UNVERIFIED", "otherwise": "DONE" },
+    "Failed": "FAILED",
+    "Aborted": "FAILED",
+    "NeedsInput": "AWAITING_INPUT",
+    "TimedOut": "TIMED_OUT",
+    "StoppedByUser": "STOPPED"
+  },
+  "stepStatus": { "recoveryActive": "RECOVERING", "otherwise": "RUNNING" },
+  "stageContract": "executed ⊇ settled ⊇ verified — recorded at StepRecord creation; no consumer may read an impossible combination."
+}

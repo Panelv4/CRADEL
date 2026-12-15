@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080705">
+  <title>CRADEL · Live UI Demo</title>
+  <style>
+    :root{color-scheme:dark;--bg:#080705;--panel:#120d08;--panel2:#1b120a;--amber:#ff9d36;--gold:#ffd179;--muted:#aa9780;--ivory:#fff4e5;--line:#4a3019;--font:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+    *{box-sizing:border-box}html,body{height:100%;margin:0}body{overflow:hidden;background:#050403;color:var(--ivory);font-family:var(--font);display:grid;place-items:center}
+    button,input{font:inherit}.demo-shell{height:100dvh;width:min(100vw,520px);position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 37%,#201006 0%,#100a05 31%,#080705 69%);display:flex;flex-direction:column;border-inline:1px solid #21170e}
+    .demo-shell:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.14;background:repeating-linear-gradient(0deg,transparent 0 3px,rgba(255,166,72,.035) 4px,transparent 5px);z-index:3}
+    .topline{height:2px;width:31%;margin:0 0 0 18px;background:linear-gradient(90deg,var(--amber),#5b2b0b 75%,transparent);box-shadow:0 0 12px #fb7d1b}
+    .head{padding:18px 20px 10px;position:relative;z-index:4}.brandrow{display:flex;align-items:center;gap:12px}.mini-core{width:44px;height:44px;flex:none;position:relative;border:1px solid #80501e;border-radius:50%;background:radial-gradient(circle at 43% 42%,#ffe7a1 0 5%,#f99024 18%,#6a2708 40%,#100905 70%);box-shadow:0 0 22px #ff8c2440,inset 0 0 10px #ffb44c66;overflow:hidden}.mini-core:before,.mini-core:after{content:"";position:absolute;inset:7px 2px;border:1px solid #ffc465a0;border-radius:50%;transform:rotate(-28deg);animation:spin 9s linear infinite}.mini-core:after{inset:3px 11px;transform:rotate(47deg);border-color:#ff9b3b88;animation-duration:6s;animation-direction:reverse}.brand{flex:1;min-width:0}.brand h1{margin:0;color:#fff9ef;font-size:21px;letter-spacing:.25em;line-height:1;font-weight:730}.sub{margin-top:6px;color:#8d765e;font-size:8px;letter-spacing:.17em;white-space:nowrap}.system{text-align:right;white-space:nowrap}.sysline{font-size:9px;letter-spacing:.13em;color:var(--gold)}.led{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--gold);margin:0 6px 1px 0;box-shadow:0 0 8px var(--amber)}.model{font-size:9px;color:#7f6c57;margin-top:6px}.taskbar{display:none;margin-top:13px;padding:10px 11px;border:1px solid #68401e;background:#21150b;align-items:center;gap:9px;font-size:10px;letter-spacing:.1em;color:var(--amber)}.taskbar.show{display:flex}.taskbar span:nth-child(2){flex:1}.taskbar small{display:block;color:#d3b695;font-size:11px;letter-spacing:0;margin-top:3px}.taskbar button{background:none;border:0;color:#ffc2a9;cursor:pointer;font-size:16px}
+    .voice-line{position:relative;z-index:4;margin:0 19px 3px;display:flex;align-items:center;gap:8px;color:#8e7b64;font-size:10px;height:30px}.voice-line .speaker{color:var(--gold);font-size:14px}.voice-line label{margin-left:auto;position:relative;width:28px;height:15px}.voice-line input{opacity:0;width:0;height:0}.switch{position:absolute;inset:0;border:1px solid #6c4824;border-radius:20px;background:#2b1b0d;cursor:pointer}.switch:after{content:"";position:absolute;width:9px;height:9px;border-radius:50%;top:2px;left:2px;background:#9a7952;transition:.2s}.voice-line input:checked+.switch:after{transform:translateX(12px);background:var(--gold);box-shadow:0 0 8px var(--amber)}
+    .conversation{position:relative;z-index:2;flex:1;overflow:auto;padding:3px 18px 14px;scrollbar-width:none}.conversation::-webkit-scrollbar{display:none}.welcome{text-align:center;padding:0 2px 10px}.hero{height:225px;position:relative;display:grid;place-items:center;overflow:hidden}.hud-top,.hud-bottom{position:absolute;left:3px;top:28px;font-size:8px;letter-spacing:.18em;color:#c28b50}.hud-bottom{top:auto;left:auto;right:5px;bottom:11px;color:#8e7252}.readout{position:absolute;right:8px;top:34px;writing-mode:vertical-rl;font-size:7px;letter-spacing:.16em;color:#765936}.sphere-wrap{width:205px;height:205px;position:relative;display:grid;place-items:center;animation:sphereTurn 14s linear infinite;filter:drop-shadow(0 0 20px #d65b1325)}.sphere-halo{position:absolute;inset:-18px;border-radius:50%;background:radial-gradient(circle,#ff9c2f1a,transparent 68%);animation:breathe 2.8s ease-in-out infinite alternate}.sphere{position:absolute;inset:19px;border-radius:50%;overflow:hidden;background:radial-gradient(ellipse at 38% 38%,#fff0ad 0 2%,#ffc64f 5%,#f2861d 15%,#a43c0b 36%,#3b1809 58%,#100905 78%);box-shadow:inset -18px -10px 24px #020100c9,inset 8px 5px 22px #ffd17088,0 0 24px #ed721760;border:1px solid #df8c3a91}
+    .sphere:before{content:"";position:absolute;inset:-10% 13%;border:1px solid #ffc26399;border-radius:50%;transform:rotate(26deg) scaleX(.39);box-shadow:0 0 8px #ff9d3640;animation:longitude 5.5s ease-in-out infinite alternate}.sphere:after{content:"";position:absolute;inset:17% -22%;border:1px solid #ffb85077;border-radius:50%;transform:rotate(-28deg) scaleY(.45);box-shadow:0 0 10px #ff9d3644;animation:latitude 7s ease-in-out infinite alternate}
+    .mesh{position:absolute;inset:7% 24%;border:1px solid #ffd07755;border-radius:50%;transform:rotate(58deg) scaleX(.46);animation:longitude 4.2s ease-in-out infinite alternate-reverse}.mesh.m2{inset:2% 42%;transform:rotate(-39deg) scaleX(.72);border-color:#ff8f3466;animation-delay:-1.7s;animation-duration:6.4s}.mesh.m3{inset:29% -7%;transform:rotate(17deg) scaleY(.4);border-color:#ffe0a244;animation:latitude 8s ease-in-out infinite alternate-reverse}.mesh.m4{inset:40% -3%;transform:rotate(-12deg) scaleY(.38);border-color:#ff943c55;animation:latitude 5.5s ease-in-out infinite alternate}
+    .hotspot{position:absolute;width:68%;height:47%;left:16%;top:25%;border-radius:50%;background:radial-gradient(ellipse,#fff4c5 0,#ffc3409c 11%,#ff8a1c44 39%,transparent 73%);filter:blur(4px);animation:flare 4s ease-in-out infinite alternate;mix-blend-mode:screen}.gridline{position:absolute;inset:3% 21%;border:1px solid #ffc35c66;border-radius:50%;transform:rotate(30deg);animation:longitude 4s ease-in-out infinite alternate}.gridline.g2{inset:3% 38%;transform:rotate(-27deg);border-color:#ff8c3170;animation-delay:-2s;animation-duration:6s}.ring{position:absolute;inset:5px;border:1px solid #ffaf4655;border-radius:50%;transform:rotate(-18deg) scaleY(.72);animation:orbit 13s linear infinite}.ring.r2{inset:0 -9px;border-color:#df711e52;transform:rotate(54deg) scaleY(.4);animation-duration:17s;animation-direction:reverse}.ring.r3{inset:11px -13px;border-color:#ffc15a33;transform:rotate(90deg) scaleY(.58);animation-duration:20s}.ring.r4{inset:18px -5px;border-color:#ff9d3638;transform:rotate(-22deg) scaleY(.82);animation-duration:11s}.ring.r5{inset:-8px 27px;border-color:#ffd17928;transform:rotate(32deg) scaleY(.52);animation-duration:23s}.dial{position:absolute;inset:-8px;border-radius:50%;background:repeating-conic-gradient(from 0deg,#ffbd634d 0deg 0.65deg,transparent .65deg 5deg);mask:radial-gradient(transparent 67%,#000 68% 70%,transparent 71%);animation:spin 42s linear infinite reverse}.satellite{position:absolute;width:5px;height:5px;border-radius:50%;background:#ffe09a;box-shadow:0 0 9px 2px #ff922b;offset-path:ellipse(48% 34% at 50% 50%);animation:satellite 8s linear infinite}.satellite.sat2{width:3px;height:3px;offset-path:ellipse(41% 60% at 50% 50%);animation-duration:11s;animation-direction:reverse;background:#ff9635}
+    .spark{position:absolute;width:3px;height:3px;border-radius:50%;background:#ffd98a;box-shadow:0 0 7px #ff8e23;animation:floatSpark 2.4s ease-in-out infinite alternate}.s1{left:20%;top:34%}.s2{right:19%;top:29%;animation-delay:-.8s}.s3{left:30%;bottom:18%;animation-delay:-1.3s}.s4{right:28%;bottom:22%;animation-delay:-.4s}.s5{left:50%;top:14%;width:2px;height:2px;animation-delay:-1.6s}
+    .online{font-size:9px;letter-spacing:.27em;color:var(--gold);margin:0 0 8px}.welcome h2{font-size:21px;line-height:1.2;margin:0;font-weight:600;color:#fff4e5}.intro{font-size:12px;line-height:1.55;color:#aa9780;max-width:340px;margin:8px auto 17px}.quick-label{text-align:left;color:#90795e;font-size:8px;letter-spacing:.16em;margin:0 0 8px}.quick{display:flex;align-items:center;width:100%;padding:11px 12px;background:#120d08;border:1px solid #4a3019;margin:0 0 7px;text-align:left;color:#ebd9c1;font-size:12px;cursor:pointer;transition:.18s}.quick:hover,.quick:focus-visible{border-color:#bd712d;background:#201309;outline:none}.quick .num{color:var(--amber);font-size:9px;margin-right:12px}.quick .arrow{margin-left:auto;color:var(--gold);font-size:14px}
+    .messages{display:flex;flex-direction:column;gap:12px;padding:6px 0}.message{max-width:88%;padding:11px 14px;background:linear-gradient(145deg,#17110c,#100c08);border:1px solid #4a321e;color:#e9d9c6;font-size:13px;line-height:1.55;white-space:pre-wrap;animation:rise .25s ease-out}.message.user{align-self:flex-end;background:linear-gradient(145deg,#4b280f,#26170d);border-color:#8f5422;color:#ffebd2}.message .tag{display:block;color:var(--amber);font-size:8px;font-weight:700;letter-spacing:.14em;margin-bottom:4px}.typing{display:flex;align-items:center;gap:9px;align-self:flex-start;color:#aa9780;padding:8px 4px;font-size:11px}.spinner{width:13px;height:13px;border:1px solid #70431e;border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite}.tasknotice{color:#d0ac80!important;font-size:10px!important;border-color:#64411f!important}
+    .composer-wrap{position:relative;z-index:4;padding:7px 12px max(10px,env(safe-area-inset-bottom));background:linear-gradient(0deg,#080705 75%,transparent)}.composer{height:auto;min-height:52px;border:1px solid #5b3a1e;background:#120d08;display:flex;align-items:center;padding:5px 6px 5px 12px;gap:4px}.composer:focus-within{border-color:#a66a2d;box-shadow:0 0 18px #ff92171b}.composer input{min-width:0;flex:1;color:#fff0db;background:transparent;border:0;outline:0;font-size:13px}.composer input::placeholder{color:#8e7b64}.iconbtn{width:36px;height:36px;flex:none;background:transparent;color:#ac9474;border:0;cursor:pointer;font-size:17px}.send{border-radius:50%;background:#ff9d36;color:#1a0e03;font-size:16px;font-weight:bold}.send:disabled{background:#372719;color:#8e7b64}.disclosure{text-align:center;color:#745f48;font-size:8px;margin-top:7px;letter-spacing:.04em}.nav{height:58px;flex:none;z-index:4;display:flex;align-items:center;justify-content:space-around;background:#120d08;border-top:1px solid #302013;padding-bottom:env(safe-area-inset-bottom)}.nav button{background:none;border:0;color:#796950;font-size:9px;display:grid;justify-items:center;gap:4px;cursor:pointer}.nav button .ico{font-size:16px}.nav button.active{color:var(--gold)}
+    @keyframes sphereTurn{to{transform:rotate(360deg)}}@keyframes satellite{to{offset-distance:100%}}@keyframes orbit{to{transform:rotate(342deg) scaleY(.72)}}@keyframes longitude{to{transform:rotate(206deg) scaleX(.85)}}@keyframes latitude{to{transform:rotate(144deg) scaleY(.84)}}@keyframes breathe{to{transform:scale(1.13);opacity:.7}}@keyframes flare{to{transform:translate(12px,-5px) scale(.88);opacity:.65}}@keyframes spin{to{transform:rotate(360deg)}}@keyframes floatSpark{to{transform:translate(5px,-8px);opacity:.4}}@keyframes rise{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+    @media(min-width:600px){.demo-shell{height:min(920px,100dvh);border:1px solid #322316;box-shadow:0 25px 100px #000,0 0 80px #a4491510}.head{padding-top:20px}.hero{height:240px}.sphere-wrap{width:215px;height:215px}}
+    @media(max-height:740px){.hero{height:174px}.sphere-wrap{width:160px;height:160px}.sphere{inset:15px}.welcome h2{font-size:19px}.intro{margin:5px auto 10px}.quick{padding:9px 11px}.head{padding-top:12px}}
+    @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:30s!important;scroll-behavior:auto!important}}
+  </style>
+</head>
+<body>
+  <main class="demo-shell" aria-label="CRADEL assistant demo">
+    <div class="topline"></div>
+    <header class="head">
+      <div class="brandrow">
+        <div class="mini-core" aria-hidden="true"></div>
+        <div class="brand"><h1>CRADEL</h1><div class="sub">PERSONAL PHONE INTELLIGENCE</div></div>
+        <div class="system"><div class="sysline"><i class="led"></i>LOCAL MODE</div><div class="model">Qwen2.5-3B · DEMO</div></div>
+      </div>
+      <div class="taskbar" id="taskbar"><span class="led"></span><span>SIMULATED TASK<small id="taskText">Open Settings</small></span><button id="stopTask" title="Stop demo task">×</button></div>
+    </header>
+    <button class="persistent-orb" id="persistentOrb" type="button" aria-label="Tap the floating CRADEL orb to talk"><span class="orb-mark"></span><small>TAP TO TALK</small></button>
+    <div class="voice-line"><span class="speaker">◖))</span><span>Voice replies · phone speech engine</span><label title="Toggle demo speech"><input type="checkbox" id="voiceToggle" checked><span class="switch"></span></label></div>
+    <section class="conversation" id="conversation" aria-live="polite">
+      <div class="welcome" id="welcome">
+        <div class="hero">
+          <span class="hud-top">01 / CORE</span><span class="readout">FIELD · ACTIVE</span>
+          <div class="sphere-wrap" aria-label="Rotating amber holographic sphere">
+            <div class="sphere-halo"></div><div class="dial"></div><div class="ring"></div><div class="ring r2"></div><div class="ring r3"></div><div class="ring r4"></div><div class="ring r5"></div><i class="satellite"></i><i class="satellite sat2"></i>
+            <div class="sphere"><div class="hotspot"></div><div class="gridline"></div><div class="gridline g2"></div><div class="mesh"></div><div class="mesh m2"></div><div class="mesh m3"></div><div class="mesh m4"></div>
+              <i class="spark s1"></i><i class="spark s2"></i><i class="spark s3"></i><i class="spark s4"></i><i class="spark s5"></i>
+            </div>
+          </div>
+          <span class="hud-bottom">CORE / ROTATING</span>
+        </div>
+        <div class="online">CRADEL SYSTEM ONLINE</div>
+        <h2>Good to have you here.</h2>
+        <p class="intro">Talk naturally, or give me a phone task. I’ll keep the conversation and the work connected.</p>
+        <div class="quick-label">QUICK START / CHOOSE YOUR FIRST SIGNAL</div>
+        <button class="quick" data-message="Hey, how's your day going?"><span class="num">01</span><span>Hey, how’s your day going?</span><span class="arrow">↗</span></button>
+        <button class="quick" data-message="Open Settings"><span class="num">02</span><span>Open Settings</span><span class="arrow">↗</span></button>
+        <button class="quick" data-message="Tell me something interesting"><span class="num">03</span><span>Tell me something interesting</span><span class="arrow">↗</span></button>
+      </div>
+      <div class="messages" id="messages"></div>
+    </section>
+    <div class="composer-wrap">
+      <form class="composer" id="composer">
+        <input id="entry" autocomplete="off" placeholder="Message CRADEL…" aria-label="Message CRADEL">
+        <button class="iconbtn" id="mic" type="button" aria-label="Voice input">♩</button>
+        <button class="iconbtn send" id="send" type="submit" aria-label="Send" disabled>↑</button>
+      </form>
+      <div class="disclosure">INTERACTIVE UI PREVIEW · TASK ACTIONS ARE SIMULATED, NO DEVICE IS CONTROLLED</div>
+    </div>
+    <nav class="nav" aria-label="Main navigation">
+      <button class="active" data-tab="Assistant"><span class="ico">◉</span>Assistant</button>
+      <button data-tab="Setup"><span class="ico">⌘</span>Setup</button>
+      <button data-tab="Settings"><span class="ico">⚙</span>Settings</button>
+      <button data-tab="Activity"><span class="ico">▤</span>Activity</button>
+    </nav>
+  </main>
+  <script>
+    const conversation=document.querySelector('#conversation'), welcome=document.querySelector('#welcome'), messages=document.querySelector('#messages'), entry=document.querySelector('#entry'), send=document.querySelector('#send'), taskbar=document.querySelector('#taskbar'), taskText=document.querySelector('#taskText'), voiceToggle=document.querySelector('#voiceToggle');
+    let busy=false, taskTimer=null;
+    function bubble(text,who='assistant',kind='') { const el=document.createElement('div');el.className='message '+who+(kind==='notice'?' tasknotice':'');if(kind==='task'){const tag=document.createElement('span');tag.className='tag';tag.textContent='PHONE TASK / CRADEL';el.append(tag)}el.append(document.createTextNode(text));messages.append(el);conversation.scrollTop=conversation.scrollHeight;return el }
+    function isTask(text){return /^(\s*(please\s+|can you\s+|could you\s+|would you\s+|help me\s+|i want you to\s+)?(open|launch|start|tap|click|press|swipe|scroll|type|enter|search|find|set|turn|switch|enable|disable|connect|disconnect|create|delete|remove|install|uninstall|send|call|message|go to|navigate to)\b)/i.test(text)}
+    function respond(text){
+      if(/how are you|how.s your day|hello|^hi\b|^hey\b/i.test(text))return "Doing well—glad you dropped in. I’m here for the little conversations as much as the big tasks. How’s your day treating you?";
+      if(/interesting|something fun|tell me/i.test(text))return "Here’s a tiny wonder: the golden angle—about 137.5 degrees—helps sunflowers arrange seeds so tightly that almost no space is wasted. What kind of things do you find interesting?";
+      if(/thank/i.test(text))return "Anytime. I’m right here—what’s on your mind?";
+      if(/weather|today/i.test(text))return "I don’t have live information in this UI demo, but the full assistant can keep chatting through your configured model. Want to try a phone task instead?";
+      return "I hear you. Tell me a little more, or ask me to do something on your phone. In this preview, device actions are simulated.";
+    }
+    function sendMessage(raw){const text=(raw||'').trim();if(!text||busy)return;welcome.hidden=true;entry.value='';send.disabled=true;bubble(text,'user');busy=true;const typing=document.createElement('div');typing.className='typing';typing.innerHTML='<span class="spinner"></span><span>CRADEL is thinking…</span>';messages.append(typing);conversation.scrollTop=conversation.scrollHeight;
+      setTimeout(()=>{typing.remove();busy=false;if(isTask(text)){taskText.textContent=text;taskbar.classList.add('show');bubble('Demo only: I’d send this goal to CRADEL’s guarded Android task runner. This browser preview does not control a phone.','assistant','notice');clearTimeout(taskTimer);taskTimer=setTimeout(()=>{taskbar.classList.remove('show');bubble('Demo task preview ended. In the installed app, you can follow progress and stop a real task here.','assistant','notice')},5000)}else{const answer=respond(text);bubble(answer);if(voiceToggle.checked&&'speechSynthesis'in window){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(answer))}}conversation.scrollTop=conversation.scrollHeight},650)
+    }
+    document.querySelectorAll('.quick').forEach(button=>button.addEventListener('click',()=>sendMessage(button.dataset.message)));
+    document.querySelector('#composer').addEventListener('submit',event=>{event.preventDefault();sendMessage(entry.value)});
+    entry.addEventListener('input',()=>send.disabled=!entry.value.trim()||busy);
+    document.querySelector('#stopTask').addEventListener('click',()=>{clearTimeout(taskTimer);taskbar.classList.remove('show');bubble('Demo task stopped. No phone action was performed.','assistant','notice')});
+    document.querySelector('#mic').addEventListener('click',()=>{const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Recognition){bubble('Voice recognition is not available in this browser preview.','assistant','notice');return}const recognition=new Recognition();recognition.lang=navigator.language||'en-US';recognition.onresult=e=>sendMessage(e.results[0][0].transcript);recognition.onerror=()=>bubble('Voice input did not start. You can still type a message.','assistant','notice');recognition.start()});
+    document.querySelectorAll('.nav button').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('.nav button').forEach(item=>item.classList.toggle('active',item===button));if(button.dataset.tab!=='Assistant')bubble(`${button.dataset.tab} is represented in the Android app. This live preview is focused on the CRADEL assistant cockpit.`,'assistant','notice')}));
+  </script>
+</body>
+</html>

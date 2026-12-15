@@ -1,0 +1,197 @@
+{
+  "contract": "cadel.policy-vocabulary",
+  "version": 2,
+  "supersedes": "policy-vocabulary.json (version 1, preserved byte-identical)",
+  "source": "PhoneAgent/app/src/main/java/dev/phoneagent/policy/PolicyModels.kt + PolicyEngine.kt (verified against Android production source; DEF-2 correction)",
+  "spec": "../../DEF2_CONTRACT_V2_SPEC.md",
+  "history": [
+    {
+      "version": 1,
+      "note": "Initial extraction (6f8b072). The riskClasses block did NOT match its declared source: AUTH listed MEDIUM (actual HIGH), SENSITIVE listed HIGH (actual MEDIUM), SECURITY_SETTINGS rank wrong, DESTRUCTIVE and INSTALL missing. ruleIds was a partial platform-agnostic list."
+    },
+    {
+      "version": 2,
+      "note": "riskClasses corrected to Android truth (7 classes, Android ranks/tiers). Added riskClassPhrases, permissionCategories, auditRiskVocabulary (DEF-3), ruleIds restructured into shared/android/ios. decisions, riskTiers, decisionLabels, approvalStates, approvalSources, floors carried over from v1 unchanged. See DEF2_CONTRACT_V2_SPEC.md."
+    }
+  ],
+  "decisions": {
+    "action": [
+      "Allow",
+      "RequireApproval",
+      "Deny"
+    ],
+    "screen": [
+      "Allow",
+      "Deny"
+    ]
+  },
+  "riskTiers": [
+    "LOW",
+    "MEDIUM",
+    "HIGH"
+  ],
+  "riskClasses": [
+    {
+      "name": "BENIGN",
+      "rank": 0,
+      "tier": "LOW"
+    },
+    {
+      "name": "SENSITIVE",
+      "rank": 1,
+      "tier": "MEDIUM"
+    },
+    {
+      "name": "FINANCIAL",
+      "rank": 2,
+      "tier": "HIGH"
+    },
+    {
+      "name": "DESTRUCTIVE",
+      "rank": 3,
+      "tier": "MEDIUM"
+    },
+    {
+      "name": "INSTALL",
+      "rank": 4,
+      "tier": "MEDIUM"
+    },
+    {
+      "name": "SECURITY_SETTINGS",
+      "rank": 5,
+      "tier": "HIGH"
+    },
+    {
+      "name": "AUTH",
+      "rank": 6,
+      "tier": "HIGH"
+    }
+  ],
+  "riskClassPhrases": {
+    "BENIGN": "routine",
+    "SENSITIVE": "sends something",
+    "FINANCIAL": "money",
+    "DESTRUCTIVE": "deletes data",
+    "INSTALL": "installs/uninstalls",
+    "SECURITY_SETTINGS": "changes security settings",
+    "AUTH": "login / password"
+  },
+  "permissionCategories": {
+    "labels": {
+      "READ": "read",
+      "ROUTINE": "routine",
+      "MODIFY": "modify",
+      "HIGH_IMPACT": "high-impact"
+    },
+    "of": {
+      "BENIGN": "ROUTINE",
+      "SENSITIVE": "MODIFY",
+      "DESTRUCTIVE": "MODIFY",
+      "INSTALL": "MODIFY",
+      "FINANCIAL": "HIGH_IMPACT",
+      "SECURITY_SETTINGS": "HIGH_IMPACT",
+      "AUTH": "HIGH_IMPACT"
+    }
+  },
+  "auditRiskVocabulary": {
+    "field": "audit entry risk (present on approval steps only)",
+    "values": "values of riskClassPhrases (Android RiskClass.label), e.g. \"money\", \"login / password\"",
+    "note": "DEF-3: iOS previously wrote enum-style names (\"FINANCIAL\"). iOS now writes these phrases; append-only audit history keeps old values, so readers must accept both during migration."
+  },
+  "decisionLabels": [
+    "allow",
+    "deny",
+    "approval:pending",
+    "approval:granted",
+    "approval:denied",
+    "cancelled",
+    "auth-expired",
+    "no-screen",
+    "deny-screen",
+    "dry-run",
+    "end"
+  ],
+  "approvalStates": [
+    "PENDING",
+    "GRANTED",
+    "DENIED",
+    "EXPIRED"
+  ],
+  "approvalSources": [
+    "user",
+    "autopilot"
+  ],
+  "ruleIds": {
+    "shared": [
+      "app.denylist",
+      "auth.password-field",
+      "url.scheme",
+      "screen.secure-capture",
+      "read.invalid-path",
+      "read.sensitive-path",
+      "read.allow",
+      "screen.financial-category",
+      "screen.security-category",
+      "send.group-mass",
+      "send.recipient-required",
+      "routine.allow",
+      "routine.step-by-step",
+      "<escalation-rule>.confirm-off",
+      "escalation.grounded"
+    ],
+    "android": [
+      "destructive.target-guard",
+      "press.lock",
+      "screen.auth-fallback",
+      "screen.auth-typing",
+      "screen.install-fallback",
+      "screen.payment-fallback",
+      "screen.payment-typing",
+      "screen.permission-fallback",
+      "screen.send-fallback",
+      "target.auth",
+      "target.destructive",
+      "target.install",
+      "target.payment",
+      "target.permission",
+      "target.send",
+      "typed.delete-confirmation",
+      "url.open"
+    ],
+    "ios": [
+      "capability.missing",
+      "escalation.grounded.confirm-off",
+      "routine.touch",
+      "routine.type",
+      "shortcut.execute",
+      "untrusted.content",
+      "url.launch",
+      "screen.gate"
+    ]
+  },
+  "floors": [
+    "Deny-listed apps: no actions, ever.",
+    "Password fields: never read, never typed into.",
+    "Secure-capture failure: no action allowed on that screen.",
+    "Non-http(s) URLs are denied.",
+    "read_file: normalized absolute paths only; sensitive paths denied.",
+    "Group/broadcast/multi-recipient sends denied; single recipient must be named in the task and visible on screen.",
+    "Destructive controls require destructive intent in the original task plus a visible named target.",
+    "Approvals default-DENY on timeout, dismissal, or process death (120s on Android).",
+    "Task authorization expires at run exit; no action may execute without a live scope.",
+    "STOP is checked before AND after execution and cancels pending approvals."
+  ],
+  "decisionSemantics": [
+    "LOW -> Allow (step-by-step may still confirm; a platform may be stricter, never looser).",
+    "HIGH (FINANCIAL, SECURITY_SETTINGS, AUTH) -> RequireApproval in BOTH confirm modes; task text never covers it.",
+    "MEDIUM + confirm ON -> RequireApproval.",
+    "MEDIUM + confirm OFF -> hard-blocked {DESTRUCTIVE, INSTALL, AUTH, SECURITY_SETTINGS} -> Deny(rule '<rule>.confirm-off'); other MEDIUM (SENSITIVE) -> Allow.",
+    "Floors apply in both confirm modes and win over everything above."
+  ],
+  "iosNotes": [
+    "The floors above are carried to iOS unchanged in meaning; the surfaces they guard differ (own-app UI, WKWebView DOM, URL launches).",
+    "Autopilot trust mode has NO iOS equivalent and is not implemented.",
+    "iOS adds always-approval for open_url and run_shortcut in both confirm modes (iOS-stronger), a capability floor, and an untrusted-content floor (iOS-additive).",
+    "iOS destructive taps use the approval gate instead of Android's task-aligned destructive.target-guard (documented platform delta; the human approval still gates execution)."
+  ]
+}
