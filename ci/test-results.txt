@@ -1,4 +1,2 @@
-tests=727 failures=2 errors=0 skipped=0 suites=81
-failed tests:
-  - dev.phoneagent.agent.ClockTimeTest.typing 4 AM conflicts with 4 PM task
-  - dev.phoneagent.agent.TaskSlotsTest.calendar event keeps title and evening time
+tests=727 failures=0 errors=0 skipped=0 suites=81
+all tests passed
