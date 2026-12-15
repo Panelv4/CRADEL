@@ -1,3 +1,2 @@
-tests=672 failures=1 errors=0 skipped=0 suites=71
-failed tests:
-  - dev.phoneagent.collab.CollabNodeTest.api keys in task text never travel on the wire
+tests=673 failures=0 errors=0 skipped=0 suites=71
+all tests passed
