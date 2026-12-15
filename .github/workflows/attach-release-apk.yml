@@ -1,0 +1,36 @@
+name: Attach release APK
+
+# Uploads dist/PhoneAgent-debug.apk (already on the branch from CI) to a GitHub
+# Release. Runs on Actions because uploads.github.com is not reachable from
+# the agent sandbox.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag"
+        type: string
+        default: "v0.3.0"
+
+permissions:
+  contents: write
+
+jobs:
+  attach:
+    name: Upload APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Upload APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -f dist/PhoneAgent-debug.apk
+          cp dist/PhoneAgent-debug.apk CRADEL-android-debug-0.3.0.apk
+          ls -lh CRADEL-android-debug-0.3.0.apk
+          gh release upload "${{ github.event.inputs.tag }}" \
+            CRADEL-android-debug-0.3.0.apk \
+            --repo "${{ github.repository }}" \
+            --clobber
+          gh release view "${{ github.event.inputs.tag }}" --repo "${{ github.repository }}"

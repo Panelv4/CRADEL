@@ -88,7 +88,7 @@ class FloatingOrbService : Service() {
         val notification = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("CRADEL floating orb is on")
-            .setContentText("Tap the orb to speak. Microphone is off until you tap.")
+            .setContentText("Tap the orb, then say CRADEL … Microphone is off until you tap.")
             .setContentIntent(open)
             .addAction(Notification.Action.Builder(null, "TURN OFF", disable).build())
             .setOngoing(true)

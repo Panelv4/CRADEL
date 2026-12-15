@@ -180,7 +180,7 @@ class CdpSurface(
         }
     }
 
-    fun close() {
+    override fun close() {
         dropConnection()
     }
 

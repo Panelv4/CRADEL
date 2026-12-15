@@ -93,9 +93,15 @@ object AgentRuntime {
         // at every run exit (stop() and the job's finally below).
         dev.phoneagent.policy.TaskAuthorizationTracker.grant(runId, task)
         val audit = AuditLog(context)
-        // E: a few lines of local profile memory ride along in the system prompt —
-        // read once per run (tiny cached file), never raw data, never a model call.
-        PromptBuilder.memorySummary = dev.phoneagent.data.ProfileStore.summary(context)
+        val appCtx = context.applicationContext
+        // Absorb user.md + profile facts — capped, names only, never tokens.
+        PromptBuilder.memorySummary = dev.phoneagent.memory.PhoneAbsorb.promptSummary(appCtx)
+        if (!idle) {
+            dev.phoneagent.memory.TaskLog.appendOpen(
+                dev.phoneagent.memory.PhoneAbsorb.memoryDir(appCtx),
+                task,
+            )
+        }
 
         var lastObservation: Observation? = null
 
@@ -302,6 +308,7 @@ object AgentRuntime {
             runner = runner,
             config = LoopConfig(
                 task = task,
+                runId = runId,
                 maxSteps = settings.maxSteps,
                 maxRuntimeMs = settings.maxRuntimeMinutes * 60_000L,
                 dryRun = settings.dryRun,
@@ -313,14 +320,16 @@ object AgentRuntime {
             ),
             screenBudgetChars = profile.treeBudgetChars,
             options = AgentLoopOptions(
-                delayAfterActionMs = if (settings.observationMode ==
-                    dev.phoneagent.data.ObservationMode.VISION
-                ) 500 else 350,
+                speed = settings.actionSpeed,
                 screenWidthPx = metrics.widthPixels,
                 screenHeightPx = metrics.heightPixels,
                 modelTimeoutMs = modelTimeoutMs,
                 stopRequested = { StopStore.isStopRequested() },
                 onRequestScreenshot = { forceCaptureOnce = true },
+                enableSpeculative = settings.actionSpeed ==
+                    dev.phoneagent.agent.ActionSpeed.FAST ||
+                    settings.actionSpeed == dev.phoneagent.agent.ActionSpeed.FASTEST,
+                userHasControl = { StopStore.userHasControl() },
             )
         )
 
@@ -339,8 +348,10 @@ object AgentRuntime {
                 }
             }
             var lastAudited = 0
+            var finished: RunOutcome? = null
             try {
                 val outcome = loop.run()
+                finished = outcome
                 // Record measured speed for the settings screen (EMA inside the tracker).
                 // Only when the server actually reported token usage — no invented numbers.
                 loop.state.value.metrics.takeIf { it.completionTokens > 0 }?.let { m ->
@@ -434,6 +445,13 @@ object AgentRuntime {
                 // P4: task authorization expires the moment the task ends — success,
                 // failure, timeout or crash all land here.
                 dev.phoneagent.policy.TaskAuthorizationTracker.revoke()
+                if (!idle) {
+                    dev.phoneagent.memory.TaskLog.mark(
+                        dev.phoneagent.memory.PhoneAbsorb.memoryDir(appCtx),
+                        task,
+                        done = finished is RunOutcome.Success,
+                    )
+                }
                 activeSettings = null
             }
         }

@@ -113,6 +113,8 @@ fun SettingsScreen() {
     ) {
         Text("Settings", style = MaterialTheme.typography.headlineSmall)
 
+        dev.phoneagent.ui.devices.DevicesSection()
+
         // ---------------------------------------------------------------- providers (P2-3)
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -453,6 +455,42 @@ fun SettingsScreen() {
                         )
                     }
                 }
+                Text("Action speed", style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    dev.phoneagent.agent.ActionSpeed.entries.forEach { speed ->
+                        FilterChip(
+                            selected = settings.actionSpeed == speed,
+                            onClick = {
+                                scope.launch {
+                                    app.settings.update { it.copy(actionSpeed = speed) }
+                                }
+                            },
+                            label = { Text(speed.displayName) },
+                        )
+                    }
+                }
+                Text(
+                    "Fast is the default (Skydive-class pacing: almost no wait after a tap). " +
+                        "Fastest drops screenshots entirely. Deliberate slows the cursor so you can follow.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                ToggleRow(
+                    title = "Listen for “CRADEL …”",
+                    description = "When you tap the mic or orb, a line that starts with CRADEL becomes the task (Hey Google style). Other speech still goes to chat.",
+                    checked = settings.wakeWord,
+                    onCheckedChange = { on ->
+                        scope.launch { app.settings.update { it.copy(wakeWord = on) } }
+                    },
+                )
+                ToggleRow(
+                    title = "Speak replies",
+                    description = "Use a natural on-device voice (not Pico) for assistant and run results.",
+                    checked = settings.speakResults,
+                    onCheckedChange = { on ->
+                        scope.launch { app.settings.update { it.copy(speakResults = on) } }
+                    },
+                )
                 Text(
                     "Text only is the default: cheaper, faster, and works with small local models. " +
                         "Vision adds an annotated, downscaled screenshot per step — it needs a " +

@@ -169,12 +169,12 @@ class GeminiBackend(
         temperature: Double,
         maxTokens: Int
     ): ChatCompletionResponse {
-        fun payload(withSchema: Boolean) = GeminiRequest(
+        fun payload(withSchema: Boolean, sendTools: Boolean = toolCallsEnabled) = GeminiRequest(
             systemInstruction = systemText
                 .takeIf { it.isNotBlank() }
                 ?.let { GeminiContent(parts = listOf(GeminiPart(text = it))) },
             contents = contents,
-            tools = if (toolCallsEnabled) listOf(
+            tools = if (sendTools) listOf(
                 GeminiTools(listOf(actionFunctionDeclaration()))
             ) else null,
             generationConfig = GeminiGenerationConfig(
@@ -194,11 +194,15 @@ class GeminiBackend(
             // Capability detection, mirroring OpenAiCompatBackend: on an explicit
             // structured-output rejection, drop ONLY that rung for the rest of the run
             // and retry once. ActionParser still validates the reply either way.
+            val msg = h.message ?: ""
             if (schemaActive && (h.code == 400 || h.code == 500) &&
-                looksSchemaRejection(h.message ?: "")
+                looksSchemaRejection(msg)
             ) {
                 schemaDisabled = true
                 val text = post(serialize(payload(false)), schemaActive = false)
+                parseResponse(text)
+            } else if (h.code == 400 && ActionGrammar.looksToolContractError(msg)) {
+                val text = post(serialize(payload(false, sendTools = false)), schemaActive = false)
                 parseResponse(text)
             } else {
                 throw h

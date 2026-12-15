@@ -1,5 +1,6 @@
 package dev.phoneagent.data
 
+import dev.phoneagent.agent.ActionSpeed
 import dev.phoneagent.llm.BackendKind
 
 /**
@@ -75,6 +76,18 @@ data class AppSettings(
      * NOT affected — those floors hold regardless.
      */
     val autopilot: Boolean = false,
+    /**
+     * See/click pacing. Default FAST — Skydive-class: no extra settle, ~40ms
+     * post-action wait. FASTEST drops vision payloads entirely.
+     */
+    val actionSpeed: ActionSpeed = ActionSpeed.DEFAULT,
+    /** Hey-Google-style: spoken “CRADEL …” is required to start work from the orb. */
+    val wakeWord: Boolean = true,
+    /** Speak run / assistant replies through the device TTS engine. */
+    val speakResults: Boolean = true,
+    /** Gmail identity for Absorb / daily apps. Not a password. */
+    val gmailAddress: String = "",
+    val canvasUrl: String = "",
 ) {
     companion object {
         /**
@@ -112,8 +125,11 @@ data class AppSettings(
         imageMaxDimension = imageMaxDimension.coerceIn(IMAGE_DIMENSION_RANGE),
         jpegQuality = jpegQuality.coerceIn(JPEG_QUALITY_RANGE),
         modelProfile = if (modelProfile in MODEL_PROFILE_IDS) modelProfile else "auto",
+        gmailAddress = gmailAddress.trim(),
+        canvasUrl = canvasUrl.trim(),
         modelTimeoutSeconds = modelTimeoutSeconds.coerceIn(MODEL_TIMEOUT_SECONDS_RANGE)
             .let { if (it in 1 until MIN_MODEL_TIMEOUT_SECONDS) MIN_MODEL_TIMEOUT_SECONDS else it },
-        contextWindow = contextWindow.coerceIn(CONTEXT_WINDOW_RANGE)
+        contextWindow = contextWindow.coerceIn(CONTEXT_WINDOW_RANGE),
+        actionSpeed = actionSpeed,
     )
 }

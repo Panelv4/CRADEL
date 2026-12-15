@@ -87,7 +87,9 @@ data class LoopConfig(
      * [dev.phoneagent.data.AppSettings.contextWindow]). Requests that would overflow it are
      * refused with INSUFFICIENT_CONTEXT before they are sent.
      */
-    val contextWindow: Int = 8192
+    val contextWindow: Int = 8192,
+    /** Isolates typed slots (recipient/body/time) for this run. Empty = anonymous. */
+    val runId: String = "",
 )
 
 /**

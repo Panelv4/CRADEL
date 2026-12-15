@@ -1,60 +1,23 @@
-# CRADEL
+# CRADEL / PhoneAgent
 
-### An AI Agent That Works on Your Device
+An open-source agent that lets a **model you configure** observe and control **your phone or your
+PC** — accessibility tree first, with a policy layer between the model and the device.
 
-**Understand tasks. Navigate interfaces. Take action. Verify results.**
+No telemetry. Apache-2.0. Android APK + Windows desktop.
 
-CRADEL is an AI agent designed to interact with digital environments and perform tasks on behalf of the user. Instead of simply answering questions or suggesting what someone should do, CRADEL can observe a device interface, understand its current state, decide what action to take, interact with supported applications, and verify the outcome.
+> **Status: 0.3.0.** Wake word **“CRADEL do …”**, Absorb → `user.md` / `tasks.md`, daily apps
+> (Gmail, Canvas, …) on **desktop and phone**. Phone orb stays tap-to-talk (mic off until you tap).
+> We match Skydive’s *pacing and tree control*, not their live desktop video into GPT-6.
 
-The primary implementation is an Android agent that operates through the Android Accessibility API. It combines language-model reasoning, real-time interface observation, structured actions, and a continuous execution loop to perform multi-step tasks on a phone.
+### Try the builds
 
-CRADEL is also being developed across desktop and iOS environments, with a shared agent architecture and platform-specific execution layers.
-
-The system is designed around a simple idea:
-
-**An AI agent should be able to understand what the user wants, interact with the environment, and complete useful tasks—not just explain how to complete them.**
-
-[GitHub Repository](https://github.com/Panelv4/CRADEL) · [Android CI](https://github.com/Panelv4/CRADEL/actions/workflows/build.yml) · [Desktop CI](https://github.com/Panelv4/CRADEL/actions/workflows/desktop.yml) · [iOS CI](https://github.com/Panelv4/CRADEL/actions/workflows/ios.yml)
-
----
-
-## 1. What Is CRADEL?
-
-Most conversational AI systems operate primarily through text. They can explain a process, write instructions, generate code, or recommend an action, but they do not necessarily have the ability to carry that action out in the user's environment.
-
-CRADEL explores the next step: **AI that can interact with the interfaces people already use.**
-
-A user can provide an instruction in natural language, such as:
-
-- Open a particular application.
-- Navigate to a specific section.
-- Find information on the current screen.
-- Complete a sequence of interface interactions.
-- Enter information into an appropriate field.
-- Navigate through a website.
-- Perform a task involving multiple screens.
-- Report whether the requested task was completed.
-
-CRADEL translates the instruction into an agent task. It observes the current environment, consults a configured AI model, receives a structured action, executes that action through the appropriate platform interface, and observes the result.
-
-This process continues until the task is completed, additional user input is required, an error occurs, or the execution limits are reached.
-
-CRADEL is not tied to one language model. Its architecture separates model reasoning from the platform-specific mechanisms used to interact with the environment.
-
-### Core capabilities
-
-| Capability | Description |
+| | |
 |---|---|
-| Natural-language tasks | Understands user instructions and converts them into actionable goals. |
-| Interface observation | Reads supported interface elements and their properties. |
-| Visual observation | Supports screenshot-based observation on the Android implementation. |
-| Action generation | Produces structured actions from the current task and observation. |
-| Device interaction | Interacts with supported Android applications through accessibility capabilities. |
-| Browser interaction | Supports experimental Chromium automation through the desktop implementation. |
-| Multi-step execution | Repeats observation, reasoning, and action until the task reaches an outcome. |
-| Result verification | Observes the environment after execution to evaluate whether it changed. |
-| Human interaction | Requests clarification or authorization when required. |
-| Execution history | Maintains records of agent actions, decisions, and outcomes. |
+| **Windows** | [CRADEL 0.3.0 release](https://github.com/Panelv4/CRADEL/releases/tag/v0.3.0) — unsigned `.exe`. SmartScreen will warn. |
+| **Android** | Same release — debug APK (sideload). Tap the orb, then say **“CRADEL do …”**. |
+| **Run (PC)** | Start menu → **CRADEL**, or say **“CRADEL do open notepad”**. Surface **uia** is the default on Windows. |
+| **Mac** | Same JVM app, surface **ax** (Accessibility). No `.dmg` in this cut. |
+| **Docs** | [`PhoneAgent/docs/LIVE_DRIVE.md`](PhoneAgent/docs/LIVE_DRIVE.md) · [`PhoneAgent/docs/RELEASE-NOTES-0.3.0.md`](PhoneAgent/docs/RELEASE-NOTES-0.3.0.md) |
 
 ---
 
@@ -247,7 +210,24 @@ The experimental Chromium surface connects to a Chromium page through the Chrome
 
 It can observe a page and perform supported browser interactions.
 
-Current browser capabilities include:
+### Desktop (0.2.0)
+
+1. **Listen** — say **“CRADEL do …”** (mic on only while wake listening is enabled).
+2. **See** — Windows UI Automation or macOS Accessibility tree (`n0 Button "Save"`), not a screenshot loop.
+3. **Act** — tap_node / type / open_app, Fast/Fastest pacing, Steer mid-task, Esc Esc stops.
+4. **Remember** — Life tab **Absorb** writes `user.md` from Desktop/Documents/Downloads *names* (not the whole disk). `tasks.md` marks done / not done.
+5. **Daily apps** — Gmail identity, Canvas API token (in memory), one-click Calendar / Drive / WhatsApp / Notion.
+
+### Phone
+
+Same daily-life contract as desktop, on a **tap-to-talk** orb (the microphone is never left open):
+
+1. **Talk** — tap the mic or orb, then say **“CRADEL do …”** to start a task. Other speech goes to chat.
+2. **Voice** — replies use a natural on-device TTS voice (not Pico). Settings → Speak replies.
+3. **Remember** — Life tab **Absorb** writes `user.md` from Downloads / Documents / DCIM *names* (not the whole phone, not photo pixels). `tasks.md` marks done / not done.
+4. **Daily apps** — Gmail identity, Canvas token (in memory, never `user.md`), one-tap Gmail / Calendar / Drive / WhatsApp / Notion.
+
+You can also type a goal — *"open Settings and turn on Wi-Fi"*. The app:
 
 - Inspecting visible interface labels and element bounds.
 - Identifying interactive elements.
@@ -263,7 +243,15 @@ The browser observation deliberately avoids collecting input values, full page t
 
 ### Desktop CLI
 
-From the `PhoneAgent/` directory, display the available command-line options:
+The app opens to a conversational assistant instead of a task-only form. Say hello, ask a question,
+or give it a clear phone task in the same thread. The assistant routes ordinary conversation to a
+natural reply and sends explicit device actions through the existing guarded agent loop. Chat text
+is kept locally across app restarts; voice replies use a natural on-device voice (not the robotic
+default), and voice input warns that the installed recognizer may send audio to its cloud service.
+After you tap the mic or orb, a line that starts with **CRADEL** becomes a device task. An in-progress
+task remains visible with a stop control while you continue chatting; chat does not replace or interrupt
+it. Setup also offers an opt-in floating CRADEL orb that stays above other apps while its foreground
+notification is active. Tap it to speak; the microphone is never left listening in the background.
 
 ```bash
 ./gradlew :desktop:run --args="--help"
@@ -447,94 +435,82 @@ The policy engine can return three fundamental decisions:
 
 | Decision | Behaviour |
 |---|---|
-| Allow | The action can proceed under the applicable rules. |
-| Require Approval | The action needs explicit authorization. |
-| Deny | The action is refused. |
+| **STOP** | Floating overlay, notification action, and run-view button. Checked before *and* after execution; a stop during an approval prompt aborts it; in-flight gestures are cancelled. |
+| **Approvals** | Sending messages/mail/posts/calls, payments, deletes/resets/uninstalls, installs, permission grants, security settings, logins, typing on credential screens. Delivered as a dialog *and* a heads-up notification. **No answer in 120 s = denied.** |
+| **Default-deny apps** | Banking, wallets, UPI, brokers, password managers, authenticators — blocked even with empty lists. Deny beats allow. |
+| **Password fields** | Text is dropped before a snapshot exists, and `type_text` is refused whenever a password field is on screen. |
+| **Prompt injection** | Screen text is wrapped in `<<<SCREEN_DATA>>>`; instruction-like text is flagged per step in the run view and audit log. |
+| **Privacy** | Local-only switch blocks non-loopback endpoints; cleartext is loopback-only; API keys in the Android Keystore; nothing logged to logcat. |
+| **Profile memory** | Plain-text facts only — device model, Android version, language, time zone, app names, permission counts/status. Stored in app-private storage, viewable and deletable in Settings → Profile & memory. Never message text, passwords or photos; each permission is requested one at a time with a reason and can never be self-granted. Life tab Absorb adds Downloads / Documents / DCIM **file names** (and a first line of a few text files) to `user.md` — not the whole phone, not pixels, not tokens. |
+| **Limits** | Max steps, max runtime, and loop detection (same action + same screen 3× → abort). |
+| **Audit** | Append-only JSONL per day with decision, risk and approval outcome; in-app viewer and share-sheet export. |
 
-### Risk classification
+With confirmations turned **off**, the unrecoverable classes (delete, install, login, security
+settings) are **refused outright** rather than run unattended. There is no UI path around this.
 
-CRADEL classifies actions into risk categories, including:
+### What it will not do
 
-- Benign operations.
-- Sensitive operations.
-- Financial operations.
-- Destructive operations.
-- Install and uninstall operations.
-- Security-setting changes.
-- Authentication-related operations.
+- **FLAG_SECURE windows** (banking, some 2FA): cannot be read or screenshotted. The run stops and
+  hands control back — it does not guess.
+- **Lock screen, PIN entry, OTP reading**: out of scope by design.
+- **Captchas / anti-bot**: no solving, no evasion. The task fails loudly.
+- **Play Store**: apps using Accessibility to let a model drive other apps are not permitted there.
+  This is sideload-only software, and `QUERY_ALL_PACKAGES` (used for `open_app`) is restricted on
+  Play for the same reason.
+- **A banking app whose package id contains no keyword** is not detected by category. FLAG_SECURE
+  and the manual deny list are the real defences; there is a test asserting this so nobody assumes
+  otherwise later.
 
-The policy engine evaluates the action, the current interface, available permissions, and relevant task context.
+## Optional extras
 
-### Human approval
-
-Actions involving sensitive or consequential operations can require user approval before execution.
-
-On Android, approval requests are presented through the application's approval interface and supported notifications.
-
-A pending approval expires after the configured timeout. On Android, the default approval timeout is 120 seconds, and timeout or dismissal results in denial.
-
-### Additional execution controls
-
-| Control | Purpose |
-|---|---|
-| Emergency STOP | Allows the user to interrupt an active Android task. |
-| Password-field protection | Prevents password-like field contents from entering observations and blocks typing into detected password fields. |
-| Application restrictions | Applies restrictions to designated sensitive application categories. |
-| Untrusted content handling | Treats interface content as untrusted data rather than trusted agent instructions. |
-| Loop detection | Detects repeated actions without meaningful progress. |
-| Runtime limits | Bounds task execution by step and time limits. |
-| Endpoint restrictions | Supports loopback-only model endpoints when local-only mode is enabled. |
-| Audit logging | Records execution decisions and outcomes. |
-
-### Execution boundaries
-
-CRADEL does not attempt to bypass operating-system security protections.
-
-Its current deliberate restrictions include:
-
-- No lock-screen PIN entry.
-- No OTP reading.
-- No CAPTCHA solving or anti-bot evasion.
-- No typing into detected password fields.
-- No bypassing secure-window protections.
-- No unrestricted iOS cross-application automation.
-
-These boundaries are enforced at the applicable platform and policy layers.
+- **Shizuku** (Setup tab): shell-level actions after a one-time Wireless Debugging activation, no
+  PC needed. Commands pass a closed allow-list — argv arrays only, never a shell string, no model
+  output interpolated. Note: Shizuku 13.x does not expose shell execution to apps, so the card
+  tells you plainly when that transport is unavailable and the app falls back to Accessibility.
+- **Voice task entry**: uses the *system* recogniser (no 50 MB dependency), with a warning when
+  "local-only models" is on, because most system recognisers upload audio.
+- **Task templates**: short, deterministic starter goals so the first run someone tries is one that
+  can succeed. None of the defaults touch money, credentials or deletion (asserted by a test).
+- **On-device inference**: `BackendKind.ON_DEVICE` exists as an honest stub. A real implementation
+  needs an NDK build with per-ABI `.so` files, a checksummed multi-GB model downloader, a JNI
+  wrapper and device benchmarking. Termux already gives you the same weights at the same speed.
 
 ---
 
-## 8. Auditability and Execution History
+## Test suite
 
-An agent performing actions needs more than a final success message. Its execution history should make it possible to understand what happened during a task.
+`./gradlew testDebugUnitTest` — pure JVM, no emulator, **603 tests in 58 suites**:
 
-CRADEL includes audit logging for relevant execution events.
+| Area | Tests (suites) | Notable suites |
+|---|---|---|
+| Agent loop & chat routing | 142 (13) | `AgentLoopTest` (43), `PromptBuilderTest` (19), `ConversationIntentParserTest` (16), `TaskStateTest` (16), `LoopGuardTest` (10), `RunStatusTaxonomyTest` (3) |
+| Policy & approvals | 134 (8) | `PolicyEngineTest` (45), `PolicyAuditRegressionTest` (29), `ApprovalLedgerTest` (14), `GuardedActionRunnerTest` (14), `FileInspectionTest` (12) |
+| LLM backends | 111 (13) | `OpenAiCompatBackendTest` (19), `ToolCallsExperimentTest` (11), `TermuxGuideTest` (11), `GeminiBackendTest` (10), `EndpointPolicyTest` (10) |
+| Data & settings | 75 (11) | `RunStateStoreTest` (16), `TaskTemplatesTest` (10), `AuditRetentionTest` (6), `ProfileStoreTest` (4) |
+| Observation | 62 (8) | `UiTreeFormatterTest` (12), `TreeValidatorTest` (10), `SetOfMarksTest` (10), `CoordinateMapperTest` (9) |
+| Actions | 61 (3) | `ActionParserTest` (38), `ActionParserCoverageTest` (19), `ScrollGeometryTest` (4) |
+| Shizuku | 11 (1) | `ShizukuPolicyTest` (11) |
+| UI | 7 (1) | `PermissionStatusTest` (7) |
+| **Total** | **603 (58)** | CI runs the whole suite plus coverage and the prompt benchmark on every push |
 
-On Android, the audit system supports locally stored JSONL records, an in-app audit viewer, and export through the Android sharing interface.
+The trick that makes this possible: `agent/`, `policy/`, `llm/` logic, `actions/Action*` and the
+observation formatter contain **no `android.*` imports**. Device access arrives through
+`ScreenObserver`, `ActionRunner` and `PolicyGate`, so retries, verification, loop aborts, timeouts,
+cancellation, approval outcomes and shell-argument validation are all tested with fakes in
+milliseconds.
 
-The cross-platform contract also defines a common audit-event structure.
+## When the build fails
 
-The execution history can capture relevant details such as:
+Run → **Summary** shows a *Build failed* block with the last 120 log lines; otherwise download the
+`build-log.txt` / `test-log.txt` artifacts. Paste that into the chat.
 
-- Run identifiers.
-- Step numbers.
-- Proposed actions.
-- Policy decisions.
-- Risk classifications.
-- Approval outcomes.
-- Execution results.
-- Screen-change and verification information.
-- Model-provider information.
-- Terminal run outcomes.
-
-The objective is to make agent behaviour inspectable and to support debugging, testing, and future cross-platform analysis.
-
-Audit records may contain sensitive operational information. They should be treated as private user data.
-
----
-
-## 9. Cross-Platform Architecture
-
-CRADEL is being developed as a multi-platform agent project rather than three unrelated applications.
+| Symptom | Cause | Fix |
+|---|---|---|
+| `Could not find method namespace()` | AGP/Gradle mismatch | Gradle 8.7 + AGP 8.5.2; change the workflow `gradle-version` and `gradle-wrapper.properties` together |
+| `SDK location not found` | `local.properties` missing — expected, gitignored | CI uses `ANDROID_HOME`; don't commit it |
+| `Failed to find target with hash string 'android-34'` | SDK step skipped | keep `sdkmanager "platforms;android-34"` |
+| `Permission denied: ./gradlew` | exec bit lost when uploading via web UI | the workflow runs `chmod +x gradlew` first |
+| `Could not resolve dev.rikka.shizuku:*` | offline/cached metadata | Shizuku comes from Maven Central; re-run the job |
 
 Its architecture separates the agent's reusable reasoning and execution logic from the interfaces that interact with individual operating systems.
 
@@ -699,273 +675,16 @@ On Windows PowerShell:
 .\gradlew.bat assembleDebug
 ```
 
-The generated APK is located under:
-
-```text
-app/build/outputs/apk/debug/
-```
-
-#### Run unit tests
-
-```bash
-./gradlew testDebugUnitTest
-```
-
-#### Install and configure
-
-Install the generated APK on a compatible Android device.
-
-On first launch, follow the setup instructions shown by the application.
-
-The Android agent requires the relevant Android permissions and accessibility service to be enabled before it can interact with other applications.
-
-Depending on the capabilities being used, this may include:
-
-- Accessibility service.
-- Notifications.
-- Display over other apps for the floating control.
-- Other explicitly requested permissions.
-
-Grant permissions only after reviewing the explanation shown by the application.
-
-### iOS development
-
-#### Requirements
-
-- macOS.
-- Xcode 15 or newer.
-- XcodeGen.
-
-Run the Swift package tests:
-
-```bash
-swift test --package-path ios/Packages/CRADELKit
-```
-
-Generate the Xcode project:
-
-```bash
-cd ios
-
-xcodegen
-```
-
-Build the application for the iOS Simulator:
-
-```bash
-xcodebuild \
-  -project CRADELApp.xcodeproj \
-  -scheme CRADELApp \
-  -destination 'generic/platform=iOS Simulator' \
-  CODE_SIGNING_ALLOWED=NO \
-  build
-```
-
-Physical-device testing and broader application walkthroughs remain part of the validation work.
-
-### Desktop development
-
-From the `PhoneAgent/` directory:
-
-```bash
-./gradlew :desktop:run --args="--help"
-```
-
-Run the desktop unit tests:
-
-```bash
-./gradlew :core:agent:test :desktop:test
-```
-
-For a real Chromium interaction test, start a separate Chromium instance with remote debugging enabled and use the `cdp` surface.
-
----
-
-## 12. Testing and Engineering Validation
-
-CRADEL separates the agent logic from platform-specific operations wherever possible. This allows core behaviour to be tested without requiring every test to run on a physical device.
-
-The repository includes tests covering:
-
-- Agent execution and state transitions.
-- Structured action parsing.
-- Policy decisions.
-- Approval workflows.
-- Model backend behaviour.
-- Endpoint restrictions.
-- Untrusted interface content.
-- Loop detection.
-- Observation formatting.
-- Geometry and coordinate mapping.
-- Audit persistence.
-- Session continuity.
-- Shared policy contracts.
-- Desktop browser interaction.
-
-### Current CI validation snapshot
-
-**Last reviewed: 9 December 2026**
-
-The following table reflects the latest main-branch workflow evidence reviewed for this README.
-
-| Platform | Evidence | Status |
-|---|---|---|
-| Android | Debug build succeeded; 618 tests, 0 failures, 0 errors, 61 suites | Passing |
-| iOS | Swift package tests and app compilation succeeded; latest simulator launch-smoke build failed | Partially validated |
-| Desktop | Latest core and desktop test workflow failed | Investigation required |
-
-Validation links:
-
-- [Android workflow run](https://github.com/Panelv4/CRADEL/actions/runs/48306888736)
-- [Android test summary](ci/test-results.txt)
-- [iOS workflow run](https://github.com/Panelv4/CRADEL/actions/runs/48306888676)
-- [Desktop workflow run](https://github.com/Panelv4/CRADEL/actions/runs/48306888725)
-
-A successful build or unit-test run does not establish complete runtime reliability.
-
-In particular, iOS compilation is not equivalent to physical-device validation, and desktop test failures should be resolved before describing that implementation as stable.
-
----
-
-## 13. Privacy and Data Handling
-
-CRADEL is designed to operate using a model endpoint configured by the user.
-
-The endpoint may be a local model server or a hosted provider.
-
-This distinction matters because interface observations can contain information from the user's device.
-
-Important considerations:
-
-- Hosted model providers may receive prompts and interface observations.
-- Local inference requires a correctly configured local model server.
-- Android provider credentials use Android Keystore-backed storage.
-- The iOS application uses Keychain for credential storage.
-- Audit logs are stored locally and may contain sensitive operational details.
-- Voice input uses the installed system speech recognizer, which may process audio through a cloud service.
-- Optional permissions should be granted only when required by the functionality being used.
-
-Local application execution does not automatically mean that all model processing or voice recognition happens locally.
-
-CRADEL is an open-source engineering project, not a security certification. Users should understand the permissions, model endpoints, and data flows involved in their configuration.
-
----
-
-## 14. Current Limitations
-
-CRADEL is an actively evolving project. Its implementations have different levels of maturity and different operating-system capabilities.
-
-Current limitations include:
-
-1. **Android:** Device interaction depends on accessibility capabilities, granted permissions, and the structure of the target interface.
-2. **Secure interfaces:** Some secure windows cannot be observed. CRADEL must stop rather than assume what is displayed.
-3. **iOS:** Agent interaction is currently restricted to CRADEL's own in-app browser surface. It does not provide unrestricted cross-app control.
-4. **Desktop:** The current implementation is a headless CLI with an experimental Chromium surface, not a full graphical desktop agent.
-5. **Native inference:** A native model inference engine bundled directly inside CRADEL is not yet implemented.
-6. **Model dependence:** Task quality and execution speed depend on the selected model, device hardware, memory, interface complexity, and network conditions.
-7. **Platform differences:** Android, iOS, and desktop do not currently expose identical action capabilities.
-8. **Validation:** Physical-device testing and broader end-to-end validation remain important development priorities.
-
-CRADEL does not claim universal compatibility, unrestricted autonomy, or production readiness across all platforms.
-
----
-
-## 15. Development Direction
-
-The long-term direction of CRADEL is to become a capable agent that can perform increasingly useful tasks across the digital environments people interact with every day.
-
-The project is focused on the following areas:
-
-### More capable device interaction
-
-Expand supported workflows and improve how the agent interprets interfaces, navigates applications, and handles changing screen states.
-
-### Better task execution
-
-Improve planning, action selection, observation quality, retries, verification, and recovery from unexpected interface behaviour.
-
-### Stronger model flexibility
-
-Continue developing the model-provider architecture so that users can configure different hosted and local models.
-
-### Cross-platform expansion
-
-Develop the Android, desktop, and iOS implementations while respecting their respective platform capabilities.
-
-### More reliable execution
-
-Improve testing, policy consistency, auditability, and reproducible validation across all agent implementations.
-
-### Proactive intelligence
-
-Explore ways for CRADEL to become more useful beyond responding to a single instruction, while keeping user intent and authorization central to its operation.
-
-The broader objective is to move toward AI systems that can meaningfully interact with software environments and complete tasks rather than remaining limited to conversational responses.
-
----
-
-## 16. Contributing
-
-Contributions, issue reports, and technical discussions are welcome.
-
-When contributing to CRADEL, keep the following architectural boundaries in mind:
-
-- Model reasoning should remain separate from platform execution.
-- Model-generated actions must be parsed and validated.
-- Policy decisions should be enforced in code.
-- Platform adapters should only execute supported operations.
-- Verification should reflect what actually happened in the environment.
-- Shared contract changes should include corresponding tests.
-- Platform-specific limitations should be documented rather than hidden.
-
-### Reporting an issue
-
-When opening an issue, include:
-
-- The affected platform.
-- The relevant application or browser surface.
-- The model provider and model configuration, where applicable.
-- Steps to reproduce the issue.
-- Expected behaviour.
-- Actual behaviour.
-- Relevant logs, with API keys and personal information removed.
-
-### Development workflow
-
-1. Fork the repository.
-2. Create a dedicated feature branch.
-3. Make the required changes.
-4. Add or update regression tests.
-5. Run the relevant test suites.
-6. Submit a pull request with a clear description.
-
----
-
-## 17. Documentation
-
-Additional technical documentation is available in the repository:
-
-| Document | Description |
-|---|---|
-| [Android README](PhoneAgent/README.md) | Android installation, setup, and device-specific details. |
-| [iOS README](ios/README.md) | iOS prototype setup, build instructions, and constraints. |
-| [iOS Architecture](CRADEL_IOS_ARCHITECTURE.md) | iOS architecture and implementation boundaries. |
-| [iOS API Contracts](CRADEL_IOS_API_CONTRACTS.md) | Platform API and capability contracts. |
-| [iOS Release Readiness](CRADEl_IOS_RELEASE_READINESS.md) | iOS validation evidence and remaining work. |
-| [Shared Agent Contract](shared/contract/README.md) | Shared action, policy, audit, and run specifications. |
-| [Policy Contract v2 Specification](DEF2_CONTRACT_V2_SPEC.md) | Current policy contract specification. |
-| [Policy Contract Migration Report](DEF2_MIGRATION_REPORT.md) | Policy contract migration details. |
-| [Proactive Intelligence Plan](PROACTIVE_INTELLIGENCE_PLAN.md) | Future development direction. |
-
----
-
-## 18. License
-
-CRADEL is distributed under the **Apache License 2.0**.
-
-See [PhoneAgent/LICENSE](PhoneAgent/LICENSE) for the license text.
-
----
+- `PhoneAgent/docs/LIVE_DRIVE.md` — Skydive-class desktop loop, wake word, UIA/AX, Absorb.
+- `PhoneAgent/docs/LIVE_VIDEO.md` — how Skydive’s live video works and how we can add frames without faking Terra.
+- `PhoneAgent/docs/RELEASE-NOTES-0.2.0.md` — desktop 0.2.0.
+- `docs/audit/` — the deep policy audit trail: proposals, reports, and the remediation log
+  (`00-audit.md` … `10-remediation-audit.md`).
+- `docs/audit-missing-action-investigation.md` — investigation of an action the parser never saw.
+- `docs/BENCHMARKS.md`, `docs/LATENCY_BENCHMARK.md` — prompt-shape and latency benchmark notes.
+- `docs/LLAMA_CPP_GUIDE.md` — running the model locally with llama.cpp in Termux.
+- `docs/DEVICE_SMOKE.md`, `docs/ON_DEVICE_GATE.md`, `docs/OPTIMIZATION_REPORT.md` — device
+  testing, the on-device inference gate, and performance notes.
 
 ## CRADEL
 

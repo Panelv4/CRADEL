@@ -4,11 +4,11 @@ import dev.phoneagent.agent.Observation
 import dev.phoneagent.actions.Action
 
 /**
- * Phase B screen surface: honest stub. The loop observes a static marker tree
- * whose hash changes on every read (so verification never false-fires), and
- * every action is recorded — never executed. Real PC control arrives in
- * Phase C as a Chrome DevTools Protocol surface; this stub exists so the brain
- * loop can boot end-to-end on a plain JVM today.
+ * Honest stub. The loop observes a static marker tree whose hash changes on
+ * every read (so verification never false-fires), and every action is recorded
+ * — never executed. Real PC control is [dev.phoneagent.desktop.surface.uia.UiaSurface]
+ * (Windows UI Automation, tree-first) or CDP for Chromium. This stub exists so
+ * the brain loop can boot end-to-end on a plain JVM / CI runner.
  */
 class StubSurface : DesktopSurface {
 
@@ -38,7 +38,7 @@ class StubSurface : DesktopSurface {
     }
 
     override suspend fun execute(action: Action): String {
-        val line = "recorded by stub surface (Phase B fallback; CDP is available via --surface cdp): ${action.name}"
+        val line = "recorded by stub surface (use --surface uia on Windows, or cdp for Chromium): ${action.name}"
         synchronized(executed) { executed += line }
         println("  [stub] $line")
         return line

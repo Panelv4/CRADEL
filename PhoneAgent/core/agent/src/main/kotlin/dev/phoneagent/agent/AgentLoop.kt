@@ -63,6 +63,9 @@ class AgentLoop(
         val guard = LoopGuard(config.loopAbortThreshold)
         /** P2: deterministic task-state + action relevance (anchors from the task text). */
         val taskState = TaskStateTracker(config.task)
+        val runKey = config.runId.ifBlank { "run-${startedAt.toString(16)}" }
+        val slots = TaskSlots.isolate(runKey, config.task)
+        val order = ActionOrder(slots)
         /** First step index per (screen hash, action signature) — feeds StepRecord.retryOf. */
         val actionFirstIndex = HashMap<String, Int>()
         // Recovery-ladder state (§14): set when the guard escalates, applied to the NEXT
@@ -120,6 +123,11 @@ class AgentLoop(
                 var parsed: ActionParser.Parsed? = null
                 var lastError: String? = null
                 var attempts = 0
+                if (options.enableSpeculative && stepIndex == 0) {
+                    SpeculativeStart.propose(config.task, before.treeText)?.let { fast ->
+                        parsed = ActionParser.Parsed(thought = "speculative", action = fast)
+                    }
+                }
                 var lastRaw: String? = null
                 var lastCandidate: String? = null
                 // P1-1 audit fields, filled during the attempt loop, read when the record
@@ -137,7 +145,7 @@ class AgentLoop(
                     // tree is the primary source of UI state either way. Recovery ladder T1
                     // (forceShortPrompt) also drops history and the image for the next try.
                     val sendImage = attempts == 0 && !forceShortPrompt && before.hasImage &&
-                        !before.screenshotBase64.isNullOrBlank()
+                        !before.screenshotBase64.isNullOrBlank() && options.speed.allowVision
                     val promptObservation = if (sendImage) {
                         before
                     } else {
@@ -158,7 +166,14 @@ class AgentLoop(
                         maxSteps = config.maxSteps,
                         previousPackage = previousPackage,
                         unchangedStreak = unchangedStreak,
-                        taskStateLine = taskState.promptLine()
+                        taskStateLine = buildString {
+                            taskState.promptLine()?.let { append(it) }
+                            options.pollDirective()?.takeIf { it.isNotBlank() }?.let { d ->
+                                if (isNotEmpty()) append('\n')
+                                append("LIVE DIRECTIVE (user, now): ")
+                                append(d.take(400))
+                            }
+                        }.ifBlank { null }
                     )
 
                     val imageBytes = if (sendImage) {
@@ -359,7 +374,20 @@ class AgentLoop(
 
                 // ---- terminal actions
                 when (action) {
-                    is Action.Done -> return finish(RunOutcome.Success(action.summary))
+                    is Action.Done -> {
+                        val verdict = DonePostcondition.evaluate(
+                            task = config.task,
+                            summary = action.summary,
+                            treeText = before.treeText,
+                            slots = slots,
+                        )
+                        return when (verdict) {
+                            is DonePostcondition.Verdict.Verified ->
+                                finish(RunOutcome.Success(verdict.summary))
+                            is DonePostcondition.Verdict.Unverified ->
+                                finish(RunOutcome.Success(verdict.summary), forceUnverified = true)
+                        }
+                    }
                     is Action.Fail -> return finish(RunOutcome.Failed(action.reason))
                     // D: asking the human is a WAITING state, not a failure — the run
                     // ended because it needs an answer, and the UI says exactly that.
@@ -392,18 +420,36 @@ class AgentLoop(
                 }
 
                 // ---- act
+                var pausedFor = 0L
+                while (options.userHasControl()) {
+                    update { it.copy(status = RunStatus.PAUSED) }
+                    delay(25)
+                    pausedFor += 25
+                    currentCoroutineContext().ensureActive()
+                    if (pausedFor >= 30_000L) break
+                }
+                when (val highlight = action) {
+                    is Action.TapNode -> options.onHighlight(highlight.nodeId, highlight.describe())
+                    is Action.Tap -> options.onHighlight("", highlight.describe())
+                    else -> Unit
+                }
                 update { it.copy(status = RunStatus.ACTING) }
-                val resultLine = if (config.dryRun) {
-                    "DRY RUN: not executed"
-                } else {
-                    try {
-                        runner.run(action)
-                    } catch (c: CancellationException) {
-                        throw c
-                    } catch (e: Exception) {
-                        "action threw ${e::class.simpleName}: ${e.message}"
+                val blocked = order.block(action, before.treeText)
+                if (blocked != null) lastError = blocked
+                val resultLine = when {
+                    blocked != null -> "BLOCKED: $blocked"
+                    config.dryRun -> "DRY RUN: not executed"
+                    else -> {
+                        try {
+                            runner.run(action)
+                        } catch (c: CancellationException) {
+                            throw c
+                        } catch (e: Exception) {
+                            "action threw ${e::class.simpleName}: ${e.message}"
+                        }
                     }
                 }
+                if (blocked == null) order.note(action, before.treeText)
 
                 // ---- verify
                 var changed = false
@@ -412,22 +458,27 @@ class AgentLoop(
                 var afterHash = before.hash
                 var afterPackage: String? = null
                 if (!config.dryRun) {
-                    delay(options.delayAfterActionMs)
-                    var after = withTimeoutOrNull(VERIFY_TIMEOUT_MS) { observer.observe() }
+                    val wait = options.delayAfter()
+                    if (wait > 0) delay(wait)
+                    var after = withTimeoutOrNull(options.verifyTimeout()) { observer.observe() }
                     // The interface may still be settling: in text mode (no screenshot to
                     // re-capture) give it one short extra beat and re-observe once before
                     // reporting "no change". Vision mode skips this — a re-capture costs
-                    // tokens and risks OEM screenshot rate limits.
+                    // tokens and risks OEM screenshot rate limits. Fast/Fastest skip the
+                    // extra pass — that beat is the old loop's largest avoidable wait.
                     if (after != null && !before.hasImage &&
-                        after.hash == before.hash && after.packageName == before.packageName
+                        after.hash == before.hash && after.packageName == before.packageName &&
+                        options.speed.extraVerifyPass
                     ) {
-                        delay(options.extraSettleMs)
-                        after = withTimeoutOrNull(VERIFY_TIMEOUT_MS) { observer.observe() }
+                        val extra = options.extraSettle()
+                        if (extra > 0) delay(extra)
+                        after = withTimeoutOrNull(options.verifyTimeout()) { observer.observe() }
                     }
                     if (after != null) {
                         settledOk = true
                         afterHash = after.hash
                         afterPackage = after.packageName
+                        order.refresh(after.treeText)
                         // P1-4: hash, package AND activity each prove an effect; the line
                         // diff then says which node changed (node-level feedback).
                         changed = after.hash != before.hash ||
@@ -487,7 +538,7 @@ class AgentLoop(
                     policyDecision = if (config.dryRun) "dry-run" else runner.lastPolicyDecision(),
                     relevance = stepRelevance,
                     contextContractTokens = stepContractTokens,
-                    executionStarted = !config.dryRun,
+                    executionStarted = !config.dryRun && blocked == null,
                     settled = settledOk,
                     verified = changed,
                     retryOf = priorIndex,
@@ -581,9 +632,14 @@ class AgentLoop(
         return lines
     }
 
-    private fun finish(outcome: RunOutcome): RunOutcome {
-        val lastVerified = steps.lastOrNull { it.executionStarted }?.verified
+    private fun finish(outcome: RunOutcome, forceUnverified: Boolean = false): RunOutcome {
+        val lastVerified = if (forceUnverified) {
+            false
+        } else {
+            steps.lastOrNull { it.executionStarted }?.verified
+        }
         val status = statusForOutcome(outcome, lastVerified)
+        TaskSlots.release(config.runId.ifBlank { "run-${startedAt.toString(16)}" })
         update { it.copy(status = status, outcome = outcome, steps = steps.toList()) }
         return outcome
     }
@@ -591,6 +647,7 @@ class AgentLoop(
     private fun finishStopped(): RunOutcome {
         // A cancel with the STOP switch down is the user's decision; anything else is an
         // external interruption (service teardown) and must say so honestly.
+        TaskSlots.release(config.runId.ifBlank { "run-${startedAt.toString(16)}" })
         val status = if (options.stopRequested()) RunStatus.STOPPED else RunStatus.INTERRUPTED
         update {
             it.copy(
@@ -645,13 +702,16 @@ class AgentLoop(
  * Top-level so callers can reference `AgentLoop.Options`-equivalent without a nested import.
  */
 data class AgentLoopOptions(
-    val delayAfterActionMs: Long = 250,
+    val speed: ActionSpeed = ActionSpeed.DEFAULT,
+    /** Negative = use [speed]. Explicit values keep older tests/callers working. */
+    val delayAfterActionMs: Long = -1L,
     val modelTimeoutMs: Long = AgentLoop.MODEL_TIMEOUT_MS,
     /** Real screen size, needed to rescale vision coordinates. 0 means "not known". */
     val screenWidthPx: Int = 0,
     val screenHeightPx: Int = 0,
     /** Extra settle time before the one re-observation of an unchanged text-mode screen. */
-    val extraSettleMs: Long = 400,
+    val extraSettleMs: Long = -1L,
+    val verifyTimeoutMs: Long = 0L,
     /**
      * Why the run was cancelled: true = a user STOP (status STOPPED), false = external
      * cancellation such as service teardown (status INTERRUPTED). Injected so the loop
@@ -663,5 +723,20 @@ data class AgentLoopOptions(
      * once (password gate + VisionGate still apply). Injected so the loop stays free
      * of Android imports and the hook stays testable.
      */
-    val onRequestScreenshot: () -> Unit = {}
-)
+    val onRequestScreenshot: () -> Unit = {},
+    /**
+     * Unique-node first tap without a model round-trip. Off in tests; production
+     * Fast/Fastest turns it on.
+     */
+    val enableSpeculative: Boolean = false,
+    /** Mid-run spoken/typed redirect. Consumed once, prepended to the next prompt. */
+    val pollDirective: () -> String? = { null },
+    /** User grabbed the pointer/keyboard — pause acting until this returns false. */
+    val userHasControl: () -> Boolean = { false },
+    /** Overlay: circle the node we are about to use. */
+    val onHighlight: (nodeId: String, label: String) -> Unit = { _, _ -> },
+) {
+    fun delayAfter(): Long = if (delayAfterActionMs >= 0) delayAfterActionMs else speed.delayAfterActionMs
+    fun extraSettle(): Long = if (extraSettleMs >= 0) extraSettleMs else speed.extraSettleMs
+    fun verifyTimeout(): Long = if (verifyTimeoutMs > 0) verifyTimeoutMs else speed.verifyTimeoutMs
+}

@@ -200,3 +200,6 @@ jobs:
             git push origin "HEAD:$GITHUB_REF_NAME" \
               || echo "::warning::push rejected (concurrent update); results kept in this run"
           fi
+
+      # v0.3.0 already has the debug APK. Do not clobber the release from later
+      # conversation-engine commits on this branch.

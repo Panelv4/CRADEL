@@ -352,6 +352,22 @@ class OpenAiCompatBackendTest {
     }
 
     @Test
+    fun `tool-contract 400 messages from device recordings are recognised`() {
+        assertTrue(
+            ActionGrammar.looksToolContractError(
+                "Tool choice is none, but model called a tool",
+            ),
+        )
+        assertTrue(
+            ActionGrammar.looksToolContractError(
+                "attempted to call tool 'json' which was not in request.tools",
+            ),
+        )
+        assertFalse(ActionGrammar.looksToolContractError("context length exceeded"))
+        assertFalse(ActionGrammar.looksUnsupported("Tool choice is none, but model called a tool"))
+    }
+
+    @Test
     fun `response_format json schema is serialized alongside grammar`() {
         val json = kotlinx.serialization.json.Json {
             ignoreUnknownKeys = true
@@ -549,6 +565,68 @@ class OpenAiCompatBackendTest {
             assertEquals(2, bodies.size)
             assertTrue(bodies[0].contains("\"response_format\""))
             assertFalse(bodies[1].contains("\"response_format\""))
+        } finally {
+            server.close()
+        }
+    }
+
+
+    @Test
+    fun `tool choice is none 400 retries without tools as content JSON`() {
+        val bodies = mutableListOf<String>()
+        val server = startServer { index, sock ->
+            val body = readRequestBody(sock)
+            synchronized(bodies) { bodies.add(body) }
+            if (index == 0) {
+                respond(
+                    sock, 400,
+                    """{"error":{"message":"Tool choice is none, but model called a tool"}}"""
+                )
+            } else {
+                respond(
+                    sock, 200,
+                    jsonReply("""{"intent":"conversation","reply":"Hi.","task":""}""")
+                )
+            }
+        }
+        try {
+            val backend = backendTo(server, grammar = null, schemaEnabled = false)
+            val reply = runBlocking { backend.complete(listOf(ChatMessage.user("hey"))) }
+            assertTrue(reply.choices.first().message?.content?.contains("Hi") == true)
+            assertEquals(2, bodies.size)
+            assertFalse("chat path must not send tools[]", bodies[0].contains("\"tools\""))
+            assertTrue(
+                "retry must forbid tool calls",
+                bodies[1].contains("Do not call tools"),
+            )
+            assertFalse(bodies[1].contains("\"tools\""))
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test
+    fun `missing json tool 400 retries without tools as content JSON`() {
+        val bodies = mutableListOf<String>()
+        val server = startServer { index, sock ->
+            val body = readRequestBody(sock)
+            synchronized(bodies) { bodies.add(body) }
+            if (index == 0) {
+                respond(
+                    sock, 400,
+                    """{"error":{"message":"attempted to call tool 'json' which was not in request.tools"}}"""
+                )
+            } else {
+                respond(sock, 200, jsonReply("""{"intent":"conversation","reply":"Okay.","task":""}"""))
+            }
+        }
+        try {
+            val backend = backendTo(server, grammar = null, schemaEnabled = false)
+            val reply = runBlocking { backend.complete(listOf(ChatMessage.user("hey"))) }
+            assertTrue(reply.choices.first().message?.content?.contains("Okay") == true)
+            assertEquals(2, bodies.size)
+            assertTrue(bodies[1].contains("Do not call tools"))
+            assertFalse(bodies[1].contains("\"tools\""))
         } finally {
             server.close()
         }

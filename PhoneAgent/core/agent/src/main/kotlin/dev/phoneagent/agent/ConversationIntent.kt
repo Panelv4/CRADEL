@@ -115,12 +115,30 @@ object ConversationIntentParser {
             "time. I never read messages, passwords or photos, and you can view or delete " +
             "everything that is saved."
 
+    private val PREMATURE_DONE = Regex(
+        """(?i)\b(i('ve| have) sent\b|sent the (message|mail)|message has been sent|event is (created|set)|alarm is set|already (sent|scheduled|created)|it's done|task is complete)\b""",
+    )
+
+    /** Never tell the user an irreversible action finished before the loop verified it. */
+    internal fun honestAck(reply: String): String {
+        val t = reply.trim()
+        if (t.isEmpty()) return "I'll start that as a device task."
+        if (PREMATURE_DONE.containsMatchIn(t)) {
+            return "I'll start that as a device task. I'll only confirm it's done after it's verified."
+        }
+        return t
+    }
+
     private const val DEFAULT_CLARIFICATION =
         "I need a bit more detail before I touch anything: what exactly should I look at or " +
             "change? I won't explore your phone or personal information without a specific, " +
             "scoped request."
 
-    fun parse(modelText: String, userText: String): ConversationIntent {
+    fun parse(
+        modelText: String,
+        userText: String,
+        pendingClarification: String? = null,
+    ): ConversationIntent {
         val candidate = modelText.trim()
             .removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
         val objectText = candidate.substringAfter('{', "").let { body ->
@@ -152,7 +170,7 @@ object ConversationIntentParser {
                 mode.equals("device_task", ignoreCase = true)
             val ack = (if (taskLike) reply?.takeIf { it.isNotBlank() && !it.startsWith("{") } else null)
                 ?: "I understand. I'll start that as a device task."
-            return ConversationIntent(ConversationIntent.Kind.DEVICE_TASK, ack, prefixed)
+            return ConversationIntent(ConversationIntent.Kind.DEVICE_TASK, honestAck(ack), prefixed)
         }
 
         if (mode.equals("clarification", ignoreCase = true) ||
@@ -175,14 +193,36 @@ object ConversationIntentParser {
             )
         }
 
+        // Advice / thinking-aloud must never start the device loop, even if the
+        // model labelled them device_task. "task:" prefix already returned above.
+        if (ConversationContext.isAdviceOrBrainstorm(userText)) {
+            return ConversationIntent(
+                ConversationIntent.Kind.CONVERSATION,
+                reply?.takeIf { it.isNotBlank() && !it.startsWith("{") }
+                    ?: "That's a question I can talk through — I'm not changing anything on the phone unless you explicitly ask me to.",
+            )
+        }
+
         if (mode.equals("task", ignoreCase = true) || mode.equals("device_task", ignoreCase = true)) {
             return ConversationIntent(
                 ConversationIntent.Kind.DEVICE_TASK,
-                reply?.takeIf(String::isNotBlank) ?: "On it. I'll work through that now.",
+                honestAck(reply?.takeIf(String::isNotBlank) ?: "On it. I'll work through that now."),
                 task?.takeIf(String::isNotBlank) ?: userText.trim()
             )
         }
         if (mode.equals("conversation", ignoreCase = true) || mode.equals("chat", ignoreCase = true)) {
+            if (ConversationContext.fillsPendingSlot(pendingClarification, userText)) {
+                val combined = buildString {
+                    append(pendingClarification!!.trim())
+                    append(" User answered: ")
+                    append(userText.trim())
+                }
+                return ConversationIntent(
+                    ConversationIntent.Kind.DEVICE_TASK,
+                    honestAck(reply?.takeIf(String::isNotBlank) ?: "I'll use that and start the device task."),
+                    combined,
+                )
+            }
             return ConversationIntent(
                 ConversationIntent.Kind.CONVERSATION,
                 reply?.takeIf(String::isNotBlank) ?: "I'm here. What would you like to talk about?"
@@ -191,7 +231,24 @@ object ConversationIntentParser {
 
         // If a model ignored the response envelope, do not turn ordinary chat into a device
         // action. Only clear, imperative device-control requests use the safe fallback.
-        return if (actionStart.containsMatchIn(userText)) {
+        if (ConversationContext.fillsPendingSlot(pendingClarification, userText) &&
+            !ConversationContext.isAdviceOrBrainstorm(userText)
+        ) {
+            val combined = buildString {
+                append(pendingClarification!!.trim())
+                append(" User answered: ")
+                append(userText.trim())
+            }
+            return ConversationIntent(
+                ConversationIntent.Kind.DEVICE_TASK,
+                "I'll use that and start the device task.",
+                combined,
+            )
+        }
+
+        return if (actionStart.containsMatchIn(userText) &&
+            !ConversationContext.isAdviceOrBrainstorm(userText)
+        ) {
             ConversationIntent(
                 ConversationIntent.Kind.DEVICE_TASK,
                 "I understand. I'll start that as a device task.",

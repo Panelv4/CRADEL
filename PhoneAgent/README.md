@@ -3,6 +3,10 @@
 An open-source Android app that lets a **model you configure** observe and control the phone it
 runs on — through the Accessibility API, with a policy layer between the model and the device.
 
+**Desktop (Windows / Mac) is 0.2.0:** wake word *“CRADEL do …”*, UI Automation / Accessibility
+tree, Absorb → `user.md`. See the [root README](../README.md) and
+[release notes](docs/RELEASE-NOTES-0.2.0.md).
+
 Single APK. No server. No exposed API. No telemetry. Apache-2.0.
 Built entirely from a phone: edit on GitHub → Actions builds → download the APK.
 

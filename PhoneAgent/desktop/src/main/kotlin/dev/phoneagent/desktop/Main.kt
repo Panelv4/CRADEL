@@ -14,11 +14,14 @@ import dev.phoneagent.desktop.context.ContextPermissionRegistry
 import dev.phoneagent.desktop.context.ContextRecord
 import dev.phoneagent.desktop.context.SharePolicy
 import dev.phoneagent.desktop.context.TaskStateProvider
+import dev.phoneagent.desktop.gui.hasDisplay
 import dev.phoneagent.desktop.proactive.PipelineInput
 import dev.phoneagent.desktop.proactive.buildPipeline
 import dev.phoneagent.desktop.suggest.SuggestionRepl
 import dev.phoneagent.desktop.suggest.SuggestionSurfaceController
 import dev.phoneagent.desktop.surface.cdp.CdpSurface
+import dev.phoneagent.desktop.surface.mac.MacAxSurface
+import dev.phoneagent.desktop.surface.uia.UiaSurface
 import dev.phoneagent.llm.ProviderProtocol
 import dev.phoneagent.llm.createBackend
 import dev.phoneagent.policy.ActionDecision
@@ -53,7 +56,7 @@ data class CliConfig(
     val approveAll: Boolean,
     val auditDir: String,
     val help: Boolean,
-    /** "stub" (Phase B default) or "cdp" (Phase C browser surface). */
+    /** "stub" (CI default), "cdp" (Chromium), or "uia" (Windows UI Automation). */
     val surface: String = "stub",
     /** DevTools HTTP endpoint for --surface cdp. */
     val cdpUrl: String = "http://localhost:9222",
@@ -77,7 +80,7 @@ Options:
   --api-key <k>         API key; falls back to env CRADEL_API_KEY
   --max-steps <n>       loop step budget           (default: 30)
   --audit-dir <path>    audit JSONL output dir     (default: ./audit)
-  --surface <s>         stub | cdp                 (default: stub)
+  --surface <s>         stub | cdp | uia | ax      (default: stub)
   --cdp-url <url>       DevTools endpoint for --surface cdp
                         (default: http://localhost:9222)
   --dry-run             plan only — the loop never executes actions
@@ -85,10 +88,15 @@ Options:
   --suggest             after the run, open the terminal suggestion session
                         (accept prepares a proposal — nothing runs without
                         your approval)
+  --gui                 launch the desktop GUI instead of the CLI (also the
+                        default when the app starts with no arguments on a
+                        machine with a display)
   -h, --help            this text
 
 Surface: stub records actions without executing them; cdp observes and drives
-one Chromium page started with --remote-debugging-port=9222.
+one Chromium page started with --remote-debugging-port=9222; uia is the
+Windows UI Automation tree (native apps, tree-first, no screenshots);
+ax is macOS Accessibility (System Events), also tree-first.
 Approvals without --approve-all prompt on stdin.
 Exit codes: 0 ok · 1 failed · 2 usage · 3 needs input · 130 stopped."""
 
@@ -128,8 +136,13 @@ Exit codes: 0 ok · 1 failed · 2 usage · 3 needs input · 130 stopped."""
                     ?: throw IllegalArgumentException("--max-steps needs a number")
                 "--audit-dir" -> auditDir = value()
                 "--surface" -> when (val s = value().lowercase()) {
-                    "stub", "cdp" -> surface = s
-                    else -> throw IllegalArgumentException("unknown surface '$s' (stub | cdp)")
+                    "stub", "cdp", "uia", "win", "windows", "ax", "mac", "macos" ->
+                        surface = when (s) {
+                            "win", "windows" -> "uia"
+                            "mac", "macos" -> "ax"
+                            else -> s
+                        }
+                    else -> throw IllegalArgumentException("unknown surface '$s' (stub | cdp | uia | ax)")
                 }
                 "--cdp-url" -> cdpUrl = value()
                 "--suggest" -> suggest = true
@@ -176,6 +189,20 @@ class CliApprovalHandler(private val approveAll: Boolean) : ApprovalHandler {
 }
 
 fun main(args: Array<String>) {
+    // GUI dispatch (desktop GUI phase): `--gui`, or NO arguments on a machine
+    // with a display, opens the Swing GUI. CliArgs.parse is untouched — every
+    // existing flag and exit code keeps working, and a headless no-args
+    // invocation still falls through to the usage error (exit 2) exactly as
+    // before, so CI behavior is unchanged. See docs/DESKTOP_GUI_PLAN.md.
+    val wantGui = args.contains("--gui") || (args.isEmpty() && hasDisplay())
+    if (wantGui) {
+        if (!hasDisplay()) {
+            System.err.println("error: --gui needs a display (headless environment)")
+            exitProcess(2)
+        }
+        dev.phoneagent.desktop.gui.GuiMain.launch()
+        return
+    }
     val cfg = try {
         CliArgs.parse(args)
     } catch (e: IllegalArgumentException) {
@@ -208,6 +235,8 @@ internal suspend fun execute(cfg: CliConfig): Int {
 
     val surface: DesktopSurface = when (cfg.surface) {
         "cdp" -> CdpSurface(cfg.cdpUrl)
+        "uia" -> UiaSurface()
+        "ax" -> MacAxSurface()
         else -> StubSurface()
     }
     var pendingDecision: ActionDecision = ActionDecision.Allow
@@ -234,17 +263,30 @@ internal suspend fun execute(cfg: CliConfig): Int {
             maxSteps = cfg.maxSteps,
             dryRun = cfg.dryRun,
         ),
+        options = dev.phoneagent.agent.AgentLoopOptions(
+            speed = dev.phoneagent.agent.ActionSpeed.DEFAULT,
+            enableSpeculative = cfg.surface != "stub",
+        ),
     )
 
     println("CRADEL desktop — run $runId")
     println("  task:     ${cfg.task}")
     println("  endpoint: ${cfg.endpoint} (${cfg.protocol}, model=${cfg.model})")
     println(
-        "  surface:  ${cfg.surface}" +
-            if (cfg.surface == "stub") " — actions are recorded, not executed" else " — browser via CDP",
+        "  surface:  ${cfg.surface}" + when (cfg.surface) {
+            "stub" -> " — actions are recorded, not executed"
+            "cdp" -> " — browser via CDP"
+            "uia" -> " — Windows UI Automation (tree-first)"
+            "ax" -> " — macOS Accessibility (tree-first)"
+            else -> ""
+        },
     )
 
-    val outcome = loop.run()
+    val outcome = try {
+        loop.run()
+    } finally {
+        surface.close()
+    }
     val snapshot = loop.state.value
 
     // Post-run audit assembly — mirrors AgentRuntime's block field-for-field.

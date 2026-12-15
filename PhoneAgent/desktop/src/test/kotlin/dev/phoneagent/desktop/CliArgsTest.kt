@@ -73,6 +73,18 @@ class CliArgsTest {
         )
         assertEquals("cdp", cfg.surface)
         assertEquals("http://127.0.0.1:9333", cfg.cdpUrl)
+        val uia = CliArgs.parse(
+            arrayOf("--task", "t", "--endpoint", "e", "--model", "m", "--surface", "uia"),
+        )
+        assertEquals("uia", uia.surface)
+        val win = CliArgs.parse(
+            arrayOf("--task", "t", "--endpoint", "e", "--model", "m", "--surface", "windows"),
+        )
+        assertEquals("uia", win.surface)
+        val ax = CliArgs.parse(
+            arrayOf("--task", "t", "--endpoint", "e", "--model", "m", "--surface", "ax"),
+        )
+        assertEquals("ax", ax.surface)
         assertFailsWith<IllegalArgumentException> {
             CliArgs.parse(
                 arrayOf("--task", "t", "--endpoint", "e", "--model", "m", "--surface", "magic"),

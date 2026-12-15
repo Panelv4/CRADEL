@@ -75,6 +75,19 @@ jobs:
                       print(f"::error::{tc.get('classname')}.{tc.get('name')}: {msg} :: {body}")
           PY
 
+      - name: Generate desktop assets
+        if: success()
+        working-directory: PhoneAgent
+        run: ./gradlew :desktop:generateDesktopAssets
+
+      - name: Upload desktop assets
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cradel-desktop-assets
+          path: PhoneAgent/desktop/build/craedel-assets/
+          if-no-files-found: error
+
       - name: Collect results
         if: always()
         run: |

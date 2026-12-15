@@ -764,7 +764,8 @@ class AgentLoopTest {
         )
         // First verify read looks unchanged; the settling re-observe sees the new screen.
         val loop = AgentLoop(
-            backend, FakeScreen(listOf("a", "a", "b")), RecordingRunner(), config()
+            backend, FakeScreen(listOf("a", "a", "b")), RecordingRunner(), config(),
+            options = AgentLoopOptions(speed = ActionSpeed.DELIBERATE),
         )
         val outcome = loop.run()
         assertTrue(outcome is RunOutcome.Success)
@@ -1031,5 +1032,85 @@ class AgentLoopTest {
         val outcome = AgentLoop(backend, FakeScreen(listOf("same")), RecordingRunner(), cfg).run()
         assertTrue("outcome=$outcome", outcome is RunOutcome.Aborted)
         assertTrue((outcome as RunOutcome.Aborted).reason.contains("step limit"))
+    }
+
+    @Test
+    fun `speculative unique tap fires before the model`() = runTest {
+        val backend = ScriptedBackend(
+            listOf("""{"action":"done","params":{"summary":"wifi handled"}}"""),
+        )
+        val runner = RecordingRunner()
+        val loop = AgentLoop(
+            backend,
+            FakeScreen(listOf("h1", "h2")),
+            runner,
+            config(),
+            options = AgentLoopOptions(enableSpeculative = true),
+        )
+        val outcome = loop.run()
+        assertTrue(outcome is RunOutcome.Success)
+        assertTrue(runner.actions.first() is Action.TapNode)
+        assertEquals("n0", (runner.actions.first() as Action.TapNode).nodeId)
+        assertEquals(1, backend.calls)
+    }
+
+    @Test
+    fun `live directive is in the next model prompt`() = runTest {
+        var directive: String? = "now the bluetooth row"
+        val backend = ScriptedBackend(
+            listOf("""{"action":"done","params":{"summary":"ok"}}"""),
+        )
+        val loop = AgentLoop(
+            backend,
+            FakeScreen(listOf("h1")),
+            RecordingRunner(),
+            config(),
+            options = AgentLoopOptions(pollDirective = { directive.also { directive = null } }),
+        )
+        loop.run()
+        assertTrue(backend.prompts.first().contains("LIVE DIRECTIVE"))
+        assertTrue(backend.prompts.first().contains("bluetooth"))
+    }
+
+    @Test
+    fun `done claiming sent without proof is unverified`() = runTest {
+        val backend = ScriptedBackend(
+            listOf("""{"action":"done","params":{"summary":"I've sent the message to Shreya."}}"""),
+        )
+        val loop = AgentLoop(
+            backend,
+            FakeScreen(listOf("h1"), tree = """n0 Text "WhatsApp" [0,0][10,10]"""),
+            RecordingRunner(),
+            config(task = "Send WhatsApp to Shreya saying hi"),
+        )
+        val outcome = loop.run()
+        assertTrue(outcome is RunOutcome.Success)
+        val summary = (outcome as RunOutcome.Success).summary
+        assertTrue(summary, summary.contains("not verified"))
+        assertEquals(RunStatus.UNVERIFIED, loop.state.value.status)
+    }
+
+    @Test
+    fun `send tap is not executed before the message body is typed`() = runTest {
+        val backend = ScriptedBackend(
+            listOf(
+                """{"action":"tap_node","params":{"node_id":"n2"}}""",
+                """{"action":"done","params":{"summary":"stopped"}}""",
+            ),
+        )
+        val tree = """
+            n0 Text "Shreya" [0,0][40,40]
+            n2 Button "Send" [210,50][260,80] tap
+        """.trimIndent()
+        val runner = RecordingRunner()
+        val loop = AgentLoop(
+            backend,
+            FakeScreen(listOf("h1", "h2"), tree = tree),
+            runner,
+            config(task = "Send WhatsApp to Shreya saying hi", steps = 4),
+        )
+        loop.run()
+        assertTrue("Send must not execute", runner.actions.none { it is Action.TapNode })
+        assertTrue(loop.state.value.steps.any { it.result.startsWith("BLOCKED") })
     }
 }

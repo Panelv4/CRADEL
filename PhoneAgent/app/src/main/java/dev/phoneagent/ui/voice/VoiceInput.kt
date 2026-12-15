@@ -1,17 +1,25 @@
 package dev.phoneagent.ui.voice
 
+import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 
 /**
  * Voice task entry using the system recognizer.
@@ -55,7 +63,11 @@ object VoiceInput {
  * Returns a lambda to start listening.
  */
 @Composable
-fun rememberVoiceInput(onResult: (String) -> Unit, onError: (String) -> Unit): () -> Unit {
+fun rememberVoiceInput(
+    onResult: (String) -> Unit,
+    onError: (String) -> Unit,
+    prompt: String = "Describe the task",
+): () -> Unit {
     val context = LocalContext.current
     var pending by remember { mutableStateOf(false) }
 
@@ -73,7 +85,7 @@ fun rememberVoiceInput(onResult: (String) -> Unit, onError: (String) -> Unit): (
 
     return {
         if (!pending) {
-            val intent = VoiceInput.intent()
+            val intent = VoiceInput.intent(prompt)
             if (intent == null) {
                 onError("No speech recogniser is installed on this phone.")
             } else {
@@ -85,6 +97,87 @@ fun rememberVoiceInput(onResult: (String) -> Unit, onError: (String) -> Unit): (
                     onError("No speech recogniser is installed on this phone.")
                 }
             }
+        }
+    }
+}
+
+private fun hasRecordAudio(context: Context): Boolean =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+        PackageManager.PERMISSION_GRANTED
+
+/**
+ * In-app SpeechRecognizer (no system popup) when RECORD_AUDIO is granted.
+ * Otherwise falls back to [rememberVoiceInput].
+ */
+@Composable
+fun rememberConversationVoice(
+    onResult: (String) -> Unit,
+    onError: (String) -> Unit,
+    prompt: String = "Describe the task",
+): () -> Unit {
+    val context = LocalContext.current
+    val popup = rememberVoiceInput(onResult, onError, prompt)
+    val recognizer = remember {
+        if (SpeechRecognizer.isRecognitionAvailable(context)) {
+            runCatching { SpeechRecognizer.createSpeechRecognizer(context) }.getOrNull()
+        } else {
+            null
+        }
+    }
+    DisposableEffect(recognizer) {
+        onDispose { recognizer?.destroy() }
+    }
+
+    fun startInApp() {
+        val engine = recognizer
+        if (engine == null) {
+            popup()
+            return
+        }
+        val intent = VoiceInput.intent(prompt) ?: run {
+            onError("No speech recogniser is installed on this phone.")
+            return
+        }
+        engine.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) = Unit
+            override fun onBeginningOfSpeech() = Unit
+            override fun onRmsChanged(rmsdB: Float) = Unit
+            override fun onBufferReceived(buffer: ByteArray?) = Unit
+            override fun onEndOfSpeech() = Unit
+            override fun onError(error: Int) {
+                if (error == SpeechRecognizer.ERROR_CLIENT ||
+                    error == SpeechRecognizer.ERROR_NO_MATCH
+                ) {
+                    onError("Voice input cancelled.")
+                } else {
+                    onError("Speech recogniser error $error")
+                }
+            }
+            override fun onResults(results: Bundle?) {
+                val text = results
+                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull()
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+                if (text != null) onResult(text) else onError("No speech was recognised.")
+            }
+            override fun onPartialResults(partialResults: Bundle?) = Unit
+            override fun onEvent(eventType: Int, params: Bundle?) = Unit
+        })
+        engine.startListening(intent)
+    }
+
+    val perm = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) startInApp() else popup()
+    }
+
+    return {
+        when {
+            hasRecordAudio(context) && recognizer != null -> startInApp()
+            recognizer != null -> perm.launch(Manifest.permission.RECORD_AUDIO)
+            else -> popup()
         }
     }
 }

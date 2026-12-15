@@ -50,7 +50,12 @@ class SettingsRepository(private val context: Context) {
             backendKind = prefs[KEY_BACKEND_KIND]
                 ?.let { name -> BackendKind.entries.firstOrNull { it.name == name } }
                 ?: BackendKind.LLAMA_SERVER,
-            autopilot = prefs[KEY_AUTOPILOT] ?: false
+            autopilot = prefs[KEY_AUTOPILOT] ?: false,
+            actionSpeed = dev.phoneagent.agent.ActionSpeed.fromPersisted(prefs[KEY_ACTION_SPEED]),
+            wakeWord = prefs[KEY_WAKE_WORD] ?: true,
+            speakResults = prefs[KEY_SPEAK_RESULTS] ?: true,
+            gmailAddress = prefs[KEY_GMAIL] ?: "",
+            canvasUrl = prefs[KEY_CANVAS_URL] ?: "",
         )
     }
 
@@ -168,7 +173,12 @@ class SettingsRepository(private val context: Context) {
                 backendKind = prefs[KEY_BACKEND_KIND]
                     ?.let { name -> BackendKind.entries.firstOrNull { it.name == name } }
                     ?: BackendKind.LLAMA_SERVER,
-                autopilot = prefs[KEY_AUTOPILOT] ?: false
+                autopilot = prefs[KEY_AUTOPILOT] ?: false,
+                actionSpeed = dev.phoneagent.agent.ActionSpeed.fromPersisted(prefs[KEY_ACTION_SPEED]),
+                wakeWord = prefs[KEY_WAKE_WORD] ?: true,
+                speakResults = prefs[KEY_SPEAK_RESULTS] ?: true,
+                gmailAddress = prefs[KEY_GMAIL] ?: "",
+                canvasUrl = prefs[KEY_CANVAS_URL] ?: "",
             )
             val next = transform(current).sanitized()
             prefs[KEY_BASE_URL] = next.baseUrl
@@ -194,6 +204,11 @@ class SettingsRepository(private val context: Context) {
             prefs[KEY_TOOL_CALLS_EXPERIMENT] = next.toolCallsExperiment
             prefs[KEY_BACKEND_KIND] = next.backendKind.name
             prefs[KEY_AUTOPILOT] = next.autopilot
+            prefs[KEY_ACTION_SPEED] = next.actionSpeed.name
+            prefs[KEY_WAKE_WORD] = next.wakeWord
+            prefs[KEY_SPEAK_RESULTS] = next.speakResults
+            prefs[KEY_GMAIL] = next.gmailAddress
+            prefs[KEY_CANVAS_URL] = next.canvasUrl
         }
     }
 
@@ -223,6 +238,11 @@ class SettingsRepository(private val context: Context) {
         val KEY_TOOL_CALLS_EXPERIMENT = booleanPreferencesKey("tool_calls_experiment")
         val KEY_BACKEND_KIND = stringPreferencesKey("backend_kind")
         val KEY_AUTOPILOT = booleanPreferencesKey("autopilot")
+        val KEY_ACTION_SPEED = stringPreferencesKey("action_speed")
+        val KEY_WAKE_WORD = booleanPreferencesKey("wake_word")
+        val KEY_SPEAK_RESULTS = booleanPreferencesKey("speak_results")
+        val KEY_GMAIL = stringPreferencesKey("gmail_address")
+        val KEY_CANVAS_URL = stringPreferencesKey("canvas_url")
         val KEY_PROVIDERS = stringPreferencesKey("providers_json")
         val KEY_ACTIVE_PROVIDER = stringPreferencesKey("active_provider_id")
     }

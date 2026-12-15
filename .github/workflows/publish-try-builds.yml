@@ -1,0 +1,85 @@
+name: Publish try builds
+
+# Puts the already-built Windows installer and Android debug APK on the
+# GitHub Releases page so people can try them. The .exe is unsigned and
+# the APK is a debug build.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - arena/c81ef63b-phone-agent
+    paths:
+      - ".github/workflows/publish-try-builds.yml"
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download built artifacts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist-rel out
+          gh run download 48492437685 --repo "${{ github.repository }}" \
+            -n "CRADEL-desktop-0.1.0-917d53c.exe" -D dist-rel
+          gh run download 48492437528 --repo "${{ github.repository }}" \
+            -n "PhoneAgent-debug-apk" -D dist-rel
+          find dist-rel -type f -print
+          exe=$(find dist-rel -name '*.exe' | head -1)
+          apk=$(find dist-rel -name '*.apk' | head -1)
+          test -n "$exe"
+          test -n "$apk"
+          cp -f "$exe" out/CRADEL-desktop-0.1.0.exe
+          cp -f "$apk" out/CRADEL-android-debug-0.1.0.apk
+          ls -lh out
+
+      - name: Ensure draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if gh release view v0.1.0 --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "release v0.1.0 already exists"
+          else
+            gh release create v0.1.0 \
+              --repo "${{ github.repository }}" \
+              --draft \
+              --target 8cc8a9c063d8d4ba3164241593eec3a85d535e6e \
+              --title "CRADEL 0.1.0 — try builds" \
+              --notes-file PhoneAgent/docs/RELEASE-NOTES-0.1.0.md
+          fi
+
+      - name: Upload installer and APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release upload v0.1.0 --repo "${{ github.repository }}" --clobber \
+            out/CRADEL-desktop-0.1.0.exe \
+            out/CRADEL-android-debug-0.1.0.apk
+          gh release view v0.1.0 --repo "${{ github.repository }}"
+
+      - name: Publish (undraft)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release edit v0.1.0 --repo "${{ github.repository }}" \
+            --draft=false \
+            --title "CRADEL 0.1.0 — try builds" \
+            --notes-file PhoneAgent/docs/RELEASE-NOTES-0.1.0.md \
+            || {
+              echo "::warning::GITHUB_TOKEN could not publish the draft; assets should still be on the draft release."
+              exit 0
+            }
+          echo "https://github.com/${{ github.repository }}/releases/tag/v0.1.0"
