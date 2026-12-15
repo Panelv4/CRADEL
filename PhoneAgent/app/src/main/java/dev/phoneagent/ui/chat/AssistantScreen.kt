@@ -164,7 +164,7 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
         if (transcript.isNotEmpty()) listState.animateScrollToItem(transcript.lastIndex)
     }
 
-    val speak = { text: String, flush: Boolean ->
+    fun speak(text: String, flush: Boolean) {
         if (settings.speakResults && ttsReady && text.isNotBlank()) {
             voicePhase = VoicePhase.SPEAKING
             lastSpoken = text
