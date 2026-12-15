@@ -86,7 +86,12 @@ object AssetGen {
             settings = { GuiRunSettings() },
             backendFactory = { error("screenshot does not start a run") },
         )
-        val panel = DesktopGuiPanel(controller)
+        val panel = DesktopGuiPanel(
+            controller,
+            settingsStore = GuiSettingsStore(
+                GuiRunSettings(floatingOrb = false, wakeWord = false, speakResults = false),
+            ),
+        )
         return try {
             val img = snapshot(panel, 1180, 760)
             writePng(outDir, "gui-shell-idle.png", img)

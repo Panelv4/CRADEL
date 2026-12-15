@@ -38,19 +38,22 @@ class FloatingOrbWindow(
                 window?.isVisible = true
                 return@invokeLater
             }
-            val w = JWindow()
-            w.background = Color(0, 0, 0, 0)
-            w.isAlwaysOnTop = true
-            w.focusableWindowState = false
-            w.contentPane.layout = BorderLayout()
-            w.contentPane.add(orb, BorderLayout.CENTER)
-            w.contentPane.background = Color(0, 0, 0, 0)
-            installDrag(w)
-            w.pack()
-            w.size = Dimension(FLOAT_SIZE, FLOAT_SIZE)
-            val screen = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
-            w.location = Point(screen.x + (screen.width - FLOAT_SIZE) / 2, screen.y + 12)
-            w.isVisible = true
+            val w = runCatching {
+                JWindow().apply {
+                    background = Color(0, 0, 0, 0)
+                    isAlwaysOnTop = true
+                    focusableWindowState = false
+                    contentPane.layout = BorderLayout()
+                    contentPane.add(orb, BorderLayout.CENTER)
+                    contentPane.background = Color(0, 0, 0, 0)
+                    installDrag(this)
+                    pack()
+                    size = Dimension(FLOAT_SIZE, FLOAT_SIZE)
+                    val screen = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+                    location = Point(screen.x + (screen.width - FLOAT_SIZE) / 2, screen.y + 12)
+                    isVisible = true
+                }
+            }.getOrNull() ?: return@invokeLater
             window = w
         }
     }

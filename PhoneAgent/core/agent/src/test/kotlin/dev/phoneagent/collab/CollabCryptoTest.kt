@@ -66,5 +66,17 @@ class CollabCryptoTest {
         assertFalse(out.contains("sk-live-abcdefgh"))
         assertFalse(out.contains("Bearer eyJ"))
         assertTrue(out.contains("***"))
+        assertFalse(SharedContextSanitizer.containsSecret(out))
+    }
+
+    @Test
+    fun `authorization bearer token is fully consumed`() {
+        val raw = "use api_key=sk-live-supersecret and Authorization: Bearer abcdefghijklmnop"
+        val out = SharedContextSanitizer.sanitize(raw)
+        assertFalse(out.contains("sk-live-supersecret"), out)
+        assertFalse(out.contains("abcdefghijklmnop"), out)
+        assertTrue(out.contains("***"), out)
+        assertFalse(SharedContextSanitizer.containsSecret(out))
+        assertTrue(SharedContextSanitizer.containsSecret(raw))
     }
 }
