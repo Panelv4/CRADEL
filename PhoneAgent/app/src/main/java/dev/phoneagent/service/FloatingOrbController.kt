@@ -15,6 +15,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 

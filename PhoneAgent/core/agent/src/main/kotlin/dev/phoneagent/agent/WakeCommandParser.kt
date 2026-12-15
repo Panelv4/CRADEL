@@ -14,7 +14,7 @@ object WakeCommandParser {
         """^(?:(?:hey|ok|okay|hi|yo|hello|um+|uh+|ah+|please|so|well)\s+)+""",
         RegexOption.IGNORE_CASE,
     )
-    private val TRAIL = Regex("""^(?:do|please|now)\s+""", RegexOption.IGNORE_CASE)
+    private val TRAIL = Regex("""^(?:do|please|now)(?:\s+|$)""", RegexOption.IGNORE_CASE)
     private val PUNCT = Regex("""^[,.:;!\-—]+""")
 
     private val EXACT = setOf(
