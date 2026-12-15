@@ -1071,4 +1071,46 @@ class AgentLoopTest {
         assertTrue(backend.prompts.first().contains("LIVE DIRECTIVE"))
         assertTrue(backend.prompts.first().contains("bluetooth"))
     }
+
+    @Test
+    fun `done claiming sent without proof is unverified`() = runTest {
+        val backend = ScriptedBackend(
+            listOf("""{"action":"done","params":{"summary":"I've sent the message to Shreya."}}"""),
+        )
+        val loop = AgentLoop(
+            backend,
+            FakeScreen(listOf("h1"), tree = """n0 Text "WhatsApp" [0,0][10,10]"""),
+            RecordingRunner(),
+            config(task = "Send WhatsApp to Shreya saying hi"),
+        )
+        val outcome = loop.run()
+        assertTrue(outcome is RunOutcome.Success)
+        val summary = (outcome as RunOutcome.Success).summary
+        assertTrue(summary.contains("not verified"), summary)
+        assertEquals(RunStatus.UNVERIFIED, loop.state.value.status)
+    }
+
+    @Test
+    fun `send tap is not executed before the message body is typed`() = runTest {
+        val backend = ScriptedBackend(
+            listOf(
+                """{"action":"tap_node","params":{"node_id":"n2"}}""",
+                """{"action":"done","params":{"summary":"stopped"}}""",
+            ),
+        )
+        val tree = """
+            n0 Text "Shreya" [0,0][40,40]
+            n2 Button "Send" [210,50][260,80] tap
+        """.trimIndent()
+        val runner = RecordingRunner()
+        val loop = AgentLoop(
+            backend,
+            FakeScreen(listOf("h1", "h2"), tree = tree),
+            runner,
+            config(task = "Send WhatsApp to Shreya saying hi", steps = 4),
+        )
+        loop.run()
+        assertTrue(runner.actions.none { it is Action.TapNode }, "Send must not execute")
+        assertTrue(loop.state.value.steps.any { it.result.startsWith("BLOCKED") })
+    }
 }

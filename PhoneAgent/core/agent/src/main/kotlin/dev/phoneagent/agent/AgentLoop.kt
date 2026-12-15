@@ -63,6 +63,9 @@ class AgentLoop(
         val guard = LoopGuard(config.loopAbortThreshold)
         /** P2: deterministic task-state + action relevance (anchors from the task text). */
         val taskState = TaskStateTracker(config.task)
+        val runKey = config.runId.ifBlank { "run-${startedAt.toString(16)}" }
+        val slots = TaskSlots.isolate(runKey, config.task)
+        val order = ActionOrder(slots)
         /** First step index per (screen hash, action signature) — feeds StepRecord.retryOf. */
         val actionFirstIndex = HashMap<String, Int>()
         // Recovery-ladder state (§14): set when the guard escalates, applied to the NEXT
@@ -371,7 +374,20 @@ class AgentLoop(
 
                 // ---- terminal actions
                 when (action) {
-                    is Action.Done -> return finish(RunOutcome.Success(action.summary))
+                    is Action.Done -> {
+                        val verdict = DonePostcondition.evaluate(
+                            task = config.task,
+                            summary = action.summary,
+                            treeText = before.treeText,
+                            slots = slots,
+                        )
+                        return when (verdict) {
+                            is DonePostcondition.Verdict.Verified ->
+                                finish(RunOutcome.Success(verdict.summary))
+                            is DonePostcondition.Verdict.Unverified ->
+                                finish(RunOutcome.Success(verdict.summary), forceUnverified = true)
+                        }
+                    }
                     is Action.Fail -> return finish(RunOutcome.Failed(action.reason))
                     // D: asking the human is a WAITING state, not a failure — the run
                     // ended because it needs an answer, and the UI says exactly that.
@@ -418,17 +434,22 @@ class AgentLoop(
                     else -> Unit
                 }
                 update { it.copy(status = RunStatus.ACTING) }
-                val resultLine = if (config.dryRun) {
-                    "DRY RUN: not executed"
-                } else {
-                    try {
-                        runner.run(action)
-                    } catch (c: CancellationException) {
-                        throw c
-                    } catch (e: Exception) {
-                        "action threw ${e::class.simpleName}: ${e.message}"
+                val blocked = order.block(action, before.treeText)
+                if (blocked != null) lastError = blocked
+                val resultLine = when {
+                    blocked != null -> "BLOCKED: $blocked"
+                    config.dryRun -> "DRY RUN: not executed"
+                    else -> {
+                        try {
+                            runner.run(action)
+                        } catch (c: CancellationException) {
+                            throw c
+                        } catch (e: Exception) {
+                            "action threw ${e::class.simpleName}: ${e.message}"
+                        }
                     }
                 }
+                if (blocked == null) order.note(action, before.treeText)
 
                 // ---- verify
                 var changed = false
@@ -457,6 +478,7 @@ class AgentLoop(
                         settledOk = true
                         afterHash = after.hash
                         afterPackage = after.packageName
+                        order.refresh(after.treeText)
                         // P1-4: hash, package AND activity each prove an effect; the line
                         // diff then says which node changed (node-level feedback).
                         changed = after.hash != before.hash ||
@@ -516,7 +538,7 @@ class AgentLoop(
                     policyDecision = if (config.dryRun) "dry-run" else runner.lastPolicyDecision(),
                     relevance = stepRelevance,
                     contextContractTokens = stepContractTokens,
-                    executionStarted = !config.dryRun,
+                    executionStarted = !config.dryRun && blocked == null,
                     settled = settledOk,
                     verified = changed,
                     retryOf = priorIndex,
@@ -610,9 +632,14 @@ class AgentLoop(
         return lines
     }
 
-    private fun finish(outcome: RunOutcome): RunOutcome {
-        val lastVerified = steps.lastOrNull { it.executionStarted }?.verified
+    private fun finish(outcome: RunOutcome, forceUnverified: Boolean = false): RunOutcome {
+        val lastVerified = if (forceUnverified) {
+            false
+        } else {
+            steps.lastOrNull { it.executionStarted }?.verified
+        }
         val status = statusForOutcome(outcome, lastVerified)
+        TaskSlots.release(config.runId.ifBlank { "run-${startedAt.toString(16)}" })
         update { it.copy(status = status, outcome = outcome, steps = steps.toList()) }
         return outcome
     }
@@ -620,6 +647,7 @@ class AgentLoop(
     private fun finishStopped(): RunOutcome {
         // A cancel with the STOP switch down is the user's decision; anything else is an
         // external interruption (service teardown) and must say so honestly.
+        TaskSlots.release(config.runId.ifBlank { "run-${startedAt.toString(16)}" })
         val status = if (options.stopRequested()) RunStatus.STOPPED else RunStatus.INTERRUPTED
         update {
             it.copy(

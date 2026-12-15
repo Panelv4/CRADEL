@@ -308,6 +308,7 @@ object AgentRuntime {
             runner = runner,
             config = LoopConfig(
                 task = task,
+                runId = runId,
                 maxSteps = settings.maxSteps,
                 maxRuntimeMs = settings.maxRuntimeMinutes * 60_000L,
                 dryRun = settings.dryRun,
