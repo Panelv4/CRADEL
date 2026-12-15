@@ -81,7 +81,7 @@ class DesktopGuiPanel(
         floatingOrb.setReducedMotion(reduced)
     }
     internal val devicesPanel = devices ?: DevicesPanel(null)
-    internal val lifePanel = LifePanel(settingsStore) { memoryDirOf(settingsStore.value) }
+    internal val lifePanel = LifePanel(settingsStore, memoryDir = { memoryDirOf(settingsStore.value) })
 
     internal val modelLabel = JLabel("no run yet")
     internal val statusLabel = JLabel("idle")
@@ -133,7 +133,7 @@ class DesktopGuiPanel(
             addTab("Activity", activityPanel)
             addTab("Suggestions", suggestionsPanel)
             addTab("Permissions", permissionsPanel)
-            addTab("Devices", this.devicesPanel)
+            addTab("Devices", devicesPanel)
             addTab("Life", lifePanel)
             addTab("Settings", settingsPanel)
         }

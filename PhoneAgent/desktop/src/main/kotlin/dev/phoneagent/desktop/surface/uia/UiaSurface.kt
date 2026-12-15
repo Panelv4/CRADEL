@@ -158,7 +158,8 @@ class UiaSurface internal constructor(
             val nodes: List<UiaNode>,
         )
 
-        internal fun parseObserve(raw: String): UiaSnapshot? = try {
+        internal fun parseObserve(raw: String): UiaSnapshot? {
+            return try {
             val root = json.parseToJsonElement(raw).jsonObject
             if (root["ok"]?.jsonPrimitive?.content == "false") return null
             val nodes = root["nodes"]?.jsonArray?.mapIndexedNotNull { index, el ->
@@ -188,6 +189,7 @@ class UiaSurface internal constructor(
             )
         } catch (_: Exception) {
             null
+        }
         }
 
         /** Same line grammar as UiTreeFormatter / CdpSurface. */
