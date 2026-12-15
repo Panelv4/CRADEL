@@ -17,6 +17,8 @@ enum class OrbState {
     COMPLETED,
     ERROR,
     PAUSED,
+    /** Mic is open — tap-to-talk only. Never a run phase. */
+    LISTENING,
 }
 
 /**

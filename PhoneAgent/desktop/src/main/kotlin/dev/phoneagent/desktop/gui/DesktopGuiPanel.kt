@@ -48,6 +48,7 @@ class DesktopGuiPanel(
     private val permissions: ContextPermissionRegistry = ContextPermissionRegistry(),
     suggestions: SuggestionSurfaceController? = null,
     devices: DevicesPanel? = null,
+    private val speech: DesktopSpeechClient = DesktopSpeech,
     onExecutePlan: (PreparedProposal) -> Unit = { proposal ->
         val task = buildString {
             append(proposal.summary)
@@ -66,11 +67,17 @@ class DesktopGuiPanel(
     private var lastErrorSeen: String? = null
 
     internal val orb = OrbPanel()
+    internal val floatingOrb = FloatingOrbWindow(
+        onTalk = { startVoice() },
+        onStop = { controller.stop() },
+        onHide = { settingsStore.update { it.copy(floatingOrb = false) } },
+    )
     internal val activityPanel = ActivityPanel()
     internal val suggestionsPanel = SuggestionsPanel(suggestions, onExecutePlan)
     internal val permissionsPanel = PermissionsPanel(permissions)
     internal val settingsPanel = SettingsPanel(settingsStore) { reduced ->
         orb.reducedMotion = reduced
+        floatingOrb.setReducedMotion(reduced)
     }
     internal val devicesPanel = devices ?: DevicesPanel(null)
 
@@ -79,14 +86,20 @@ class DesktopGuiPanel(
     internal val logArea = JTextArea()
     internal val taskField = JTextField()
     internal val runButton = JButton("Run")
+    internal val talkButton = JButton("Talk")
     internal val stopButton = JButton("Stop")
     internal val hud = LiveDriveHud { controller.stop() }
+    @Volatile private var voiceListening = false
+    @Volatile private var wakeArmed = false
     private var lastEscAt = 0L
     private val resumeTimer = Timer(500) { controller.setUserHasControl(false) }.apply {
         isRepeats = false
     }
     private val keyDispatcher = KeyEventDispatcher { e ->
-        if (e.id == KeyEvent.KEY_PRESSED && e.keyCode == KeyEvent.VK_ESCAPE) {
+        if (e.id == KeyEvent.KEY_PRESSED && e.isControlDown && e.keyCode == KeyEvent.VK_SPACE) {
+            startVoice()
+            true
+        } else if (e.id == KeyEvent.KEY_PRESSED && e.keyCode == KeyEvent.VK_ESCAPE) {
             val now = System.currentTimeMillis()
             if (now - lastEscAt <= 1_000L) {
                 controller.stop()
@@ -135,6 +148,8 @@ class DesktopGuiPanel(
         observeAll()
         refreshOrb()
         installLiveControls()
+        if (settingsStore.value.floatingOrb) floatingOrb.showOnDisplay()
+        syncWakeListen()
     }
 
     // ------------------------------------------------------------------ UI
@@ -147,6 +162,7 @@ class DesktopGuiPanel(
                 EmptyBorder(Theme.SpacingS, Theme.SpacingM, Theme.SpacingS, Theme.SpacingM),
             )
         }
+        orb.toolTipText = "Say “CRADEL” then your task. Microphone stays on while wake listening is enabled."
         header.add(orb, BorderLayout.WEST)
         val titles = JPanel(BorderLayout()).apply {
             background = Theme.Panel
@@ -205,8 +221,11 @@ class DesktopGuiPanel(
             background = Theme.Background
         }
         stylePrimaryButton(runButton)
+        styleQuietButton(talkButton)
         styleQuietButton(stopButton)
+        talkButton.toolTipText = "Push-to-talk fallback. Prefer: say “CRADEL” then your task. Ctrl+Space."
         stopButton.isEnabled = false
+        buttons.add(talkButton)
         buttons.add(runButton)
         buttons.add(stopButton)
         row.add(buttons, BorderLayout.EAST)
@@ -258,7 +277,40 @@ class DesktopGuiPanel(
     private fun wireActions() {
         runButton.addActionListener { submitTask() }
         taskField.addActionListener { submitTask() }
+        talkButton.addActionListener { startVoice() }
         stopButton.addActionListener { controller.stop() }
+    }
+
+    internal fun startVoice() {
+        if (voiceListening) return
+        if (!speech.isAvailable()) {
+            statusLabel.text = "Voice uses Windows Speech. On Windows, say “CRADEL” then your task — or use Talk / Ctrl+Space."
+            statusLabel.foreground = Theme.Warning
+            return
+        }
+        voiceListening = true
+        talkButton.text = "…"
+        talkButton.isEnabled = false
+        refreshOrb()
+        statusLabel.text = "listening — speak a task"
+        statusLabel.foreground = Theme.Warning
+        uiScope.launch {
+            val result = speech.listen()
+            SwingUtilities.invokeLater {
+                voiceListening = false
+                talkButton.text = "Talk"
+                talkButton.isEnabled = true
+                refreshOrb()
+                val text = result.text?.trim().orEmpty()
+                if (text.isNotEmpty()) {
+                    taskField.text = text
+                    submitTask()
+                } else {
+                    statusLabel.text = result.error ?: "No speech was recognised."
+                    statusLabel.foreground = Theme.TextMuted
+                }
+            }
+        }
     }
 
     internal fun submitTask(): Boolean {
@@ -325,6 +377,8 @@ class DesktopGuiPanel(
         }
         observe(settingsStore.flow) {
             modelLabel.text = it.modelLine()
+            if (it.floatingOrb) floatingOrb.showOnDisplay() else floatingOrb.hide()
+            syncWakeListen()
         }
         observe(controller.liveHighlight) { pair ->
             hud.setHighlight(pair?.let { "${it.first} ${it.second}".take(80) } ?: " ")
@@ -332,13 +386,19 @@ class DesktopGuiPanel(
     }
 
     private fun refreshOrb() {
-        orb.state = orbStateOf(controller.phase.value, controller.snapshot.value, controller.approval.value)
+        val state = if (voiceListening) {
+            OrbState.LISTENING
+        } else {
+            orbStateOf(controller.phase.value, controller.snapshot.value, controller.approval.value)
+        }
+        orb.state = state
+        floatingOrb.setOrbState(state)
     }
 
     private fun onPhase(phase: GuiPhase) {
         when (phase) {
             is GuiPhase.Idle -> {
-                statusLabel.text = "idle"
+                statusLabel.text = wakeStatusLine() ?: "idle"
                 statusLabel.foreground = Theme.TextMuted
                 runButton.isEnabled = true
                 runButton.text = "Run"
@@ -364,6 +424,16 @@ class DesktopGuiPanel(
                 runButton.text = "Run"
                 stopButton.isEnabled = false
                 hud.hide()
+                maybeSpeak(
+                    when (val o = phase.outcome) {
+                        is dev.phoneagent.agent.RunOutcome.Success -> "Done. ${o.summary}"
+                        is dev.phoneagent.agent.RunOutcome.Failed -> "Failed. ${o.reason}"
+                        is dev.phoneagent.agent.RunOutcome.TimedOut -> "Timed out. ${o.reason}"
+                        is dev.phoneagent.agent.RunOutcome.Aborted -> "Stopped. ${o.reason}"
+                        is dev.phoneagent.agent.RunOutcome.NeedsInput -> "Need your input. ${o.question}"
+                        dev.phoneagent.agent.RunOutcome.StoppedByUser -> "Stopped."
+                    },
+                )
             }
             is GuiPhase.Failed -> {
                 statusLabel.text = "error — ${phase.message}"
@@ -372,6 +442,7 @@ class DesktopGuiPanel(
                 runButton.text = "Run"
                 stopButton.isEnabled = false
                 hud.hide()
+                maybeSpeak("Error. ${phase.message}")
             }
         }
     }
@@ -433,10 +504,46 @@ class DesktopGuiPanel(
         logArea.caretPosition = doc.length
     }
 
+    private fun maybeSpeak(text: String) {
+        if (!settingsStore.value.speakResults) return
+        uiScope.launch { speech.speak(text) }
+    }
+
+    private fun wakeStatusLine(): String? =
+        if (wakeArmed) "Say “CRADEL” then your task — microphone is on" else null
+
+    private fun syncWakeListen() {
+        if (settingsStore.value.wakeWord && speech.isAvailable()) {
+            wakeArmed = speech.startWakeListen { raw ->
+                val cmd = WakeCommandParser.parse(raw) ?: return@startWakeListen
+                SwingUtilities.invokeLater { onWakeCommand(cmd) }
+            }
+        } else {
+            speech.stopWakeListen()
+            wakeArmed = false
+        }
+        if (controller.phase.value is GuiPhase.Idle && !voiceListening) {
+            statusLabel.text = wakeStatusLine() ?: "idle"
+            statusLabel.foreground = Theme.TextMuted
+        }
+    }
+
+    internal fun onWakeCommand(cmd: String) {
+        if (cmd.isBlank()) return
+        taskField.text = cmd
+        submitTask()
+    }
+
     fun shutdown() {
+        speech.stopWakeListen()
+        wakeArmed = false
         suggestionsPanel.shutdown()
         devicesPanel.shutdown()
         hud.hide()
+        floatingOrb.hide()
+        voiceListening = false
+        talkButton.text = "Talk"
+        talkButton.isEnabled = true
         resumeTimer.stop()
         runCatching {
             KeyboardFocusManager.getCurrentKeyboardFocusManager()

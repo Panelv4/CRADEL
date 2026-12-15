@@ -10,6 +10,7 @@ import dev.phoneagent.desktop.DesktopAudit
 import dev.phoneagent.desktop.DesktopSurface
 import dev.phoneagent.desktop.StubSurface
 import dev.phoneagent.desktop.surface.cdp.CdpSurface
+import dev.phoneagent.desktop.surface.uia.UiaSurface
 import dev.phoneagent.llm.LlmBackend
 import dev.phoneagent.llm.createBackend
 import dev.phoneagent.policy.ActionDecision
@@ -70,7 +71,11 @@ class AgentRunController(
         )
     },
     private val surfaceFactory: (GuiRunSettings) -> DesktopSurface = { s ->
-        if (s.surface == "cdp") CdpSurface(s.cdpUrl) else StubSurface()
+        when (s.surface.lowercase()) {
+            "cdp" -> CdpSurface(s.cdpUrl)
+            "uia", "win", "windows" -> UiaSurface()
+            else -> StubSurface()
+        }
     },
     private val gate: PolicyGate = AppPolicyEngine,
 ) {
@@ -158,6 +163,7 @@ class AgentRunController(
         var backend: LlmBackend? = null
         var runner: GuardedActionRunner? = null
         var loop: AgentLoop? = null
+        var surface: DesktopSurface? = null
         var pendingDecision: ActionDecision = ActionDecision.Allow
         var pendingExplain: String? = null
         try {
@@ -168,7 +174,7 @@ class AgentRunController(
             backend = backendFactory(s)
             // Same defaults the CLI applies at run start.
             AppPolicyEngine.configure(PolicyEngine.PolicyConfig())
-            val surface = surfaceFactory(s)
+            surface = surfaceFactory(s)
 
             runner = GuardedActionRunner(
                 gate = gate,
@@ -186,8 +192,8 @@ class AgentRunController(
                         _approval.value = null
                     }
                 },
-                execute = { action -> surface.execute(action) },
-                currentObservation = { surface.lastObservation },
+                execute = { action -> surface!!.execute(action) },
+                currentObservation = { surface!!.lastObservation },
                 onDecision = { action, decision ->
                     pendingDecision = decision
                     pendingExplain = PolicyExplainer.toJson(action, decision)
@@ -198,7 +204,7 @@ class AgentRunController(
 
             loop = AgentLoop(
                 backend = backend,
-                observer = surface,
+                observer = surface!!,
                 runner = runner,
                 config = LoopConfig(
                     task = task,
@@ -274,6 +280,7 @@ class AgentRunController(
             log(ActivityEvent.Kind.ERROR, "run failed: $msg")
             _phase.value = GuiPhase.Failed(msg)
         } finally {
+            runCatching { surface?.close() }
             _approval.value = null
         }
     }

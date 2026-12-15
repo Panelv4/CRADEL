@@ -34,9 +34,12 @@ class SettingsPanel(
     internal val maxSteps = JSpinner(SpinnerNumberModel(30, 1, 200, 1))
     internal val actionSpeed = JComboBox(ActionSpeed.entries.toTypedArray())
     internal val dryRun = JCheckBox("Dry run (plan only — no actions executed)")
-    internal val surface = JComboBox(arrayOf("stub", "cdp"))
+    internal val surface = JComboBox(arrayOf("stub", "cdp", "uia"))
     internal val cdpUrl = JTextField()
     internal val reducedMotion = JCheckBox("Reduced motion (static orb)")
+    internal val floatingOrb = JCheckBox("Floating orb (always on top)")
+    internal val speakResults = JCheckBox("Speak run results (Windows Speech)")
+    internal val wakeWord = JCheckBox("Listen for “CRADEL …” (Windows — microphone stays on)")
     internal val applyButton = JButton("Apply")
 
     init {
@@ -73,6 +76,15 @@ class SettingsPanel(
         reducedMotion.foreground = Theme.Text
         reducedMotion.background = Theme.Panel
         reducedMotion.font = Theme.smallFont()
+        floatingOrb.foreground = Theme.Text
+        floatingOrb.background = Theme.Panel
+        floatingOrb.font = Theme.smallFont()
+        speakResults.foreground = Theme.Text
+        speakResults.background = Theme.Panel
+        speakResults.font = Theme.smallFont()
+        wakeWord.foreground = Theme.Text
+        wakeWord.background = Theme.Panel
+        wakeWord.font = Theme.smallFont()
         form.add(
             dryRun,
             GridBagConstraints().apply {
@@ -88,6 +100,30 @@ class SettingsPanel(
                 insets = Insets(4, 4, 4, 4)
             },
         )
+        row++
+        form.add(
+            floatingOrb,
+            GridBagConstraints().apply {
+                gridx = 0; gridy = row; gridwidth = 2; anchor = GridBagConstraints.WEST
+                insets = Insets(4, 4, 4, 4)
+            },
+        )
+        row++
+        form.add(
+            speakResults,
+            GridBagConstraints().apply {
+                gridx = 0; gridy = row; gridwidth = 2; anchor = GridBagConstraints.WEST
+                insets = Insets(4, 4, 4, 4)
+            },
+        )
+        row++
+        form.add(
+            wakeWord,
+            GridBagConstraints().apply {
+                gridx = 0; gridy = row; gridwidth = 2; anchor = GridBagConstraints.WEST
+                insets = Insets(4, 4, 4, 4)
+            },
+        )
 
         applyButton.font = Theme.headingFont()
         applyButton.foreground = Theme.Background
@@ -95,10 +131,14 @@ class SettingsPanel(
         applyButton.isFocusPainted = false
         applyButton.addActionListener { apply() }
         reducedMotion.addActionListener { onReducedMotion(reducedMotion.isSelected) }
+        floatingOrb.addActionListener { store.update { it.copy(floatingOrb = floatingOrb.isSelected) } }
+        speakResults.addActionListener { store.update { it.copy(speakResults = speakResults.isSelected) } }
+        wakeWord.addActionListener { store.update { it.copy(wakeWord = wakeWord.isSelected) } }
 
         val note = JLabel(
             "<html>Keys stay in memory for this session. They are never written to disk " +
-                "or printed in the activity log.</html>",
+                "or printed in the activity log. Surface <b>uia</b> is Windows UI Automation " +
+                "(tree-first native apps). <b>cdp</b> is Chromium. <b>stub</b> records only.</html>",
         ).apply {
             foreground = Theme.TextDim
             font = Theme.smallFont()
@@ -120,6 +160,9 @@ class SettingsPanel(
         dryRun.isSelected = s.dryRun
         surface.selectedItem = s.surface
         cdpUrl.text = s.cdpUrl
+        floatingOrb.isSelected = s.floatingOrb
+        speakResults.isSelected = s.speakResults
+        wakeWord.isSelected = s.wakeWord
     }
 
     internal fun apply() {
@@ -137,6 +180,9 @@ class SettingsPanel(
                 dryRun = dryRun.isSelected,
                 surface = surface.selectedItem as String,
                 cdpUrl = cdpUrl.text.trim().ifBlank { it.cdpUrl },
+                floatingOrb = floatingOrb.isSelected,
+                speakResults = speakResults.isSelected,
+                wakeWord = wakeWord.isSelected,
             )
         }
     }

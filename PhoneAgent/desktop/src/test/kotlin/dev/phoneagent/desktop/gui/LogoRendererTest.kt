@@ -88,6 +88,7 @@ class LogoRendererTest {
             "orb-state-completed.png",
             "orb-state-error.png",
             "orb-state-paused.png",
+            "orb-state-listening.png",
             "gui-shell-idle.png",
         )
         for (name in required) {

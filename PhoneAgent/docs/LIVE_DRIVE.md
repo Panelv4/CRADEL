@@ -18,6 +18,8 @@ did.
 | Esc Esc / STOP | Esc twice (desktop) + existing STOP overlay |
 | On-screen status / annotations | Live HUD + highlight of the node about to be used |
 | Deliberate / Balanced / Fast cursor | Settings → Action speed |
+| Voice / floating orb | Desktop: always-on-top orb. Say **“CRADEL do …”** (Hey Google style). Mic stays on while wake listening is enabled. Talk / Ctrl+Space is fallback. Windows Speech only. |
+| Native desktop control | **UI Automation** tree (`--surface uia`, GUI default on Windows). Foreground window, same `n0 Button "Save"` grammar. No screenshot loop. |
 
 ## What we did not fake
 
@@ -26,19 +28,28 @@ did.
 - No 300 clicks/minute claim. Fastest is *our* loop with waits at zero; the
   model and the app still set the floor.
 - Overlay drawings on *other* Windows apps would need JNI; the HUD is CRADEL's
-  own always-on-top strip.
+  own always-on-top strip. Native **clicks** go through UI Automation (Invoke /
+  clickable point), not through a video model.
 
 ## How to use it
 
-Desktop: Settings → Action speed = Fast (default) or Fastest. Run a task.
-While it runs, type a correction and press **Steer**. Move the mouse to take
-the pointer back; pause, then the agent continues. Esc Esc stops.
+Desktop: Settings → Surface = **uia** (default on Windows) and Action speed =
+Fast or Fastest. Say **“CRADEL do open notepad”** — no tap. While it runs,
+type a correction and press **Steer**. Move the mouse to take the pointer
+back; pause, then the agent continues. Esc Esc stops.
+
+Voice (Windows): wake word **CRADEL** (then your task). The microphone stays
+on while Settings → “Listen for CRADEL” is checked (default). Background
+speech without the wake word is ignored. **Talk** / Ctrl+Space is push-to-talk
+fallback. Linux/mac never open the mic. Settings can hide the orb, mute
+spoken results, or turn the wake word off.
 
 Android: Settings → Observation card → Action speed chips. Overlay STOP
 unchanged; touching the screen pauses the agent briefly.
 
 ## Tests
 
-`SpeculativeStartTest`, `ActionSpeedTest`, and two `AgentLoopTest` cases
-(speculative tap skips the model; live directive lands in the prompt).
+`SpeculativeStartTest`, `ActionSpeedTest`, two `AgentLoopTest` cases
+(speculative tap skips the model; live directive lands in the prompt),
+`DesktopSpeechTest`, `DesktopVoiceTest`, `WakeCommandParserTest`, and `UiaSurfaceTest`.
 This sandbox may not have a JDK — do not treat this file as a green CI run.

@@ -85,6 +85,7 @@ class Phase2PanelsTest {
         try {
             assertEquals("idle", panel.statusLabel.text)
             assertEquals(OrbState.IDLE, panel.orb.state)
+            assertEquals("Talk", panel.talkButton.text)
             assertFalse(panel.submitTask())
         } finally {
             panel.shutdown()

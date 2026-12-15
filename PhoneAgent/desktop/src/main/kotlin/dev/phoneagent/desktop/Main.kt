@@ -20,6 +20,7 @@ import dev.phoneagent.desktop.proactive.buildPipeline
 import dev.phoneagent.desktop.suggest.SuggestionRepl
 import dev.phoneagent.desktop.suggest.SuggestionSurfaceController
 import dev.phoneagent.desktop.surface.cdp.CdpSurface
+import dev.phoneagent.desktop.surface.uia.UiaSurface
 import dev.phoneagent.llm.ProviderProtocol
 import dev.phoneagent.llm.createBackend
 import dev.phoneagent.policy.ActionDecision
@@ -54,7 +55,7 @@ data class CliConfig(
     val approveAll: Boolean,
     val auditDir: String,
     val help: Boolean,
-    /** "stub" (Phase B default) or "cdp" (Phase C browser surface). */
+    /** "stub" (CI default), "cdp" (Chromium), or "uia" (Windows UI Automation). */
     val surface: String = "stub",
     /** DevTools HTTP endpoint for --surface cdp. */
     val cdpUrl: String = "http://localhost:9222",
@@ -78,7 +79,7 @@ Options:
   --api-key <k>         API key; falls back to env CRADEL_API_KEY
   --max-steps <n>       loop step budget           (default: 30)
   --audit-dir <path>    audit JSONL output dir     (default: ./audit)
-  --surface <s>         stub | cdp                 (default: stub)
+  --surface <s>         stub | cdp | uia           (default: stub)
   --cdp-url <url>       DevTools endpoint for --surface cdp
                         (default: http://localhost:9222)
   --dry-run             plan only — the loop never executes actions
@@ -92,7 +93,8 @@ Options:
   -h, --help            this text
 
 Surface: stub records actions without executing them; cdp observes and drives
-one Chromium page started with --remote-debugging-port=9222.
+one Chromium page started with --remote-debugging-port=9222; uia is the
+Windows UI Automation tree (native apps, tree-first, no screenshots).
 Approvals without --approve-all prompt on stdin.
 Exit codes: 0 ok · 1 failed · 2 usage · 3 needs input · 130 stopped."""
 
@@ -132,8 +134,9 @@ Exit codes: 0 ok · 1 failed · 2 usage · 3 needs input · 130 stopped."""
                     ?: throw IllegalArgumentException("--max-steps needs a number")
                 "--audit-dir" -> auditDir = value()
                 "--surface" -> when (val s = value().lowercase()) {
-                    "stub", "cdp" -> surface = s
-                    else -> throw IllegalArgumentException("unknown surface '$s' (stub | cdp)")
+                    "stub", "cdp", "uia", "win", "windows" ->
+                        surface = if (s == "win" || s == "windows") "uia" else s
+                    else -> throw IllegalArgumentException("unknown surface '$s' (stub | cdp | uia)")
                 }
                 "--cdp-url" -> cdpUrl = value()
                 "--suggest" -> suggest = true
@@ -226,6 +229,7 @@ internal suspend fun execute(cfg: CliConfig): Int {
 
     val surface: DesktopSurface = when (cfg.surface) {
         "cdp" -> CdpSurface(cfg.cdpUrl)
+        "uia" -> UiaSurface()
         else -> StubSurface()
     }
     var pendingDecision: ActionDecision = ActionDecision.Allow
@@ -252,17 +256,29 @@ internal suspend fun execute(cfg: CliConfig): Int {
             maxSteps = cfg.maxSteps,
             dryRun = cfg.dryRun,
         ),
+        options = dev.phoneagent.agent.AgentLoopOptions(
+            speed = dev.phoneagent.agent.ActionSpeed.DEFAULT,
+            enableSpeculative = cfg.surface != "stub",
+        ),
     )
 
     println("CRADEL desktop — run $runId")
     println("  task:     ${cfg.task}")
     println("  endpoint: ${cfg.endpoint} (${cfg.protocol}, model=${cfg.model})")
     println(
-        "  surface:  ${cfg.surface}" +
-            if (cfg.surface == "stub") " — actions are recorded, not executed" else " — browser via CDP",
+        "  surface:  ${cfg.surface}" + when (cfg.surface) {
+            "stub" -> " — actions are recorded, not executed"
+            "cdp" -> " — browser via CDP"
+            "uia" -> " — Windows UI Automation (tree-first)"
+            else -> ""
+        },
     )
 
-    val outcome = loop.run()
+    val outcome = try {
+        loop.run()
+    } finally {
+        surface.close()
+    }
     val snapshot = loop.state.value
 
     // Post-run audit assembly — mirrors AgentRuntime's block field-for-field.

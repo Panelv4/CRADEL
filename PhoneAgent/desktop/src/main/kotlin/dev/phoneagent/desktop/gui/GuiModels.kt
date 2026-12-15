@@ -25,6 +25,12 @@ data class GuiRunSettings(
     val cdpUrl: String = "http://localhost:9222",
     val auditDir: String = "audit",
     val actionSpeed: dev.phoneagent.agent.ActionSpeed = dev.phoneagent.agent.ActionSpeed.DEFAULT,
+    /** Always-on-top orb (status mascot; wake word starts work). */
+    val floatingOrb: Boolean = true,
+    /** Speak the run outcome through Windows SAPI. */
+    val speakResults: Boolean = true,
+    /** Hey-Google-style: mic stays on and “CRADEL …” starts a task. */
+    val wakeWord: Boolean = true,
 ) {
     /** One-line model/backend descriptor for the header — never includes the key. */
     fun modelLine(): String = "${protocol.name.lowercase()} · $model · $endpoint"

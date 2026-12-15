@@ -83,6 +83,7 @@ class OrbPanel : JPanel() {
             OrbState.COMPLETED -> 0.018
             OrbState.ERROR -> 0.004
             OrbState.PAUSED -> 0.003
+            OrbState.LISTENING -> 0.07
         }
         angle += speed
         pulse += when (state) {
@@ -90,6 +91,7 @@ class OrbPanel : JPanel() {
             OrbState.WORKING -> 0.11
             OrbState.AWAITING_APPROVAL -> 0.045
             OrbState.COMPLETED -> 0.06
+            OrbState.LISTENING -> 0.16
             else -> 0.02
         }
         if (angle > Math.PI * 2) angle -= Math.PI * 2

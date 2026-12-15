@@ -36,6 +36,7 @@ object LogoRenderer {
         OrbState.COMPLETED -> Theme.Success
         OrbState.ERROR -> Theme.Danger
         OrbState.PAUSED -> Theme.TextDim
+        OrbState.LISTENING -> Theme.Warning
     }
 
     fun hex(c: Color): String = "#%02X%02X%02X".format(c.red, c.green, c.blue)
