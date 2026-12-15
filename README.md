@@ -21,7 +21,194 @@ No telemetry. Apache-2.0. Android APK + Windows desktop.
 
 ---
 
-## What it does
+## 2. How the Agent Works
+
+CRADEL uses an observe–reason–act–verify execution loop.
+
+Rather than generating a complete sequence of blind actions and executing them without checking the environment, the agent works incrementally.
+
+Each action is informed by the most recent observation.
+
+### Agent execution lifecycle
+
+```mermaid
+flowchart TD
+    A([User gives a task]) --> B[Understand task]
+    B --> C[Observe current interface]
+    C --> D[Build structured observation]
+    D --> E[Send task and observation to model]
+    E --> F[Receive structured action]
+    F --> G[Validate action]
+    G --> H[Evaluate execution policy]
+    H --> I{Decision}
+    I -->|Allow| J[Execute action]
+    I -->|Approval required| K[Request user approval]
+    K -->|Approved| J
+    K -->|Denied| L[Record denial]
+    I -->|Denied| L
+    J --> M[Observe interface again]
+    M --> N[Verify result]
+    N --> O{Task completed?}
+    O -->|No| C
+    O -->|Yes| P[Report outcome]
+    L --> Q[Continue, request input or stop]
+    Q --> C
+    P --> R([End])
+```
+
+### Step-by-step execution
+
+**1. Task understanding**
+
+The user describes the intended outcome in natural language. CRADEL routes an explicit device task into its agent execution system.
+
+**2. Environment observation**
+
+The platform adapter observes the current interface.
+
+On Android, CRADEL can use the Accessibility API to construct a structured representation of visible interface elements, including their labels, types, bounds, and available interaction properties.
+
+The Android implementation also supports a vision-based observation path using screenshots.
+
+**3. Model reasoning**
+
+The task and current observation are provided to the configured language model.
+
+The model determines an appropriate next action and returns a structured response based on CRADEL's action schema.
+
+**4. Action interpretation**
+
+The response is parsed and validated. Invalid, incomplete, or unsupported actions are not treated as executable instructions.
+
+**5. Action execution**
+
+The validated action passes through the execution and policy layers before the platform adapter performs the operation.
+
+**6. Result verification**
+
+CRADEL observes the interface again. The new observation is compared with the previous state to determine whether a meaningful change occurred.
+
+**7. Next step or completion**
+
+The updated environment becomes the input for the next reasoning step. The agent continues until it completes the task, reaches a terminal result, needs user input, or encounters a condition that requires stopping.
+
+This incremental approach allows CRADEL to react to changing interfaces rather than relying entirely on assumptions made before execution.
+
+---
+
+## 3. Android: Primary Device Agent
+
+The Android implementation is CRADEL's primary and most developed device-interaction experience.
+
+It is built using Kotlin, Jetpack Compose, and Android's Accessibility API.
+
+Unlike a standalone chatbot, the Android application connects the conversational interface to an agent runtime capable of interacting with supported applications on the device.
+
+### Android capabilities
+
+**Interface observation**
+
+- Accessibility-tree inspection.
+- Structured representation of visible UI elements.
+- Element labels, bounds, and interaction properties.
+- Node-based element identification.
+- Bounded interface-tree traversal.
+- Optional screenshot-based visual observation.
+
+**Device interaction**
+
+- Tap an identified interface element.
+- Perform coordinate-based taps where supported.
+- Swipe and scroll.
+- Enter text into permitted fields.
+- Navigate using supported Android system actions.
+- Open installed applications.
+- Open supported URLs.
+- Wait for interface transitions.
+- Request a fresh screenshot observation.
+- Perform supported read-only file inspection.
+
+The actual available actions depend on the platform adapter and the permissions granted to CRADEL.
+
+### Supported action vocabulary
+
+The shared action contract defines a structured vocabulary that includes:
+
+| Action | Purpose |
+|---|---|
+| `tap_node` | Interact with an identified interface element. |
+| `tap` | Perform a coordinate-based tap. |
+| `swipe` | Perform a directional gesture. |
+| `scroll` | Scroll an interface or selected element. |
+| `type_text` | Enter permitted text. |
+| `press` | Perform a supported navigation or system action. |
+| `open_app` | Launch an application on supported platforms. |
+| `open_url` | Navigate to an HTTP or HTTPS URL. |
+| `wait` | Wait for an interface transition. |
+| `request_screenshot` | Request a fresh visual observation. |
+| `read_file` | Perform supported read-only file inspection. |
+| `ask_user` | Request additional information from the user. |
+| `done` | Return a successful terminal result. |
+| `fail` | Return a failed terminal result. |
+
+Not every action is available on every platform. The adapter and capability checks determine what can actually be executed.
+
+### Conversational agent interface
+
+CRADEL's Android application includes a conversational assistant interface.
+
+Users can communicate with the agent, ask ordinary questions, or provide device tasks within the same conversation experience.
+
+Explicit task instructions can be routed into the agent loop rather than being treated as ordinary chat messages.
+
+The application also includes:
+
+- Persistent local conversation data.
+- Active task visibility.
+- Run-state information.
+- A task stop control.
+- Optional voice input.
+- Voice responses using the system speech engine.
+- Optional floating CRADEL interface.
+- Task templates for common starting workflows.
+
+Voice recognition uses the installed system recognizer. Depending on the recognizer, audio processing may involve a cloud service.
+
+### Android application details
+
+| Property | Value |
+|---|---|
+| Language | Kotlin |
+| UI framework | Jetpack Compose |
+| Device interaction | Android Accessibility API |
+| Minimum SDK | 30 |
+| Compile SDK | 34 |
+| Target SDK | 34 |
+| Java target | 17 |
+| Application package | `dev.phoneagent` |
+| Build system | Gradle |
+
+---
+
+## 4. Desktop: Experimental Browser Agent
+
+CRADEL's desktop implementation extends the agent architecture beyond Android.
+
+It is built using Kotlin/JVM and reuses the extracted Kotlin agent core.
+
+The current desktop implementation provides a headless command-line interface rather than a complete graphical desktop application.
+
+It supports two execution surfaces:
+
+**Stub surface**
+
+The stub surface is useful for development and testing. It records proposed actions without controlling a real browser.
+
+**Chromium CDP surface**
+
+The experimental Chromium surface connects to a Chromium page through the Chrome DevTools Protocol.
+
+It can observe a page and perform supported browser interactions.
 
 ### Desktop (0.2.0)
 
@@ -42,16 +229,19 @@ Same daily-life contract as desktop, on a **tap-to-talk** orb (the microphone is
 
 You can also type a goal — *"open Settings and turn on Wi-Fi"*. The app:
 
-1. **Observes** the screen: a compact accessibility tree (text-only mode) or a downscaled,
-   numbered screenshot (vision mode).
-2. **Asks your model** for exactly one JSON action per step.
-3. **Checks policy** before anything happens: allow, ask you, or refuse.
-4. **Acts** (tap a node, type, swipe, press, open an app) and **verifies** the screen changed.
-5. Repeats until done, out of steps, or you press **STOP**.
+- Inspecting visible interface labels and element bounds.
+- Identifying interactive elements.
+- Clicking identified elements.
+- Entering text into an active editable field.
+- Scrolling.
+- Navigating back.
+- Pressing Enter.
+- Opening URLs.
+- Producing structured agent execution logs.
 
-You can watch every step, and every step is written to a local audit log.
+The browser observation deliberately avoids collecting input values, full page text content, or screenshots through this surface.
 
-### Assistant cockpit
+### Desktop CLI
 
 The app opens to a conversational assistant instead of a task-only form. Say hello, ask a question,
 or give it a clear phone task in the same thread. The assistant routes ordinary conversation to a
@@ -63,96 +253,187 @@ task remains visible with a stop control while you continue chatting; chat does 
 it. Setup also offers an opt-in floating CRADEL orb that stays above other apps while its foreground
 notification is active. Tap it to speak; the microphone is never left listening in the background.
 
-Routing is deterministic where it matters: a message starting with **`task:`** is always sent to
-the agent loop (the remainder is the task verbatim), whatever the model classified it as. Profile
-and memory goals — *"learn about me"*, *"set up my profile"* — are answered locally by the built-in
-profile flow instead of chat or a scrape. When the agent needs an answer from you, the run shows
-**Waiting for you** with the question, never a failure.
+```bash
+./gradlew :desktop:run --args="--help"
+```
+
+The CLI supports:
+
+| Option | Purpose |
+|---|---|
+| `--task` | User task to execute. |
+| `--endpoint` | Model API endpoint. |
+| `--model` | Model name. |
+| `--protocol` | `openai` or `gemini`. |
+| `--api-key` | Optional model API key. |
+| `--max-steps` | Maximum agent steps. |
+| `--audit-dir` | Output directory for audit logs. |
+| `--surface` | `stub` or `cdp`. |
+| `--cdp-url` | Chromium DevTools endpoint. |
+| `--dry-run` | Execute without performing actions. |
+| `--approve-all` | Automatic policy approvals for scripted or CI use only. |
+
+### Example desktop invocation
+
+After starting Chromium with remote debugging enabled on a local interface, run:
+
+```bash
+./gradlew :desktop:run --args='--task "Summarise the open page" --endpoint "http://127.0.0.1:11434/v1" --model "your-model" --surface cdp --cdp-url "http://127.0.0.1:9222"'
+```
+
+For a hosted provider, configure the appropriate endpoint and credentials:
+
+```bash
+export CRADEL_API_KEY="your-api-key"
+```
+
+On Windows PowerShell:
+
+```powershell
+$env:CRADEL_API_KEY = "your-api-key"
+```
+
+The CLI requests approval through standard input by default when an action requires authorization.
+
+`--approve-all` should be reserved for controlled automated testing, not ordinary interactive use.
+
+**Important:** Use a separate browser profile for CDP experiments. Keep the remote debugging endpoint restricted to loopback and avoid attaching CRADEL to a browser profile containing personal sessions or sensitive data.
+
+The desktop implementation is experimental. Its current scope is browser automation through Chromium, not unrestricted control of every desktop application.
 
 ---
 
-## Install and build from your phone (no PC)
+## 5. iOS: CRADELKit and Native Application
 
-### 1. Put the code on GitHub
+CRADEL also includes an iOS implementation built around Swift, SwiftUI, and a separate package called CRADELKit.
 
-Unzip the release zip and upload the **contents of the `PhoneAgent/` folder** to the root of a new
-repo (browser → *Add file → Upload files*, or a mobile git client).
+The goal is to bring the same broad agent execution architecture to iOS while using the capabilities that Apple's platform actually provides.
 
-These must sit at the repo root: `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties`,
-`gradlew`, `gradle/`, `app/`, `.github/workflows/build.yml`.
+CRADELKit contains the Swift implementation of the agent's core logic, including:
 
-### 2. Let Actions build it
+- Agent execution loop.
+- Prompt construction.
+- Structured action parsing.
+- Policy evaluation.
+- Approval coordination.
+- STOP and cancellation handling.
+- Model backend integration.
+- Loop detection.
+- Audit logging.
+- Session management.
 
-**Actions → Build debug APK → latest run.** First run ~4–7 min; later runs ~1–2 min (cached).
+The iOS application includes a SwiftUI interface with Chat, Run, Settings, and an in-app browser surface.
 
-### 3. Install
+### Current iOS interaction scope
 
-Run → **Artifacts** → `PhoneAgent-debug-apk` → extract → tap the `.apk` → allow *Install unknown
-apps* when asked.
+The iOS implementation currently operates within CRADEL's own in-app browser using WKWebView.
 
-Each Actions run generates a fresh debug keystore, so installing over an older build may require
-uninstalling first (which clears settings). See *Stable signature* if that becomes annoying.
+It supports an agent workflow that can observe the browser's DOM-based interface, reason about the page, interact with supported elements, and verify the resulting state.
 
-### 4. First run on realme UI / Android 14
+It does **not** provide unrestricted cross-application iPhone control.
 
-Order matters:
+### Platform constraints
 
-1. **App info → ⋮ → Allow restricted settings** — required for sideloaded apps before accessibility
-   can be enabled. This menu only exists for non-Play installs.
-2. **Setup tab → Accessibility service** → enable. The card turns green only when the service is
-   actually *bound*, not merely toggled on.
-3. **Notifications** and **Display over other apps** (the floating STOP needs the overlay).
-4. **Battery exemption**, then *Battery → No restrictions* and *Autostart* for **PhoneAgent** and
-   **Termux**, and lock both in Recents.
-5. Start llama.cpp in Termux → **Setup → Test connection**.
+CRADEL's iOS implementation deliberately uses supported Apple frameworks.
+
+It does not rely on:
+
+- Private APIs.
+- Cross-application UI injection.
+- Hidden screen capture.
+- Unapproved background execution.
+- Unrestricted system-wide accessibility control.
+
+The iOS implementation is a prototype and should not be interpreted as having the same interaction capabilities as Android.
+
+Physical-device validation remains outstanding.
 
 ---
 
-## Running the model locally (Termux + llama.cpp)
+## 6. Model Provider Architecture
 
-Settings has a **local model** section that generates these commands for your port, with copy
-buttons:
+CRADEL separates its agent execution system from the language model that provides reasoning.
+
+This architecture allows the project to experiment with different models and model providers without tying device interaction to a single provider.
+
+The Android implementation supports:
+
+- OpenAI-compatible APIs.
+- Google Gemini integration.
+- Compatible local model endpoints.
+- llama.cpp through Termux.
+
+The desktop implementation includes OpenAI-compatible and Gemini protocol selection.
+
+The iOS implementation currently includes an OpenAI-compatible backend, with additional providers remaining part of the development roadmap.
+
+### Local model integration on Android
+
+CRADEL can connect to a local inference server running on the same Android device through Termux and llama.cpp.
+
+This allows users to experiment with local language models without requiring every model request to go to an external provider.
+
+Example Termux setup:
 
 ```bash
 pkg update && pkg install llama-cpp termux-api -y
+
 termux-wake-lock
-llama-server -m /sdcard/Download/model.gguf --host 127.0.0.1 --port 8080 -c 4096 -t 4 --jinja
-curl -s http://127.0.0.1:8080/v1/models     # verify
+
+llama-server \
+  -m /sdcard/Download/model.gguf \
+  --host 127.0.0.1 \
+  --port 8080 \
+  -c 4096 \
+  -t 4 \
+  --jinja
 ```
 
-Then **Settings → Fetch model list** → tap *use*.
-
-`--host 127.0.0.1` keeps the server off your Wi-Fi. Termux and PhoneAgent share the loopback
-interface, so nothing is exposed to the network. A unit test asserts the generated command never
-emits `0.0.0.0`.
-
-**Vision** additionally needs a projector:
+Verify the local model endpoint:
 
 ```bash
-llama-server -m model.gguf --mmproj mmproj.gguf --host 127.0.0.1 --port 8080 -c 4096 -t 4
+curl -s http://127.0.0.1:8080/v1/models
 ```
 
-### Which model (8 GB phone)
+Then configure the endpoint in CRADEL's settings and test the connection.
 
-| Model | Size | Verdict |
-|---|---|---|
-| Qwen2.5-3B-Instruct Q4_K_M | ~2.0 GB | **Recommended.** Reliable JSON, 8–20 tok/s |
-| Llama-3.2-3B-Instruct Q4_K_M | ~2.0 GB | Good alternative |
-| Qwen2.5-1.5B-Instruct Q4_K_M | ~1.0 GB | Fast, loses multi-step plans |
-| Qwen2.5-7B-Instruct Q4_K_M | ~4.5 GB | Most accurate, usually too slow |
+For visual models, llama.cpp may also require a compatible multimodal projector:
 
-Rule of thumb: weights + ~30% for context must fit in free RAM. Settings shows your **measured**
-tok/s and whether it is fast / workable / slow / unusable — sustained inference heats the SoC and
-the governor throttles, so later steps genuinely are slower.
+```bash
+llama-server \
+  -m model.gguf \
+  --mmproj mmproj.gguf \
+  --host 127.0.0.1 \
+  --port 8080 \
+  -c 4096 \
+  -t 4
+```
+
+The exact model, context size, and runtime configuration depend on the device's available memory and processing capacity.
+
+### Local versus hosted inference
+
+CRADEL does not require a CRADEL-operated cloud service to run its agent loop.
+
+However, the model endpoint is configurable and can be local or remote.
+
+When a hosted model is used, prompts and observations sent to that provider may contain information from the interface being operated.
+
+Local model connectivity is supported, but a native inference engine bundled directly inside CRADEL is not yet implemented.
 
 ---
 
-## Safety model
+## 7. Built-In Execution Controls
 
-Nothing the model proposes reaches the device without passing `PolicyEngine` first. The rules live
-in code, never in the prompt.
+CRADEL is designed to carry out real actions in device environments. Consequently, its execution architecture includes controls that govern how model-generated actions reach the platform.
 
-| Guard | Behaviour |
+These controls are integrated into the agent runtime and action execution path.
+
+### Policy decisions
+
+The policy engine can return three fundamental decisions:
+
+| Decision | Behaviour |
 |---|---|
 | **STOP** | Floating overlay, notification action, and run-view button. Checked before *and* after execution; a stop during an approval prompt aborts it; in-flight gestures are cancelled. |
 | **Approvals** | Sending messages/mail/posts/calls, payments, deletes/resets/uninstalls, installs, permission grants, security settings, logins, typing on credential screens. Delivered as a dialog *and* a heads-up notification. **No answer in 120 s = denied.** |
@@ -231,23 +512,168 @@ Run → **Summary** shows a *Build failed* block with the last 120 log lines; ot
 | `Permission denied: ./gradlew` | exec bit lost when uploading via web UI | the workflow runs `chmod +x gradlew` first |
 | `Could not resolve dev.rikka.shizuku:*` | offline/cached metadata | Shizuku comes from Maven Central; re-run the job |
 
-## Repo layout
+Its architecture separates the agent's reusable reasoning and execution logic from the interfaces that interact with individual operating systems.
 
-```
-app/src/main/java/dev/phoneagent/
-├─ agent/        AgentLoop, AgentRuntime, PromptBuilder, ConversationIntent (chat/task routing), LoopGuard, TokenBudget, models
-├─ actions/      Action model, ActionParser, ActionExecutor, gestures, text, launcher
-├─ observation/  UiTreeBuilder/Formatter, TreeHasher, CoordinateMapper, SetOfMarks, Screenshot
-├─ policy/       PolicyEngine, AppPolicyEngine, AppClassification, UntrustedContent
-├─ llm/          LlmBackend, OpenAiCompatBackend, endpoint policy, TermuxGuide, ModelCatalog
-├─ service/      AgentService, FloatingOrbService (FGS), FloatingOrbController, accessibility, GuardedActionRunner
-├─ shizuku/      Optional shell integration + allow-list
-├─ data/         SettingsRepository, ConversationRepository, KeyStore, AuditLog, AllowListRepository, TaskTemplates, ProfileStore, RunStateStore, provider registry
-├─ profile/      ProfileSetup — built-in profile fact collector (app code only, no model calls)
-└─ ui/           chat/, components/, files/, logs/, run/, settings/, setup/, stop/, task/, test/, theme/, voice/
+### Kotlin agent core
+
+The Android and desktop implementations use the extracted Kotlin/JVM agent module:
+
+```text
+PhoneAgent/core/agent/
 ```
 
-## Docs
+This module contains reusable components such as:
+
+- AgentLoop.
+- Policy and action-execution logic.
+- Action parsing.
+- Model backend abstractions.
+- Prompt construction.
+- Observation interfaces.
+- Loop detection.
+- Run-state management.
+- Audit-related logic.
+
+The Android application and desktop CLI depend on this core.
+
+### Swift agent core
+
+The iOS implementation contains a separate Swift package:
+
+```text
+ios/Packages/CRADELKit/
+```
+
+CRADELKit implements the corresponding agent functionality using Swift and supported Apple frameworks.
+
+### Shared contracts
+
+The `shared/contract/` directory defines platform-neutral specifications that help keep the implementations aligned.
+
+| Contract | Purpose |
+|---|---|
+| `action-schema.json` | Defines the structured action vocabulary. |
+| `policy-vocabulary.json` | Preserves the original policy contract. |
+| `policy-vocabulary.v2.json` | Defines the corrected current policy vocabulary. |
+| `policy-parity-vectors.json` | Provides shared policy test cases. |
+| `audit-schema.json` | Defines audit-event fields. |
+| `run-taxonomy.json` | Defines task execution states and outcomes. |
+| `prompt-contract.md` | Documents the agent prompt interface. |
+
+Android and iOS both run tests against shared policy-parity vectors.
+
+This helps detect inconsistent policy decisions and makes platform-specific differences explicit rather than assuming that every operating system supports identical actions.
+
+---
+
+## 10. Repository Structure
+
+```text
+CRADEL/
+│
+├── PhoneAgent/
+│   │
+│   ├── app/
+│   │   └── Android application
+│   │       ├── UI and Jetpack Compose
+│   │       ├── Accessibility integration
+│   │       ├── Agent execution wiring
+│   │       ├── Device action adapters
+│   │       ├── Model configuration
+│   │       ├── Policy integration
+│   │       └── Local persistence and audit
+│   │
+│   ├── core/
+│   │   ├── agent/
+│   │   │   └── Portable Kotlin agent runtime
+│   │   │
+│   │   └── geometry/
+│   │       └── Shared geometry primitives
+│   │
+│   ├── desktop/
+│   │   └── Headless desktop CLI
+│   │       └── Chromium CDP integration
+│   │
+│   ├── build.gradle.kts
+│   ├── settings.gradle.kts
+│   └── gradlew
+│
+├── ios/
+│   │
+│   ├── App/
+│   │   └── SwiftUI application
+│   │
+│   ├── Packages/
+│   │   └── CRADELKit/
+│   │       ├── Sources/
+│   │       │   ├── CRADELProtocol/
+│   │       │   ├── CRADELCore/
+│   │       │   └── CRADELAdapter/
+│   │       │
+│   │       └── Tests/
+│   │
+│   └── project.yml
+│
+├── shared/
+│   └── contract/
+│       ├── action-schema.json
+│       ├── policy-vocabulary.json
+│       ├── policy-vocabulary.v2.json
+│       ├── policy-parity-vectors.json
+│       ├── audit-schema.json
+│       ├── run-taxonomy.json
+│       └── prompt-contract.md
+│
+├── scripts/
+├── benchmarks/
+├── ci/
+│
+├── CRADEL_IOS_ARCHITECTURE.md
+├── CRADEL_IOS_API_CONTRACTS.md
+├── CRADEl_IOS_RELEASE_READINESS.md
+├── PROACTIVE_INTELLIGENCE_PLAN.md
+│
+└── README.md
+```
+
+---
+
+## 11. Getting Started
+
+### Android development
+
+The Android project is located inside `PhoneAgent/`.
+
+#### Requirements
+
+- Android Studio or an equivalent Android development environment.
+- JDK 17.
+- Android SDK Platform 34.
+- A compatible Android device for testing device interaction.
+
+#### Clone the repository
+
+```bash
+git clone https://github.com/Panelv4/CRADEL.git
+
+cd CRADEL/PhoneAgent
+```
+
+#### Build the debug APK
+
+On macOS or Linux:
+
+```bash
+chmod +x ./gradlew
+
+./gradlew assembleDebug
+```
+
+On Windows PowerShell:
+
+```powershell
+.\gradlew.bat assembleDebug
+```
 
 - `PhoneAgent/docs/LIVE_DRIVE.md` — Skydive-class desktop loop, wake word, UIA/AX, Absorb.
 - `PhoneAgent/docs/LIVE_VIDEO.md` — how Skydive’s live video works and how we can add frames without faking Terra.
@@ -260,6 +686,6 @@ app/src/main/java/dev/phoneagent/
 - `docs/DEVICE_SMOKE.md`, `docs/ON_DEVICE_GATE.md`, `docs/OPTIMIZATION_REPORT.md` — device
   testing, the on-device inference gate, and performance notes.
 
-## License
+## CRADEL
 
-Apache-2.0.
+**An AI agent that doesn't stop at answering. It interacts, acts, and works toward completing the task.**
