@@ -1232,6 +1232,32 @@ class AgentLoopTest {
         assertTrue(job.isCompleted)
     }
 
+    @Test fun `windows agent sends windows instructions and refuses android gestures`() = runTest {
+        val backend = ScriptedBackend(listOf("""{"action":"press","params":{"button":"home"}}"""))
+        val runner = RecordingRunner()
+        val loop = AgentLoop(backend, FakeScreen(listOf("a")), runner,
+            config("open a desktop app").copy(surface = AgentSurface.WINDOWS_UIA))
+        val outcome = loop.run()
+        assertTrue(outcome is RunOutcome.Failed)
+        assertTrue((outcome as RunOutcome.Failed).reason.contains("not supported"))
+        assertTrue(backend.prompts.single().contains("Windows UI Automation"))
+        assertFalse(backend.prompts.single().contains("You are PhoneAgent, an Android automation agent"))
+        assertTrue(runner.actions.isEmpty())
+    }
+
+    @Test fun `windows app request goes through the configured action runner`() = runTest {
+        val backend = ScriptedBackend(listOf(
+            """{"action":"open_app","params":{"app":"Example App"}}""",
+            """{"action":"done","params":{"summary":"finished"}}"""))
+        val runner = RecordingRunner("requested launch")
+        val loop = AgentLoop(backend, FakeScreen(listOf("a", "b", "b")), runner,
+            config("open the app").copy(surface = AgentSurface.WINDOWS_UIA),
+            options = AgentLoopOptions(delayAfterActionMs = 0))
+        loop.run()
+        assertEquals(listOf(Action.OpenApp("Example App")), runner.actions)
+        assertTrue(backend.prompts.first().contains("Windows UI Automation"))
+    }
+
     private class RecoveryBackend(private val responses: List<String?>) : LlmBackend {
         var calls = 0
         override val description = "recovery fake"

@@ -255,8 +255,23 @@ function DoPress($key) {
   return '{"ok":true,"message":"pressed"}'
 }
 function DoOpen($name) {
-  Start-Process ([string]$name) | Out-Null
-  return '{"ok":true,"message":"opened"}'
+  $value = ([string]$name).Trim()
+  # URLs have already passed the Kotlin-side http(s) check and policy gate.
+  if ($value -match '^https?://') {
+    Start-Process $value | Out-Null
+    return '{"ok":true,"message":"navigation requested"}'
+  }
+  # Resolve installed Windows apps by their exact Start menu display name. Never
+  # execute model-provided strings as commands, paths or shell expressions.
+  $apps = @(Get-StartApps | Where-Object { $_.Name -ieq $value })
+  if ($apps.Count -eq 0) {
+    return '{"ok":false,"message":"No exact Windows Start menu app match. Use a visible app name or ask the user."}'
+  }
+  if ($apps.Count -ne 1) {
+    return '{"ok":false,"message":"Multiple Windows Start menu apps have that name. Ask the user to disambiguate."}'
+  }
+  Start-Process explorer.exe -ArgumentList @("shell:AppsFolder\$($apps[0].AppID)") | Out-Null
+  return '{"ok":true,"message":"launch requested"}'
 }
 function DoClick($x, $y) {
   ClickXY $x $y

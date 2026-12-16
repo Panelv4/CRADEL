@@ -65,12 +65,28 @@ class UiaSurfaceTest {
         assertEquals("typed 5 characters", typed)
         assertFalse(typed.contains("hello"))
         assertTrue(surface.execute(Action.TypeText("secret", "n3")).contains("password"))
-        assertTrue(surface.execute(Action.OpenApp("notepad")).contains("opened notepad"))
+        assertTrue(surface.execute(Action.OpenApp("notepad")).contains("requested launch of notepad"))
         assertTrue(surface.execute(Action.OpenApp("foo\\bar")).contains("rejected"))
         assertTrue(surface.execute(Action.RequestScreenshot).contains("tree-first"))
         assertTrue(surface.execute(Action.Swipe(0, 0, 1, 1)).contains("scroll"))
         surface.close()
         assertTrue(driver.closed)
+    }
+
+    @Test
+    fun `android package name never reaches the windows launcher`() = runBlocking {
+        val driver = FakeUiaDriver()
+        val surface = UiaSurface(driver)
+        val result = surface.execute(Action.OpenApp("com.android.camera"))
+        assertTrue(result.startsWith("FAILED:"), result)
+        assertTrue(driver.calls.isEmpty())
+    }
+
+    @Test
+    fun `launcher errors are reported as failure rather than success`() = runBlocking {
+        val driver = FakeUiaDriver(openReply = UiaReply(false, "not found"))
+        val result = UiaSurface(driver).execute(Action.OpenApp("Example App"))
+        assertEquals("FAILED: not found", result)
     }
 
     @Test
@@ -101,6 +117,9 @@ class UiaSurfaceTest {
             assertTrue(text.contains("UIAutomationClient"), text.take(80))
             assertTrue(text.contains("DoObserve"))
             assertTrue(text.contains("InvokePattern"))
+            assertTrue(text.contains("Get-StartApps"))
+            assertTrue(text.contains("shell:AppsFolder"))
+            assertFalse(text.contains("Start-Process ([string]$" + "name)"))
         }
     }
 
@@ -120,12 +139,15 @@ class UiaSurfaceTest {
         assertEquals("notepad", UiaSurface.safeProcessName("notepad"))
         assertNull(UiaSurface.safeProcessName("foo\\bar"))
         assertNull(UiaSurface.safeProcessName("a & calc"))
+        assertNull(UiaSurface.safeProcessName("com.android.camera"))
+        assertEquals("Windows Camera", UiaSurface.safeProcessName("Windows Camera"))
         assertNull(UiaSurface.safeProcessName(""))
     }
 
     private class FakeUiaDriver(
         private val available: Boolean = true,
         private val payload: String = SAMPLE,
+        private val openReply: UiaReply = UiaReply(true, "opened"),
     ) : UiaDriver {
         val calls = mutableListOf<String>()
         var closed = false
@@ -139,7 +161,7 @@ class UiaSurfaceTest {
         override fun type(nodeId: String?, text: String) = UiaReply(true, "typed")
         override fun scroll(nodeId: String?, direction: String, amount: Int) = UiaReply(true, "scrolled")
         override fun press(key: String) = UiaReply(true, "pressed")
-        override fun open(name: String) = UiaReply(true, "opened")
+        override fun open(name: String): UiaReply { calls += "open:$name"; return openReply }
         override fun close() { closed = true }
     }
 

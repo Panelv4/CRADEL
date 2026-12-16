@@ -146,7 +146,7 @@ object ActionParser {
                 val button = normalizeButton(raw)
                     ?: return Result.Error(
                         "Unknown press button \"$raw\". Use back, home, recents, notifications, " +
-                            "quick_settings or lock.",
+                            "quick_settings, lock, enter, tab or esc.",
                         ErrorKind.INVALID_VALUE
                     )
                 Action.Press(button)
@@ -627,6 +627,8 @@ object ActionParser {
             "quick_settings", "quicksettings", "qs" -> "quick_settings"
             "lock", "lock_screen", "sleep" -> "lock"
             "enter", "return", "ime_enter" -> "enter"
+            "tab" -> "tab"
+            "escape", "esc" -> "esc"
             else -> null
         }
     }

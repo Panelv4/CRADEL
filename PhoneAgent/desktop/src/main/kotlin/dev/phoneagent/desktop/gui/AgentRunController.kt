@@ -7,6 +7,7 @@ import dev.phoneagent.agent.LoopConfig
 import dev.phoneagent.agent.PromptBuilder
 import dev.phoneagent.agent.RunOutcome
 import dev.phoneagent.agent.RunSnapshot
+import dev.phoneagent.desktop.desktopAgentSurface
 import dev.phoneagent.desktop.DesktopAudit
 import dev.phoneagent.desktop.DesktopSurface
 import dev.phoneagent.desktop.StubSurface
@@ -216,14 +217,14 @@ class AgentRunController(
                 runner = runner,
                 config = LoopConfig(
                     task = task,
+                    surface = desktopAgentSurface(s.surface),
                     maxSteps = s.maxSteps,
                     dryRun = s.dryRun,
                 ),
                 options = AgentLoopOptions(
                     speed = s.actionSpeed,
                     stopRequested = { stopFlag.get() },
-                    enableSpeculative = s.actionSpeed == ActionSpeed.FAST ||
-                        s.actionSpeed == ActionSpeed.FASTEST,
+                    enableSpeculative = false,
                     pollDirective = { liveDirective.getAndSet(null) },
                     userHasControl = { userControl.get() },
                     onHighlight = { id, label -> highlight.value = id to label },

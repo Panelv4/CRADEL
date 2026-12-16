@@ -64,9 +64,13 @@ fun interface ActionRunner {
     fun lastApproval(): String? = null
 }
 
+/** The actual control surface, not the machine where a provider runs. */
+enum class AgentSurface { ANDROID, WINDOWS_UIA, MAC_AX, BROWSER_CDP, DESKTOP_STUB }
+
 /** Everything the loop needs from settings, snapshotted at run start. */
 data class LoopConfig(
     val task: String,
+    val surface: AgentSurface = AgentSurface.ANDROID,
     val maxSteps: Int = 30,
     val maxRuntimeMs: Long = 10 * 60 * 1000,
     val maxRetriesPerStep: Int = 2,

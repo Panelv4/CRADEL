@@ -124,3 +124,14 @@ runner — users do not need a separate JRE.
 
 - Integration plan: `DESKTOP_GUI_PLAN.md`
 - Tokens: `DESIGN_TOKENS.md`
+
+## Desktop actions and application names
+
+The shared agent receives a prompt for the selected Windows UI Automation,
+macOS Accessibility, or Chromium surface rather than the Android phone prompt.
+The runtime rejects actions unavailable on that surface. Windows `open_app`
+resolves an exact installed Start menu display name through `Get-StartApps`;
+it does not execute arbitrary model-provided commands, and ambiguous or missing
+names fail. Some applications do not register there: use the visible desktop
+or Start menu, or ask the user. Launch acceptance is not proof the app opened.
+Windows UI Automation remains tree-first and does not provide screenshots.

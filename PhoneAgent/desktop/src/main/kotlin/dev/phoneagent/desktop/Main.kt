@@ -260,12 +260,13 @@ internal suspend fun execute(cfg: CliConfig): Int {
         runner = runner,
         config = dev.phoneagent.agent.LoopConfig(
             task = cfg.task,
+            surface = desktopAgentSurface(cfg.surface),
             maxSteps = cfg.maxSteps,
             dryRun = cfg.dryRun,
         ),
         options = dev.phoneagent.agent.AgentLoopOptions(
             speed = dev.phoneagent.agent.ActionSpeed.DEFAULT,
-            enableSpeculative = cfg.surface != "stub",
+            enableSpeculative = false,
         ),
     )
 

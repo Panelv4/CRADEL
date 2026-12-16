@@ -141,12 +141,12 @@ class AgentLoop(
                 var parsed: ActionParser.Parsed? = null
                 var lastError: String? = null
                 var attempts = 0
-                if (parsed == null && stepIndex == 0 && !recoveringProvider) {
+                if (parsed == null && stepIndex == 0 && !recoveringProvider && config.surface == AgentSurface.ANDROID) {
                     NativeHotPath.commit(slots)?.let { hot ->
                         parsed = ActionParser.Parsed(thought = "native hot path", action = hot)
                     }
                 }
-                if (parsed == null && options.enableSpeculative && stepIndex == 0 && !recoveringProvider) {
+                if (parsed == null && options.enableSpeculative && stepIndex == 0 && !recoveringProvider && config.surface == AgentSurface.ANDROID) {
                     SpeculativeStart.propose(config.task, before.treeText)?.let { fast ->
                         parsed = ActionParser.Parsed(thought = "speculative", action = fast)
                     }
@@ -184,7 +184,7 @@ class AgentLoop(
                         lastError = lastError,
                         screenBudgetChars = TokenBudget.treeBudgetChars(
                             config.maxPromptChars,
-                            PromptBuilder.systemPrompt().length + 500,
+                            PromptBuilder.systemPrompt(config.surface).length + 500,
                             reserveForReplyChars = 500
                         ).coerceAtMost(screenBudgetChars),
                         stepIndex = stepIndex,
@@ -198,7 +198,8 @@ class AgentLoop(
                                 append("LIVE DIRECTIVE (user, now): ")
                                 append(d.take(400))
                             }
-                        }.ifBlank { null }
+                        }.ifBlank { null },
+                        surface = config.surface
                     )
 
                     promptMs += (System.nanoTime() - promptStarted) / 1_000_000
@@ -445,6 +446,12 @@ class AgentLoop(
                     order = ActionOrder(slots)
                     lastError = "User took control; screen may have changed. Re-observe and replan."
                     continue
+                }
+
+                // The shared schema contains Android-only actions. Do not dispatch them
+                // on a different surface merely because the JSON parser accepted them.
+                if (unsupportedOnSurface(config.surface, action)) {
+                    return finish(RunOutcome.Failed("Action ${action.name} is not supported on ${config.surface}. No action was dispatched."))
                 }
 
                 // ---- terminal actions

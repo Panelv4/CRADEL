@@ -99,8 +99,8 @@ class UiaSurface internal constructor(
                 }
                 is Action.OpenApp -> {
                     val name = safeProcessName(action.packageOrName)
-                        ?: return "open_app rejected that name"
-                    reply(driver.open(name), "opened $name")
+                        ?: return "FAILED: open_app rejected that name; use an installed Windows Start menu name"
+                    reply(driver.open(name), "requested launch of $name; verify the next screen")
                 }
                 is Action.OpenUrl -> {
                     val url = action.url.trim()
@@ -129,7 +129,7 @@ class UiaSurface internal constructor(
         driver.close()
     }
 
-    private fun reply(r: UiaReply, okText: String): String = if (r.ok) okText else r.message
+    private fun reply(r: UiaReply, okText: String): String = if (r.ok) okText else "FAILED: ${r.message}"
 
     internal companion object {
         internal const val MAX_NODES = 120
@@ -213,6 +213,8 @@ class UiaSurface internal constructor(
         internal fun safeProcessName(name: String): String? {
             val t = name.trim().trimEnd('.', '!', '?')
             if (t.length !in 1..64) return null
+            // Android package IDs are not Windows application names.
+            if (Regex("^(com|org|net)\\.[a-zA-Z0-9_]+(\\.[a-zA-Z0-9_]+)+$", RegexOption.IGNORE_CASE).matches(t)) return null
             if (t.any { it in "\\/<>|\"&%;`$\n\r" }) return null
             return t
         }
