@@ -3,36 +3,24 @@ package dev.phoneagent.desktop.gui
 import java.awt.Color
 import java.awt.Font
 
-/**
- * CRADEL desktop design tokens (Phase 3/4 source of truth in code).
- *
- * Visual direction (assignment): deep charcoal/near-black premium surfaces,
- * refined cyan + electric blue + restrained violet accents, fine neural
- * detail, clean typography. These tokens are plain JVM values so tests and
- * the asset generator can read the exact same palette the UI paints.
- *
- * NOTE: Android currently ships an ember palette (ink #080705, amber
- * #FFA13B/#FF9D36, gold #FFD179) with its own launcher mark; mobile is NOT
- * changed by this assignment. The shared design spec (Phase 4) records both
- * so convergence can be approved explicitly later.
- */
+/** CRADEL Control Studio: warm ink, luminous amber and clear semantic status. */
 object Theme {
     // --- Surfaces (dark premium) ---
-    val Background = Color(0x0B, 0x0D, 0x12) // near-black, faint blue cast
-    val Panel = Color(0x12, 0x16, 0x1F) // deep charcoal panel
-    val PanelRaised = Color(0x18, 0x1E, 0x2A) // raised/glass-ish surface
-    val Border = Color(0x24, 0x2C, 0x3D)
-    val BorderSoft = Color(0x1B, 0x22, 0x30)
+    val Background = Color(0x10, 0x0F, 0x0D)
+    val Panel = Color(0x19, 0x18, 0x15)
+    val PanelRaised = Color(0x22, 0x20, 0x1C)
+    val Border = Color(0x3A, 0x36, 0x2F)
+    val BorderSoft = Color(0x2D, 0x2A, 0x25)
 
     // --- Accents ---
-    val Cyan = Color(0x38, 0xE1, 0xFF)
-    val ElectricBlue = Color(0x4C, 0x7D, 0xFF)
-    val Violet = Color(0x8B, 0x6C, 0xFF) // restrained — used sparingly
+    val Cyan = Color(0xFF, 0xB2, 0x5C)
+    val ElectricBlue = Color(0xF5, 0x8F, 0x50)
+    val Violet = Color(0xDF, 0xB8, 0x73) // restrained — used sparingly
 
     // --- Text ---
-    val Text = Color(0xE6, 0xED, 0xF3)
-    val TextMuted = Color(0x8A, 0x94, 0xA6)
-    val TextDim = Color(0x5C, 0x66, 0x78)
+    val Text = Color(0xF4, 0xEF, 0xE7)
+    val TextMuted = Color(0xAD, 0xA6, 0x99)
+    val TextDim = Color(0x78, 0x73, 0x6B)
 
     // --- Semantic ---
     val Success = Color(0x4A, 0xD9, 0x91)

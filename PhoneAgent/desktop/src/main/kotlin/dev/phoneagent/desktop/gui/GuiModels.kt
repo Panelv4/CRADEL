@@ -26,7 +26,7 @@ data class GuiRunSettings(
     val auditDir: String = "audit",
     val actionSpeed: dev.phoneagent.agent.ActionSpeed = dev.phoneagent.agent.ActionSpeed.DEFAULT,
     /** Always-on-top orb (status mascot; wake word starts work). */
-    val floatingOrb: Boolean = true,
+    val floatingOrb: Boolean = false,
     /** Speak the run outcome through Windows SAPI. */
     val speakResults: Boolean = true,
     /** Hey-Google-style: mic stays on and “CRADEL …” starts a task. */
@@ -40,7 +40,15 @@ data class GuiRunSettings(
     val memoryDir: String = "",
 ) {
     /** One-line model/backend descriptor for the header — never includes the key. */
-    fun modelLine(): String = "${protocol.name.lowercase()} · $model · $endpoint"
+    fun modelLine(): String {
+        // Provider URLs may carry credentials; never echo userinfo, query or fragment.
+        val safe = runCatching {
+            val uri = java.net.URI(endpoint)
+            if (uri.host == null) "configured endpoint" else
+                java.net.URI(uri.scheme, null, uri.host, uri.port, uri.path, null, null).toString()
+        }.getOrDefault("configured endpoint")
+        return "${protocol.name.lowercase()} · $model · $safe"
+    }
 }
 
 fun memoryDirOf(settings: GuiRunSettings): java.io.File =

@@ -45,6 +45,7 @@ object GuiMain {
                     },
                     memoryDir = File(System.getProperty("user.home"), ".craedel").absolutePath,
                 ),
+                file = File(System.getProperty("user.home"), ".craedel/desktop-settings.properties"),
             )
             val permissions = ContextPermissionRegistry()
             val pipeline = buildPipeline(permissions, File(store.value.auditDir))
@@ -68,7 +69,7 @@ object GuiMain {
                 suggestions = suggestions,
                 devices = DevicesPanel(collab),
             )
-            val frame = JFrame("CRADEL Desktop")
+            val frame = JFrame("CRADEL — Control Studio")
             frameRef = frame
             frame.iconImages = listOf(16, 32, 64, 128).map { LogoRenderer.renderAppIcon(it) }
             frame.contentPane = panel
