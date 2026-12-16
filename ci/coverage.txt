@@ -5,5 +5,5 @@ loop            651       41      692   94.1% OK
 policy          777       78      855   90.9% OK
 backend         999      231     1230   81.2% OK
 core           2823      358     3181   88.7% OK
-app            6620     7095    13715   48.3% (informational)
+app            6616     7099    13715   48.2% (informational)
 PASS: every core group and the combined core coverage >= 80.0%
