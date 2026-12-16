@@ -9,6 +9,9 @@ import dev.phoneagent.llm.actionJsonText
 import dev.phoneagent.observation.CoordinateMapper
 import dev.phoneagent.observation.NodeResolver
 import dev.phoneagent.policy.UntrustedContent
+import dev.phoneagent.recovery.ProviderRetryPolicy
+import kotlin.random.Random
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.currentCoroutineContext
@@ -44,12 +47,18 @@ class AgentLoop(
     private val _state = MutableStateFlow(RunSnapshot(task = config.task, dryRun = config.dryRun))
     val state: StateFlow<RunSnapshot> = _state.asStateFlow()
 
+    // Loop instances contain mutable task history and must never run twice concurrently
+    // (or be reused after completion). A platform scheduler must still lease task IDs.
+    private val claimed = AtomicBoolean(false)
     private val steps = ArrayList<StepRecord>()
     private val verbatimHistory = ArrayDeque<String>()
     private val summarized = ArrayList<StepRecord>()
     private var startedAt = 0L
 
     suspend fun run(): RunOutcome {
+        if (!claimed.compareAndSet(false, true)) {
+            return RunOutcome.Failed("This agent loop is already running or has finished.")
+        }
         startedAt = System.currentTimeMillis()
         update {
             it.copy(
@@ -76,9 +85,12 @@ class AgentLoop(
         var stepIndex = 0
         var previousPackage: String? = null
         var unchangedStreak = 0
+        // A provider retry is always a new observation and model plan, never a replay.
+        var providerRetryAttempt = 0
+        var recoveringProvider = false
 
         try {
-            while (stepIndex < config.maxSteps) {
+            stepLoop@ while (stepIndex < config.maxSteps) {
                 currentCoroutineContext().ensureActive()
                 if (System.currentTimeMillis() > deadline) {
                     return finish(RunOutcome.TimedOut("Runtime limit of ${config.maxRuntimeMs / 60000} min reached."))
@@ -129,12 +141,12 @@ class AgentLoop(
                 var parsed: ActionParser.Parsed? = null
                 var lastError: String? = null
                 var attempts = 0
-                if (parsed == null && stepIndex == 0) {
+                if (parsed == null && stepIndex == 0 && !recoveringProvider) {
                     NativeHotPath.commit(slots)?.let { hot ->
                         parsed = ActionParser.Parsed(thought = "native hot path", action = hot)
                     }
                 }
-                if (parsed == null && options.enableSpeculative && stepIndex == 0) {
+                if (parsed == null && options.enableSpeculative && stepIndex == 0 && !recoveringProvider) {
                     SpeculativeStart.propose(config.task, before.treeText)?.let { fast ->
                         parsed = ActionParser.Parsed(thought = "speculative", action = fast)
                     }
@@ -262,10 +274,41 @@ class AgentLoop(
                     } catch (c: CancellationException) {
                         throw c
                     } catch (e: Exception) {
-                        // A dead endpoint (frozen Termux, wrong port) is not retried as a
-                        // "malformed reply"; it stops the run with the real reason.
-                        return finish(RunOutcome.Failed(describeFailure(e)))
+                        val failure = e as? LlmFailure.Http
+                        val plan = failure?.takeUnless {
+                            ProviderRetryPolicy.isPermanentQuotaFailure(it.message.orEmpty())
+                        }?.let {
+                            ProviderRetryPolicy.plan(it.code, it.retryHeaders, providerRetryAttempt + 1,
+                                System.currentTimeMillis(), Random.nextLong(0, 1001))
+                        }
+                        if (plan == null) return finish(RunOutcome.Failed(describeFailure(e)))
+                        // A changed screen does not prove the intended effect succeeded.
+                        // Nor can an action signature recognize semantic duplicates. Until
+                        // action reconciliation exists, never auto-resume after a dispatch.
+                        if (steps.any { it.executionStarted }) {
+                            return finish(RunOutcome.Failed("Provider unavailable after an action; inspect the current screen before restarting. Automatic recovery requires action reconciliation."))
+                        }
+                        val remaining = deadline - System.currentTimeMillis()
+                        // Long cooldowns need a durable scheduler, not a sleeping service.
+                        if (plan.delayMs > 60_000L || plan.delayMs >= remaining) {
+                            return finish(RunOutcome.Failed("Provider cooldown (${plan.delayMs / 1000}s, ${plan.source}) exceeds the in-process recovery window. Inspect the task before restarting."))
+                        }
+                        providerRetryAttempt++
+                        recoveringProvider = true
+                        update { it.copy(status = RunStatus.RECOVERING,
+                            lastError = "Provider temporarily unavailable; retrying after ${plan.delayMs / 1000}s (${plan.source}).") }
+                        var waitRemaining = plan.delayMs
+                        while (waitRemaining > 0) {
+                            if (options.stopRequested()) return finish(RunOutcome.StoppedByUser)
+                            val interval = minOf(waitRemaining, 250L)
+                            delay(interval)
+                            waitRemaining -= interval
+                        }
+                        if (options.stopRequested()) return finish(RunOutcome.StoppedByUser)
+                        // The outer loop discards the old observation and all coordinates.
+                        continue@stepLoop
                     }
+                    providerRetryAttempt = 0
 
                     // Measured per-request metrics (prompt size, wall clock, TTFB, usage,
                     // image payload — the levers for diagnosing slow requests). The same

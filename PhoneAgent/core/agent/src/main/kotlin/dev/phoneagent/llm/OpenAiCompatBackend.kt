@@ -340,6 +340,8 @@ class OpenAiCompatBackend(
         return try {
             postStream(serialize(request), onDelta)
         } catch (h: LlmFailure.Http) {
+            // Do not turn a quota/auth/server failure into a second immediate request.
+            if (h.code != 400 && h.code != 404 && h.code != 405 && h.code != 415) throw h
             val fallback = complete(messages, temperature, maxTokens)
             fallback.choices.firstOrNull()?.message?.content
                 ?.takeIf { it.isNotEmpty() }
@@ -469,7 +471,7 @@ class OpenAiCompatBackend(
             lastTtfbMs = ttfbMs
 
             if (!resp.isSuccessful) {
-                throw LlmFailure.Http(resp.code, parseErrorMessage(text))
+                throw LlmFailure.Http(resp.code, parseErrorMessage(text), retryHeaders(resp))
             }
             return try {
                 val parsed =
@@ -530,7 +532,7 @@ class OpenAiCompatBackend(
         response.use { resp ->
             if (!resp.isSuccessful) {
                 val text = try { resp.body?.string().orEmpty() } catch (_: IOException) { "" }
-                throw LlmFailure.Http(resp.code, parseErrorMessage(text))
+                throw LlmFailure.Http(resp.code, parseErrorMessage(text), retryHeaders(resp))
             }
             val assembled = StringBuilder()
             var reason: String? = null
@@ -638,3 +640,8 @@ private val IMAGE_DATA_URL = Regex("data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9
 /** Gemini's `inlineData.data` base64 field (no data: URL prefix). */
 private val INLINE_DATA_B64 = Regex("\"data\"\\s*:\\s*\"[A-Za-z0-9+/=]{120,}\"")
 private const val MAX_REDACTED_BODY_CHARS = 32_000
+
+private fun retryHeaders(response: okhttp3.Response): Map<String, String> =
+    dev.phoneagent.recovery.ProviderRetryPolicy.headerNames.mapNotNull { name ->
+        response.header(name)?.let { name to it }
+    }.toMap()

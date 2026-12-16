@@ -346,7 +346,7 @@ class GeminiBackend(
             lastTtfbMs = ttfbMs
 
             if (!resp.isSuccessful) {
-                throw LlmFailure.Http(resp.code, parseGeminiError(text))
+                throw LlmFailure.Http(resp.code, parseGeminiError(text), retryHeaders(resp))
             }
             return text
         }
@@ -569,3 +569,8 @@ data class GeminiError(
     val message: String? = null,
     val status: String? = null,
 )
+
+private fun retryHeaders(response: okhttp3.Response): Map<String, String> =
+    dev.phoneagent.recovery.ProviderRetryPolicy.headerNames.mapNotNull { name ->
+        response.header(name)?.let { name to it }
+    }.toMap()
