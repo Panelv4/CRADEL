@@ -1,5 +1,4 @@
-> Task :app:processDebugUnitTestJavaRes
-> Task :app:packageDebugAndroidTest
+> Task :app:mergeDebugAndroidTestJavaResource
 
 > Task :app:testDebugUnitTest
 
@@ -142,9 +141,10 @@ dev.phoneagent.ui.setup.PermissionStatusTest > no input combination fabricates a
 dev.phoneagent.ui.setup.PermissionStatusTest > before the first ask the state is not requested, not denied PASSED
 
 > Task :app:coverageReport
+> Task :app:packageDebugAndroidTest
 > Task :app:createDebugAndroidTestApkListingFileRedirect
 > Task :app:assembleDebugAndroidTest
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1797402725010.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1797403431906.json
 
-BUILD SUCCESSFUL in 1m 27s
-79 actionable tasks: 54 executed, 25 from cache
+BUILD SUCCESSFUL in 1m 59s
+79 actionable tasks: 56 executed, 23 from cache
