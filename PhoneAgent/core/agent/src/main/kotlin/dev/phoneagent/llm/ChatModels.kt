@@ -179,7 +179,7 @@ sealed class LlmFailure(message: String, cause: Throwable? = null) : Exception(m
         LlmFailure(detail, cause)
 
     /** Reached the endpoint but it returned an HTTP error. */
-    class Http(val code: Int, detail: String) : LlmFailure("HTTP $code: $detail")
+    class Http(val code: Int, detail: String, val retryHeaders: Map<String, String> = emptyMap()) : LlmFailure("HTTP $code: $detail")
 
     /** Response was not the documented JSON shape. */
     class Malformed(detail: String) : LlmFailure(detail)

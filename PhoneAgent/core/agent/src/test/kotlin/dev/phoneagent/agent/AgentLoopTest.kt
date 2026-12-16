@@ -180,7 +180,7 @@ class AgentLoopTest {
     }
 
     @Test
-    fun `fails fast when the endpoint is unreachable instead of retrying as malformed`() = runTest {
+    fun `unreachable endpoint stops after bounded provider retries`() = runTest {
         val dead = object : LlmBackend {
             var calls = 0
             override suspend fun complete(
@@ -196,7 +196,7 @@ class AgentLoopTest {
         val outcome = AgentLoop(dead, FakeScreen(listOf("h1")), RecordingRunner(), config()).run()
         assertTrue(outcome is RunOutcome.Failed)
         assertTrue((outcome as RunOutcome.Failed).reason.contains("127.0.0.1:8080"))
-        assertEquals(1, dead.calls)
+        assertEquals(4, dead.calls) // initial request plus three provider retries
     }
 
     @Test
@@ -1230,6 +1230,94 @@ class AgentLoopTest {
         advanceTimeBy(1000)
         runCurrent()
         assertTrue(job.isCompleted)
+    }
+
+    private class RecoveryBackend(private val responses: List<String?>) : LlmBackend {
+        var calls = 0
+        override val description = "recovery fake"
+        override suspend fun complete(messages: List<ChatMessage>, temperature: Double, maxTokens: Int): ChatCompletionResponse {
+            val response = responses[calls++]
+            if (response == null) throw LlmFailure.Http(429, "limited", mapOf("retry-after" to "1"))
+            return ChatCompletionResponse(choices = listOf(ChatCompletionResponse.Choice(message = ChatMessage.assistant(response))))
+        }
+    }
+
+    @Test fun `rate limit before any action reobserves before replanning`() = runTest {
+        val done = """{"action":"done","params":{"summary":"done"}}"""
+        val backend = RecoveryBackend(listOf(null, done))
+        val screen = FakeScreen(listOf("a", "fresh"))
+        val runner = RecordingRunner()
+        val loop = AgentLoop(backend, screen, runner, config(), options = AgentLoopOptions(delayAfterActionMs = 0))
+        val job = async { loop.run() }
+        runCurrent()
+        assertEquals(RunStatus.RECOVERING, loop.state.value.status)
+        advanceTimeBy(2100)
+        runCurrent()
+        assertTrue(job.await() is RunOutcome.Success)
+        assertEquals(2, backend.calls)
+        assertEquals(0, runner.actions.size)
+        assertTrue(screen.reads >= 2)
+    }
+
+    @Test fun `rate limit after two actions stops instead of risking a duplicate`() = runTest {
+        val second = """{"action":"tap_node","params":{"node_id":"n2"}}"""
+        val backend = RecoveryBackend(listOf(tapWifi, second, null))
+        val runner = RecordingRunner()
+        val loop = AgentLoop(backend, FakeScreen(listOf("a", "b", "b", "c", "c")), runner, config(),
+            options = AgentLoopOptions(delayAfterActionMs = 0))
+        val result = loop.run()
+        assertTrue(result is RunOutcome.Failed)
+        assertTrue((result as RunOutcome.Failed).reason.contains("reconciliation"))
+        assertEquals(3, backend.calls)
+        assertEquals(2, runner.actions.size)
+    }
+
+    @Test fun `temporary network failure before dispatch retries after a fresh observation`() = runTest {
+        var calls = 0
+        val backend = object : LlmBackend {
+            override val description = "network fake"
+            override suspend fun complete(messages: List<ChatMessage>, temperature: Double, maxTokens: Int): ChatCompletionResponse {
+                calls++
+                if (calls == 1) throw LlmFailure.Unreachable("temporary")
+                val done = """{"action":"done","params":{"summary":"done"}}"""
+                return ChatCompletionResponse(choices = listOf(ChatCompletionResponse.Choice(message = ChatMessage.assistant(done))))
+            }
+        }
+        val screen = FakeScreen(listOf("before", "after"))
+        val loop = AgentLoop(backend, screen, RecordingRunner(), config())
+        val job = async { loop.run() }
+        runCurrent()
+        assertEquals(RunStatus.RECOVERING, loop.state.value.status)
+        advanceTimeBy(4100)
+        runCurrent()
+        assertTrue(job.await() is RunOutcome.Success)
+        assertEquals(2, calls)
+        assertTrue(screen.reads >= 2)
+    }
+
+    @Test fun `a loop instance cannot have duplicate workers`() = runTest {
+        val backend = RecoveryBackend(listOf(null))
+        val loop = AgentLoop(backend, FakeScreen(listOf("a")), RecordingRunner(), config())
+        val first = async { loop.run() }
+        runCurrent()
+        val second = loop.run()
+        assertTrue(second is RunOutcome.Failed)
+        assertEquals(1, backend.calls)
+        first.cancelAndJoin()
+    }
+
+    @Test fun `stop during cooldown does not issue another request`() = runTest {
+        var stop = false
+        val backend = RecoveryBackend(listOf(null))
+        val loop = AgentLoop(backend, FakeScreen(listOf("a")), RecordingRunner(), config(),
+            options = AgentLoopOptions(stopRequested = { stop }))
+        val job = async { loop.run() }
+        runCurrent()
+        stop = true
+        advanceTimeBy(250)
+        runCurrent()
+        assertTrue(job.await() is RunOutcome.StoppedByUser)
+        assertEquals(1, backend.calls)
     }
 
 }

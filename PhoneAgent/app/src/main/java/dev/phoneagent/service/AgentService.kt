@@ -334,7 +334,8 @@ class AgentService : Service() {
         val line = when {
             snapshot.status == dev.phoneagent.agent.RunStatus.AWAITING_MODEL -> "Thinking…"
             snapshot.status == dev.phoneagent.agent.RunStatus.ACTING -> "Acting…"
-            snapshot.status == dev.phoneagent.agent.RunStatus.RECOVERING -> "Recovering…"
+            snapshot.status == dev.phoneagent.agent.RunStatus.RECOVERING ->
+                snapshot.lastError?.take(100) ?: "Recovering…"
             thought != null -> thought.take(80)
             else -> "Step ${snapshot.stepCount}"
         }
