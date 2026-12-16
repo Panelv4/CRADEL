@@ -180,7 +180,7 @@ class AgentLoopTest {
     }
 
     @Test
-    fun `fails fast when the endpoint is unreachable instead of retrying as malformed`() = runTest {
+    fun `unreachable endpoint stops after bounded provider retries`() = runTest {
         val dead = object : LlmBackend {
             var calls = 0
             override suspend fun complete(
@@ -196,7 +196,7 @@ class AgentLoopTest {
         val outcome = AgentLoop(dead, FakeScreen(listOf("h1")), RecordingRunner(), config()).run()
         assertTrue(outcome is RunOutcome.Failed)
         assertTrue((outcome as RunOutcome.Failed).reason.contains("127.0.0.1:8080"))
-        assertEquals(1, dead.calls)
+        assertEquals(4, dead.calls) // initial request plus three provider retries
     }
 
     @Test
