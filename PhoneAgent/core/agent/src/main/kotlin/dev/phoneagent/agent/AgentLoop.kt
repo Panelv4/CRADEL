@@ -10,6 +10,7 @@ import dev.phoneagent.observation.CoordinateMapper
 import dev.phoneagent.observation.NodeResolver
 import dev.phoneagent.policy.UntrustedContent
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -65,7 +66,7 @@ class AgentLoop(
         val taskState = TaskStateTracker(config.task)
         val runKey = config.runId.ifBlank { "run-${startedAt.toString(16)}" }
         val slots = TaskSlots.isolate(runKey, config.task)
-        val order = ActionOrder(slots)
+        var order = ActionOrder(slots)
         /** First step index per (screen hash, action signature) — feeds StepRecord.retryOf. */
         val actionFirstIndex = HashMap<String, Int>()
         // Recovery-ladder state (§14): set when the guard escalates, applied to the NEXT
@@ -83,8 +84,11 @@ class AgentLoop(
                     return finish(RunOutcome.TimedOut("Runtime limit of ${config.maxRuntimeMs / 60000} min reached."))
                 }
 
+                val controlRevision = options.userControlRevision()
+
                 // ---- observe
                 update { it.copy(status = stepStatus(forceShortPrompt || forceReobserve)) }
+                val observeStarted = System.nanoTime()
                 var before = observer.observe()
                     ?: return finish(RunOutcome.Failed("Could not read the screen (accessibility service not connected?)."))
 
@@ -118,12 +122,19 @@ class AgentLoop(
                     }
                 }
 
+                val observeMs = (System.nanoTime() - observeStarted) / 1_000_000
+
                 // ---- reason (with up to N retries on malformed output)
                 val injectionReport = UntrustedContent.scan(before.treeText)
                 var parsed: ActionParser.Parsed? = null
                 var lastError: String? = null
                 var attempts = 0
-                if (options.enableSpeculative && stepIndex == 0) {
+                if (parsed == null && stepIndex == 0) {
+                    NativeHotPath.commit(slots)?.let { hot ->
+                        parsed = ActionParser.Parsed(thought = "native hot path", action = hot)
+                    }
+                }
+                if (parsed == null && options.enableSpeculative && stepIndex == 0) {
                     SpeculativeStart.propose(config.task, before.treeText)?.let { fast ->
                         parsed = ActionParser.Parsed(thought = "speculative", action = fast)
                     }
@@ -134,6 +145,7 @@ class AgentLoop(
                 // for this step is built (values are from the final attempt).
                 var stepContractTokens: Int? = null
                 var stepLatencies: Map<String, Long>? = null
+                var promptMs = 0L
 
                 while (parsed == null && attempts <= config.maxRetriesPerStep) {
                     currentCoroutineContext().ensureActive()
@@ -152,6 +164,7 @@ class AgentLoop(
                         before.copy(screenshotBase64 = null, marksText = null)
                     }
 
+                    val promptStarted = System.nanoTime()
                     val prompt = PromptBuilder.userPrompt(
                         task = config.task,
                         observation = promptObservation,
@@ -176,6 +189,7 @@ class AgentLoop(
                         }.ifBlank { null }
                     )
 
+                    promptMs += (System.nanoTime() - promptStarted) / 1_000_000
                     val imageBytes = if (sendImage) {
                         (before.screenshotBase64?.length ?: 0) * 3L / 4
                     } else {
@@ -199,7 +213,7 @@ class AgentLoop(
                     }
                     stepContractTokens = contract.totalTokens
 
-                    val requestStartMs = System.currentTimeMillis()
+                    val requestStarted = System.nanoTime()
                     val reply = try {
                         withTimeoutOrNull(options.modelTimeoutMs) {
                             val image = before.screenshotBase64
@@ -228,7 +242,7 @@ class AgentLoop(
                                 s.copy(
                                     metrics = s.metrics.plus(
                                         promptChars = prompt.estimatedChars,
-                                        modelMs = System.currentTimeMillis() - requestStartMs,
+                                        modelMs = (System.nanoTime() - requestStarted) / 1_000_000,
                                         ttfbMs = null,
                                         completionTokens = 0,
                                         timeout = true,
@@ -256,7 +270,7 @@ class AgentLoop(
                     // Measured per-request metrics (prompt size, wall clock, TTFB, usage,
                     // image payload — the levers for diagnosing slow requests). The same
                     // numbers are also kept per step for the audit record (P1-1).
-                    val modelMs = System.currentTimeMillis() - requestStartMs
+                    val modelMs = (System.nanoTime() - requestStarted) / 1_000_000
                     stepLatencies = buildMap {
                         if (attempts == 0) {
                             put("capture", before.captureGrabMs)
@@ -372,6 +386,22 @@ class AgentLoop(
                 }
                 parsedAction.thought?.let { thought -> update { it.copy(lastThought = thought) } }
 
+                // A human may have changed the screen while the model was thinking.
+                // Discard the entire plan, including terminal conclusions, after handback.
+                if (options.userHasControl() || options.userControlRevision() != controlRevision) {
+                    while (options.userHasControl()) {
+                        update { it.copy(status = RunStatus.PAUSED) }
+                        if (options.stopRequested()) return finish(RunOutcome.StoppedByUser)
+                        if (System.currentTimeMillis() > deadline) {
+                            return finish(RunOutcome.TimedOut("Runtime limit reached while waiting for user control."))
+                        }
+                        delay(25)
+                    }
+                    order = ActionOrder(slots)
+                    lastError = "User took control; screen may have changed. Re-observe and replan."
+                    continue
+                }
+
                 // ---- terminal actions
                 when (action) {
                     is Action.Done -> {
@@ -420,22 +450,21 @@ class AgentLoop(
                 }
 
                 // ---- act
-                var pausedFor = 0L
-                while (options.userHasControl()) {
-                    update { it.copy(status = RunStatus.PAUSED) }
-                    delay(25)
-                    pausedFor += 25
-                    currentCoroutineContext().ensureActive()
-                    if (pausedFor >= 30_000L) break
+                // Check again after loop detection, immediately before dispatch.
+                if (options.userHasControl() || options.userControlRevision() != controlRevision) {
+                    order = ActionOrder(slots)
+                    lastError = "User took control; screen may have changed. Re-observe and replan."
+                    continue
                 }
-                when (val highlight = action) {
-                    is Action.TapNode -> options.onHighlight(highlight.nodeId, highlight.describe())
-                    is Action.Tap -> options.onHighlight("", highlight.describe())
-                    else -> Unit
-                }
+                options.onHighlight(
+                    (action as? Action.TapNode)?.nodeId.orEmpty(),
+                    action.overlayLine(),
+                )
                 update { it.copy(status = RunStatus.ACTING) }
                 val blocked = order.block(action, before.treeText)
                 if (blocked != null) lastError = blocked
+                val dispatchRevision = options.uiRevision()
+                val dispatchStarted = System.nanoTime()
                 val resultLine = when {
                     blocked != null -> "BLOCKED: $blocked"
                     config.dryRun -> "DRY RUN: not executed"
@@ -445,13 +474,17 @@ class AgentLoop(
                         } catch (c: CancellationException) {
                             throw c
                         } catch (e: Exception) {
-                            "action threw ${e::class.simpleName}: ${e.message}"
+                            "FAILED: action threw ${e::class.simpleName}: ${e.message}"
                         }
                     }
                 }
-                if (blocked == null) order.note(action, before.treeText)
+                val dispatchMs = (System.nanoTime() - dispatchStarted) / 1_000_000
+                if (blocked == null && !config.dryRun && actionSucceeded(resultLine)) {
+                    order.note(action, before.treeText)
+                }
 
                 // ---- verify
+                val verifyStarted = System.nanoTime()
                 var changed = false
                 var settledOk = false
                 var changeDetail: String? = null
@@ -459,7 +492,18 @@ class AgentLoop(
                 var afterPackage: String? = null
                 if (!config.dryRun) {
                     val wait = options.delayAfter()
-                    if (wait > 0) delay(wait)
+                    if (wait > 0) {
+                        val eventWait = options.awaitUiChange
+                        if (eventWait != null && blocked == null && actionSucceeded(resultLine)) {
+                            // Events only shorten the existing pacing wait. They are not
+                            // verification: a full post-action observation still follows.
+                            withTimeoutOrNull(wait) {
+                                if (!eventWait(dispatchRevision, wait)) awaitCancellation()
+                            }
+                        } else {
+                            delay(wait)
+                        }
+                    }
                     var after = withTimeoutOrNull(options.verifyTimeout()) { observer.observe() }
                     // The interface may still be settling: in text mode (no screenshot to
                     // re-capture) give it one short extra beat and re-observe once before
@@ -493,6 +537,7 @@ class AgentLoop(
                     }
                 }
 
+                val verifyMs = (System.nanoTime() - verifyStarted) / 1_000_000
                 if (changed) {
                     guard.onScreenChanged()
                     // Progress: the ladder resets with the screen.
@@ -544,7 +589,13 @@ class AgentLoop(
                     retryOf = priorIndex,
                     attemptRetries = attempts,
                     budgetMs = options.modelTimeoutMs,
-                    latenciesMs = stepLatencies,
+                    latenciesMs = buildMap {
+                        stepLatencies?.let { putAll(it) }
+                        put("observation", observeMs)
+                        put("prompt", promptMs)
+                        if (blocked == null && !config.dryRun) put("dispatch", dispatchMs)
+                        if (!config.dryRun) put("verification", verifyMs)
+                    },
                     requestHash = backend.lastRequestHash,
                     requestChars = backend.lastRequestChars,
                     requestBodyRedacted = backend.lastRequestBodyRedacted
@@ -733,10 +784,22 @@ data class AgentLoopOptions(
     val pollDirective: () -> String? = { null },
     /** User grabbed the pointer/keyboard — pause acting until this returns false. */
     val userHasControl: () -> Boolean = { false },
+    /** Monotonic revision incremented whenever the user takes control. */
+    val userControlRevision: () -> Long = { 0L },
+    /** Optional platform event hint; never evidence of an action's success. */
+    val uiRevision: () -> Long = { 0L },
+    val awaitUiChange: (suspend (revision: Long, timeoutMs: Long) -> Boolean)? = null,
     /** Overlay: circle the node we are about to use. */
     val onHighlight: (nodeId: String, label: String) -> Unit = { _, _ -> },
 ) {
     fun delayAfter(): Long = if (delayAfterActionMs >= 0) delayAfterActionMs else speed.delayAfterActionMs
     fun extraSettle(): Long = if (extraSettleMs >= 0) extraSettleMs else speed.extraSettleMs
     fun verifyTimeout(): Long = if (verifyTimeoutMs > 0) verifyTimeoutMs else speed.verifyTimeoutMs
+}
+
+/** Runner results are human-readable; treat explicit refusals and errors as non-execution. */
+internal fun actionSucceeded(result: String): Boolean {
+    val text = result.trimStart()
+    return listOf("FAILED", "BLOCKED", "DENIED", "CANCELLED", "DRY RUN", "ERROR")
+        .none { text.startsWith(it, ignoreCase = true) }
 }

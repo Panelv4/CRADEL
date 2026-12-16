@@ -57,7 +57,7 @@ silently. `platform` values other than both/ios/android fail the test.
 | Area | How verified | Evidence |
 |---|---|---|
 | **Android/iOS policy parity** | 17 identical vectors + shared `decisionSemantics` block in v2; ranks/tiers/classes pinned file↔enum (`testContractV2MatchesRiskClassEnum`) and enum↔Android (existing `strongest risk wins`, `PolicyAuditRegressionTest`) | vectors table §1; **run pending CI** |
-| **Contract compatibility** | v1 byte-identical; v2 superset; `PolicyParityTests` reads the v2 file directly (drift between file and code now fails a test) | `DEF2_MIGRATION_REPORT.md` |
+| **Contract compatibility** | v1 byte-identical; v2 superset; `PolicyParityTests` reads the v2 file directly (drift between file and code now fails a test) | `docs/audits/DEF2_MIGRATION_REPORT.md` |
 | **Audit integrity** | DEF-3 aligned: iOS writes Android's `risk` phrases (`auditPhrase`); event kinds (13), seq-gap-free, redaction-before-write tests unchanged | `PolicyTests` phrase pin; pre-existing `AuditPersistenceTests`/`RouterGuard…Audit` (baseline green in `48071529816`) |
 | **Approval state transitions** | PENDING→GRANTED/DENIED/EXPIRED semantics untouched; timeout/dismissal/STOP-denies tests unchanged and decision-agnostic (valid for the new HIGH-always path) | `ApprovalLifecycleTests`, `NotificationApprovalTests` — ✅ re-run green in `48218165060` |
 | **Tool execution boundaries** | policy consulted before every `surface.execute`; deny/awaiting-approval never executes; new loop tests cover confirm-off HIGH denial and duplicate denied proposals | `LoopTests.testConfirmOffHighRiskProposalStillRequiresApproval`, `testDuplicateDeniedProposalNeverExecutes` — ✅ run green in `48218165060` |

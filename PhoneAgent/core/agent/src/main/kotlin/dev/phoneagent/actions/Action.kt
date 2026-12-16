@@ -82,6 +82,30 @@ sealed interface Action {
     data class ReadFile(val path: String, val query: String? = null) : Action {
         override val name = "read_file"
     }
+
+    /**
+     * Android AlarmClock.ACTION_SET_ALARM. Faster than tapping Clock.
+     * Still not proof the alarm exists — DonePostcondition checks the tree.
+     */
+    data class SetAlarm(
+        val hour24: Int,
+        val minute: Int,
+        val message: String? = null,
+    ) : Action {
+        override val name = "set_alarm"
+    }
+
+    /**
+     * Calendar insert intent (pre-filled editor or provider write).
+     * Not proof the event was saved — DonePostcondition checks the tree.
+     */
+    data class CreateEvent(
+        val title: String,
+        val hour24: Int,
+        val minute: Int,
+    ) : Action {
+        override val name = "create_event"
+    }
 }
 
 /** Bounds-checked text for a node's on-screen box. */

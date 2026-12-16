@@ -1,8 +1,13 @@
 package dev.phoneagent.actions
 
 import android.accessibilityservice.AccessibilityService
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.os.SystemClock
+import android.provider.AlarmClock
+import android.provider.CalendarContract
 import android.view.accessibility.AccessibilityNodeInfo
+import java.util.Calendar
 import dev.phoneagent.observation.Rect2
 import dev.phoneagent.observation.UiTreeBuilder
 import dev.phoneagent.shizuku.ShizukuPolicy
@@ -53,6 +58,8 @@ class ActionExecutor(
         is Action.ReadFile -> Result.Failed(
             "read_file is handled by the file-inspection path, not the accessibility executor."
         )
+        is Action.SetAlarm -> setAlarm(action)
+        is Action.CreateEvent -> createEvent(action)
     }
 
     // ---------------------------------------------------------------- taps and gestures
@@ -223,6 +230,60 @@ class ActionExecutor(
     private fun openUrl(url: String): Result =
         if (launcher.openUrl(url)) Result.Ok("opened $url", changedScreen = true)
         else Result.Failed("No app could handle $url.")
+
+    /**
+     * AlarmClock intent. EXTRA_SKIP_UI is a hint — OEMs may still show Clock.
+     * Launching the intent is not proof the alarm exists.
+     */
+    private fun setAlarm(a: Action.SetAlarm): Result {
+        val intent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
+            putExtra(AlarmClock.EXTRA_HOUR, a.hour24)
+            putExtra(AlarmClock.EXTRA_MINUTES, a.minute)
+            putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+            a.message?.takeIf { it.isNotBlank() }?.let { putExtra(AlarmClock.EXTRA_MESSAGE, it) }
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return startExternal(intent, "set_alarm ${a.hour24}:${"%02d".format(a.minute)}")
+    }
+
+    /**
+     * Pre-filled calendar editor. Does not silently write without the user
+     * (or the OEM) confirming save. Tree proof still required for Done.
+     */
+    private fun createEvent(a: Action.CreateEvent): Result {
+        val begin = eventBeginMillis(a.hour24, a.minute)
+        val intent = Intent(Intent.ACTION_INSERT).apply {
+            data = CalendarContract.Events.CONTENT_URI
+            putExtra(CalendarContract.Events.TITLE, a.title)
+            putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, begin)
+            putExtra(CalendarContract.EXTRA_EVENT_END_TIME, begin + 60L * 60L * 1000L)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return startExternal(intent, "create_event \"${a.title.take(40)}\"")
+    }
+
+    private fun eventBeginMillis(hour24: Int, minute: Int): Long {
+        val cal = Calendar.getInstance()
+        cal.set(Calendar.HOUR_OF_DAY, hour24)
+        cal.set(Calendar.MINUTE, minute)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        if (cal.timeInMillis < System.currentTimeMillis() - 60_000L) {
+            cal.add(Calendar.DAY_OF_YEAR, 1)
+        }
+        return cal.timeInMillis
+    }
+
+    private fun startExternal(intent: Intent, label: String): Result {
+        return try {
+            service.startActivity(intent)
+            Result.Ok("launched $label", changedScreen = true)
+        } catch (_: ActivityNotFoundException) {
+            Result.Failed("No app on this phone handles $label.")
+        } catch (e: SecurityException) {
+            Result.Failed("$label was refused: ${e.message}")
+        }
+    }
 
     // ---------------------------------------------------------------- helpers
 

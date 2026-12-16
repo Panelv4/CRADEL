@@ -1,3 +1,7 @@
+> Task :core:agent:test
+
+> Task :app:testDebugUnitTest
+
 dev.phoneagent.actions.ScrollGeometryTest > gesture stays centred and spans exactly the requested distance PASSED
 
 dev.phoneagent.actions.ScrollGeometryTest > horizontal directions are opposite too PASSED
@@ -136,15 +140,11 @@ dev.phoneagent.ui.setup.PermissionStatusTest > no input combination fabricates a
 
 dev.phoneagent.ui.setup.PermissionStatusTest > before the first ask the state is not requested, not denied PASSED
 
-> Task :app:processDebugAndroidTestJavaRes
-> Task :app:mergeProjectDexDebugAndroidTest FROM-CACHE
-> Task :app:mergeDebugAndroidTestJavaResource
+> Task :app:coverageReport
 > Task :app:packageDebugAndroidTest
 > Task :app:createDebugAndroidTestApkListingFileRedirect
 > Task :app:assembleDebugAndroidTest
-> Task :core:agent:test
-> Task :app:coverageReport
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1797333511999.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_4-1797410478706.json
 
-BUILD SUCCESSFUL in 15s
-79 actionable tasks: 18 executed, 4 from cache, 57 up-to-date
+BUILD SUCCESSFUL in 20s
+79 actionable tasks: 21 executed, 2 from cache, 56 up-to-date

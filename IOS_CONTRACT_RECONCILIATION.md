@@ -179,6 +179,6 @@ contract ↔ Android `riskClasses` (parse Kotlin enum vs JSON) to prevent recurr
   phrase alignment.
 - Enforcement: iOS `PolicyParityTests` (reads v2 + shared vectors) + Android
   `PolicyParityVectorsTest` (same vectors).
-- Full evidence, commit hashes and CI run ids: `DEF1_REMEDIATION_REPORT.md`,
-  `DEF2_MIGRATION_REPORT.md`, `PARITY_TEST_REPORT.md`,
+- Full evidence, commit hashes and CI run ids: `docs/audits/DEF1_REMEDIATION_REPORT.md`,
+  `docs/audits/DEF2_MIGRATION_REPORT.md`, `PARITY_TEST_REPORT.md`,
   `REMEDIATION_VALIDATION_REPORT.md`.

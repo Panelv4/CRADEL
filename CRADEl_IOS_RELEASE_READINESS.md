@@ -157,7 +157,7 @@ Shortcuts, ScreenCaptureKit spikes (all roadmap with device-first spikes).
    `policyExplain` contract fields.
 4. Notification approval presentation is compile- and policy-tested only.
 5. No background execution: iOS suspension rules apply (documented in
-   `CRADEL_IOS_ARCHITECTURE.md`).
+   `docs/audits/CRADEL_IOS_ARCHITECTURE.md`).
 6. Verification settle-timing (extra re-observe beat) not yet exercised at runtime.
 7. `Phone-agent-complete.zip` in the workspace is untracked and must never be committed.
 8. **Known contract discrepancy (not silently fixed):** `shared/contract/

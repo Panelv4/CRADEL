@@ -32,7 +32,9 @@ data class Observation(
     /** P-audit: resource ids by node id — target identity when a node has no label. */
     val nodeResources: Map<String, String> = emptyMap(),
     /** P-audit: editable node ids — their text is content, never a control label. */
-    val editableNodes: Set<String> = emptySet()
+    val editableNodes: Set<String> = emptySet(),
+    /** Platform invalidation revision captured before the snapshot; null if unsupported. */
+    val stateVersion: Long? = null
 ) {
     val isEmpty: Boolean get() = nodeCount == 0
     val hasImage: Boolean get() = !screenshotBase64.isNullOrBlank()
@@ -374,6 +376,28 @@ fun Action.signature(): String = when (this) {
     is Action.Fail -> "fail"
     is Action.RequestScreenshot -> "request_screenshot"
     is Action.ReadFile -> "read_file:$path${query?.let { ":$it" } ?: ""}"
+    is Action.SetAlarm -> "set_alarm:$hour24:$minute"
+    is Action.CreateEvent -> "create_event:$hour24:$minute:$title"
+}
+
+/** Skydive-style on-screen line — what the user should see while we act. */
+fun Action.overlayLine(): String = when (this) {
+    is Action.TypeText -> text.ifBlank { "Typing" }
+    is Action.Tap -> "Tapping"
+    is Action.TapNode -> "Tapping"
+    is Action.Swipe -> "Swiping"
+    is Action.Scroll -> "Scrolling"
+    is Action.Press -> "Pressing $button"
+    is Action.OpenApp -> "Opening $packageOrName"
+    is Action.OpenUrl -> "Opening $url"
+    is Action.Wait -> "Waiting"
+    is Action.AskUser -> question
+    is Action.Done -> summary
+    is Action.Fail -> reason
+    is Action.RequestScreenshot -> "Looking"
+    is Action.ReadFile -> "Reading"
+    is Action.SetAlarm -> "Alarm %02d:%02d".format(hour24, minute)
+    is Action.CreateEvent -> title.ifBlank { "New event" }
 }
 
 /** Short human description of an action, for logs and the run view. */
@@ -392,4 +416,6 @@ fun Action.describe(): String = when (this) {
     is Action.Fail -> "fail"
     is Action.RequestScreenshot -> "request screenshot"
     is Action.ReadFile -> "read_file $path" + (query?.let { " ?$it" } ?: "")
+    is Action.SetAlarm -> "set_alarm ${"%02d:%02d".format(hour24, minute)}"
+    is Action.CreateEvent -> "create_event \"$title\" ${"%02d:%02d".format(hour24, minute)}"
 }

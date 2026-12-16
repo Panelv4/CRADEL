@@ -50,6 +50,10 @@ class GuardedActionRunner(
      * StopStore reference — so this choke point stays pure JVM.
      */
     private val stopRequested: () -> Boolean = { false },
+    private val userHasControl: () -> Boolean = { false },
+    private val userControlRevision: () -> Long = { 0L },
+    /** False rejects stale snapshots, both before policy and after an approval wait. */
+    private val observationCurrent: (Observation) -> Boolean = { true },
 ) : ActionRunner {
 
     @Volatile
@@ -64,6 +68,7 @@ class GuardedActionRunner(
     override fun lastApproval(): String? = approvalLabel
 
     override suspend fun run(action: Action): String {
+        val controlRevision = userControlRevision()
         // Only the approval path of THIS action may carry an approval label.
         approvalLabel = null
         // P4: authorization expires with the task. A stale action after finish/cancel
@@ -79,6 +84,10 @@ class GuardedActionRunner(
                 return "FAILED: no current screen snapshot; refusing to act blind."
             }
 
+        if (!observationCurrent(observation)) {
+            decisionLabel = "stale-screen"
+            return "BLOCKED: screen changed since observation; re-observe and replan."
+        }
         val decision = gate.checkAction(action, observation)
         onDecision(action, decision)
         decisionLabel = when (decision) {
@@ -151,6 +160,18 @@ class GuardedActionRunner(
             return "CANCELLED by user"
         }
 
+        if (userHasControl() || userControlRevision() != controlRevision) {
+            decisionLabel = "user-control"
+            return "BLOCKED: user has control; re-observe and replan after handback."
+        }
+        if (!authorizationActive()) {
+            decisionLabel = "auth-expired"
+            return "BLOCKED: task authorization expired before dispatch."
+        }
+        if (!observationCurrent(observation)) {
+            decisionLabel = "stale-screen"
+            return "BLOCKED: screen changed before dispatch; re-observe and replan."
+        }
         val result = execute(action)
 
         if (stopRequested()) {
@@ -175,6 +196,8 @@ class GuardedActionRunner(
         is Action.Fail -> "give up"
         is Action.RequestScreenshot -> "request a screenshot"
         is Action.ReadFile -> "read " + action.path + (action.query?.let { " ?$it" } ?: "")
+        is Action.SetAlarm -> "set alarm ${action.hour24}:${action.minute}"
+        is Action.CreateEvent -> "create event \"${action.title.take(40)}\""
     }
 
     /** Risk shown to the user when the dialog opens; used for the heads-up notification text. */

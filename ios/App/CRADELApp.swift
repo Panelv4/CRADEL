@@ -29,6 +29,8 @@ struct RootView: View {
                 .tabItem { Label("Chat", systemImage: "bubble.left.and.bubble.right") }
             RunView()
                 .tabItem { Label("Run", systemImage: "list.bullet.rectangle") }
+            VisualWorkspace()
+                .tabItem { Label("Visual", systemImage: "viewfinder") }
             SettingsView()
                 .tabItem { Label("Settings", systemImage: "gearshape") }
         }

@@ -230,3 +230,10 @@ app/src/main/java/dev/phoneagent/
 ## License
 
 Apache-2.0.
+
+### Real-time performance engineering
+
+See [the initial runtime audit](../docs/REALTIME_ENGINEERING_AUDIT.md) and the
+[performance lab protocol](../benchmarks/performance_lab/README.md). Current work is
+instrumentation and planning; continuous observation and real-device speedup claims
+remain unvalidated.

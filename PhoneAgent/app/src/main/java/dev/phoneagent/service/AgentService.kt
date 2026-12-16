@@ -339,6 +339,8 @@ class AgentService : Service() {
             else -> "Step ${snapshot.stepCount}"
         }
         overlay?.setStatus(line)
+        LiveHud.ensure(this)
+        LiveHud.setAction(line)
         updateNotification(
             when (snapshot.status) {
                 dev.phoneagent.agent.RunStatus.DONE -> "Done"

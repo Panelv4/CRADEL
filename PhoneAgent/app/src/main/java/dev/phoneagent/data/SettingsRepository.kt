@@ -52,6 +52,8 @@ class SettingsRepository(private val context: Context) {
                 ?: BackendKind.LLAMA_SERVER,
             autopilot = prefs[KEY_AUTOPILOT] ?: false,
             actionSpeed = dev.phoneagent.agent.ActionSpeed.fromPersisted(prefs[KEY_ACTION_SPEED]),
+            experimentalEventPacing = prefs[KEY_EVENT_PACING] ?: false,
+            experimentalStaleScreenGuard = prefs[KEY_STALE_SCREEN_GUARD] ?: false,
             wakeWord = prefs[KEY_WAKE_WORD] ?: true,
             speakResults = prefs[KEY_SPEAK_RESULTS] ?: true,
             gmailAddress = prefs[KEY_GMAIL] ?: "",
@@ -175,6 +177,8 @@ class SettingsRepository(private val context: Context) {
                     ?: BackendKind.LLAMA_SERVER,
                 autopilot = prefs[KEY_AUTOPILOT] ?: false,
                 actionSpeed = dev.phoneagent.agent.ActionSpeed.fromPersisted(prefs[KEY_ACTION_SPEED]),
+                experimentalEventPacing = prefs[KEY_EVENT_PACING] ?: false,
+                experimentalStaleScreenGuard = prefs[KEY_STALE_SCREEN_GUARD] ?: false,
                 wakeWord = prefs[KEY_WAKE_WORD] ?: true,
                 speakResults = prefs[KEY_SPEAK_RESULTS] ?: true,
                 gmailAddress = prefs[KEY_GMAIL] ?: "",
@@ -205,6 +209,8 @@ class SettingsRepository(private val context: Context) {
             prefs[KEY_BACKEND_KIND] = next.backendKind.name
             prefs[KEY_AUTOPILOT] = next.autopilot
             prefs[KEY_ACTION_SPEED] = next.actionSpeed.name
+            prefs[KEY_EVENT_PACING] = next.experimentalEventPacing
+            prefs[KEY_STALE_SCREEN_GUARD] = next.experimentalStaleScreenGuard
             prefs[KEY_WAKE_WORD] = next.wakeWord
             prefs[KEY_SPEAK_RESULTS] = next.speakResults
             prefs[KEY_GMAIL] = next.gmailAddress
@@ -238,6 +244,8 @@ class SettingsRepository(private val context: Context) {
         val KEY_TOOL_CALLS_EXPERIMENT = booleanPreferencesKey("tool_calls_experiment")
         val KEY_BACKEND_KIND = stringPreferencesKey("backend_kind")
         val KEY_AUTOPILOT = booleanPreferencesKey("autopilot")
+        val KEY_EVENT_PACING = booleanPreferencesKey("experimental_event_pacing")
+        val KEY_STALE_SCREEN_GUARD = booleanPreferencesKey("experimental_stale_screen_guard")
         val KEY_ACTION_SPEED = stringPreferencesKey("action_speed")
         val KEY_WAKE_WORD = booleanPreferencesKey("wake_word")
         val KEY_SPEAK_RESULTS = booleanPreferencesKey("speak_results")

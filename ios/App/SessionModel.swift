@@ -78,6 +78,10 @@ final class SessionModel: ObservableObject {
     @Published var pendingApproval: ApprovalPrompt?
     @Published var browserURL = "https://example.com"
     @Published var isBusy = false
+    @Published var showingVisual = false
+    @Published var visualPrompt = ""
+    @Published var visualCamera = false
+    private var voiceArmedUntil = Date.distantPast
 
     let settings: SettingsStore
     let stop = StopStore()
@@ -256,6 +260,12 @@ final class SessionModel: ObservableObject {
         guard !text.isEmpty, !isBusy else { return }
         input = ""
         appendChat(ChatItem(kind: .user, text: text))
+        if let mode = VisualIntent.match(text) {
+            visualPrompt = text
+            visualCamera = mode == .camera
+            showingVisual = true
+            return
+        }
         switch ChatRouter.route(text) {
         case .startTask(let task, let ack):
             appendChat(ChatItem(kind: .ack, text: ack))
@@ -280,6 +290,28 @@ final class SessionModel: ObservableObject {
             }
             runTask = task
         }
+    }
+
+    /// Spoken wake/task routing is limited to CRADEL's in-app browser surface on iOS.
+    func sendSpoken(_ raw: String) {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        if VisualIntent.match(text) != nil { input = text; send(); return }
+        let pattern = #"^(?:(?:hey|ok|okay)\s+)?(?:cradel|cradle)\b[\s,:.!-]*"#
+        if let range = text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) {
+            let task = String(text[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+            if task.isEmpty {
+                voiceArmedUntil = Date().addingTimeInterval(12)
+                appendChat(ChatItem(kind: .notice, text: "Listening. Say the task for CRADEL's in-app browser."))
+                return
+            }
+            voiceArmedUntil = .distantPast
+            input = "task: " + task
+        } else if Date() < voiceArmedUntil {
+            voiceArmedUntil = .distantPast
+            input = "task: " + text
+        } else { input = text }
+        send()
     }
 
     private func friendlyModelMessage(_ failure: LlmFailure) -> String {

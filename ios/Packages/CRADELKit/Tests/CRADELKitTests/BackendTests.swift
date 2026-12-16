@@ -163,4 +163,23 @@ final class BackendTests: XCTestCase {
         XCTAssertNil(EndpointClassifier.classify("not a url"))
         XCTAssertNil(EndpointClassifier.classify("ftp://x.test"))
     }
+    func testVisualRequestIncludesImageAndDoesNotUseAgentSchema() async throws {
+        MockProtocol.stub = .init(status: 200, body: Data(#"{"choices":[{"message":{"content":"{}"}}]}"#.utf8), error: nil)
+        _ = try await makeBackend().completeVisual(system: "draw", user: "look", jpeg: Data([1, 2, 3]))
+        let req = try XCTUnwrap(MockProtocol.lastRequest)
+        let body = try XCTUnwrap(MockProtocol.body(of: req))
+        let payload = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertNil(payload["response_format"])
+        let messages = try XCTUnwrap(payload["messages"] as? [[String: Any]])
+        let parts = try XCTUnwrap(messages.last?["content"] as? [[String: Any]])
+        let image = try XCTUnwrap(parts.last?["image_url"] as? [String: String])
+        XCTAssertEqual(image["url"], "data:image/jpeg;base64,AQID")
+    }
+
+    func testVisualRequestRespectsLocalOnly() async {
+        do {
+            _ = try await makeBackend(localOnly: true).completeVisual(system: "x", user: "y", jpeg: Data([1]))
+            XCTFail("Remote endpoint must be refused before sending camera data")
+        } catch { XCTAssertNil(MockProtocol.lastRequest) }
+    }
 }

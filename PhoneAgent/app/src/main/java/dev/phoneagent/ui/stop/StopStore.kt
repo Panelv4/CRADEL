@@ -33,6 +33,8 @@ object StopStore {
     @Volatile
     private var lastUserTouchMs: Long = 0L
 
+    fun controlRevision(): Long = _pauseEvents.value.toLong()
+
     fun requestPause() {
         lastUserTouchMs = System.currentTimeMillis()
         _pauseEvents.value += 1

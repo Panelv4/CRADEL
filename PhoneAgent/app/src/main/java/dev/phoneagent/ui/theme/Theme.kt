@@ -1,30 +1,58 @@
 package dev.phoneagent.ui.theme
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+
+/** Quiet dark studio palette — amber used as a signal, not a wallpaper. */
+object Cradel {
+    val Bg = Color(0xFF0B0C0F)
+    val Surface = Color(0xFF14161B)
+    val Surface2 = Color(0xFF1C1F26)
+    val Line = Color(0xFF2A2E36)
+    val Amber = Color(0xFFE8A04A)
+    val AmberDim = Color(0xFFB87528)
+    val Gold = Color(0xFFFFD9A0)
+    val Text = Color(0xFFF3F0EA)
+    val Muted = Color(0xFF8E8A82)
+    val Danger = Color(0xFFFF8A80)
+    val Ok = Color(0xFF8FCB9B)
+}
 
 private val CradelColors = darkColorScheme(
-    primary = Color(0xFFFFA13B),
-    onPrimary = Color(0xFF241102),
-    primaryContainer = Color(0xFF542809),
-    onPrimaryContainer = Color(0xFFFFDFC0),
-    secondary = Color(0xFFFFD179),
-    onSecondary = Color(0xFF261800),
-    tertiary = Color(0xFFE7A26C),
-    background = Color(0xFF080705),
-    onBackground = Color(0xFFF4EDE4),
-    surface = Color(0xFF15110D),
-    onSurface = Color(0xFFF4EDE4),
-    surfaceVariant = Color(0xFF251B12),
-    onSurfaceVariant = Color(0xFFB9A58E),
-    error = Color(0xFFFF9C8F),
-    onError = Color(0xFF350F0A)
+    primary = Cradel.Amber,
+    onPrimary = Color(0xFF1A1208),
+    primaryContainer = Color(0xFF3A2A16),
+    onPrimaryContainer = Cradel.Gold,
+    secondary = Cradel.Gold,
+    onSecondary = Color(0xFF1A140C),
+    background = Cradel.Bg,
+    onBackground = Cradel.Text,
+    surface = Cradel.Surface,
+    onSurface = Cradel.Text,
+    surfaceVariant = Cradel.Surface2,
+    onSurfaceVariant = Cradel.Muted,
+    outline = Cradel.Line,
+    error = Cradel.Danger,
+    onError = Color(0xFF2A0C0A),
 )
 
-/** CRADEL's ember-toned holographic palette is stable across Android versions. */
+private val CradelType = Typography(
+    headlineSmall = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 22.sp, letterSpacing = (-0.3).sp),
+    titleLarge = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 20.sp, letterSpacing = (-0.2).sp),
+    titleMedium = TextStyle(fontWeight = FontWeight.Medium, fontSize = 16.sp),
+    bodyLarge = TextStyle(fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 22.sp),
+    bodyMedium = TextStyle(fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp),
+    labelLarge = TextStyle(fontWeight = FontWeight.Medium, fontSize = 13.sp),
+    labelSmall = TextStyle(fontWeight = FontWeight.Medium, fontSize = 11.sp, letterSpacing = 0.4.sp),
+)
+
 @Composable
 fun PhoneAgentTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = CradelColors, content = content)
+    MaterialTheme(colorScheme = CradelColors, typography = CradelType, content = content)
 }

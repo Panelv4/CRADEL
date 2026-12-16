@@ -12,6 +12,7 @@ import dev.phoneagent.observation.UiTreeFormatter
 import dev.phoneagent.policy.ActionDecision
 import dev.phoneagent.policy.ScreenDecision
 import dev.phoneagent.service.GuardedActionRunner
+import dev.phoneagent.service.LiveHud
 import dev.phoneagent.service.PhoneAgentAccessibilityService
 import dev.phoneagent.ui.stop.ApprovalBroker
 import dev.phoneagent.ui.stop.StopStore
@@ -121,6 +122,9 @@ object AgentRuntime {
             withContext(Dispatchers.Main) {
                 val builder = service.treeBuilder ?: return@withContext null
                 SettleWatcher.awaitSettled()
+                // Capture before traversing; an event during the traversal or image
+                // capture invalidates the observation rather than blessing a mixed tree.
+                val snapshotVersion = PhoneAgentAccessibilityService.uiChanges.revisions.value.number
                 val snapshot = builder.snapshot(maxNodes = treeNodeLimit(settings))
 
                 var imageBase64: String? = null
@@ -209,7 +213,8 @@ object AgentRuntime {
                             ?.let { node.nodeId to it }
                     }.toMap(),
                     editableNodes = snapshot.flat.nodes.filter { it.editable }
-                        .map { it.nodeId }.toSet()
+                        .map { it.nodeId }.toSet(),
+                    stateVersion = snapshotVersion
                 )
             }
         }
@@ -300,6 +305,13 @@ object AgentRuntime {
             // Tri-platform: the runner lives in :core:agent now; the Android STOP
             // store is injected here so the choke point stays pure JVM.
             stopRequested = { StopStore.isStopRequested() },
+            userHasControl = { StopStore.userHasControl() },
+            userControlRevision = { StopStore.controlRevision() },
+            observationCurrent = { observation ->
+                !settings.experimentalStaleScreenGuard || (observation.stateVersion?.let { version ->
+                    PhoneAgentAccessibilityService.uiChanges.revisions.value.number == version
+                } ?: false)
+            },
         )
 
         val loop = AgentLoop(
@@ -330,6 +342,17 @@ object AgentRuntime {
                     dev.phoneagent.agent.ActionSpeed.FAST ||
                     settings.actionSpeed == dev.phoneagent.agent.ActionSpeed.FASTEST,
                 userHasControl = { StopStore.userHasControl() },
+                userControlRevision = { StopStore.controlRevision() },
+                uiRevision = { PhoneAgentAccessibilityService.uiChanges.revisions.value.number },
+                awaitUiChange = if (settings.experimentalEventPacing) {
+                    { revision, timeout ->
+                        PhoneAgentAccessibilityService.uiChanges.awaitAfter(revision, timeout)
+                    }
+                } else null,
+                onHighlight = { _, label ->
+                    LiveHud.ensure(appCtx)
+                    LiveHud.setAction(label)
+                },
             )
         )
 
@@ -463,7 +486,7 @@ object AgentRuntime {
         action: Action
     ): String = withContext(Dispatchers.Main) {
         val executor: ActionExecutor = service.executor
-            ?: return@withContext "Accessibility service is not connected; action skipped."
+            ?: return@withContext "FAILED: Accessibility service is not connected; action skipped."
         when (val result = executor.execute(action)) {
             is ActionExecutor.Result.Ok -> result.detail
             is ActionExecutor.Result.Failed -> "FAILED: ${result.reason}"

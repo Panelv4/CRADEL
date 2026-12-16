@@ -70,6 +70,7 @@ public final class OpenAICompatBackend: ModelBackend, @unchecked Sendable {
 
     public let config: Config
     private let session: URLSession
+    private let visualSession: URLSession
     public private(set) var lastFinishReason: String?
     public private(set) var lastPromptTokens: Int?
     public private(set) var lastCompletionTokens: Int?
@@ -88,10 +89,14 @@ public final class OpenAICompatBackend: ModelBackend, @unchecked Sendable {
         self.config = config
         if let session {
             self.session = session
+            self.visualSession = session
         } else {
             self.session = URLSession(configuration: .default,
                                       delegate: TransportRedirectDelegate(),
                                       delegateQueue: nil)
+            self.visualSession = URLSession(configuration: .ephemeral,
+                                            delegate: VisualRedirectDelegate(),
+                                            delegateQueue: nil)
         }
     }
 
@@ -133,6 +138,17 @@ public final class OpenAICompatBackend: ModelBackend, @unchecked Sendable {
         }
     }
 
+    /// Visual workspace uses its own prompt-only schema; image bytes go only to the
+    /// configured origin and never through the agent-action response schema.
+    public func completeVisual(system: String, user: String, jpeg: Data? = nil) async throws -> ModelReply {
+        if let jpeg, jpeg.count > 2_000_000 {
+            throw LlmFailure.malformed(detail: "Camera frame is too large.")
+        }
+        return try await completeOnce(system: system, user: user, temperature: 0.2,
+                                      maxTokens: 1800, includeResponseFormat: false,
+                                      jpeg: jpeg, visual: true)
+    }
+
     private static func isResponseFormatRejection(_ detail: String) -> Bool {
         let d = detail.lowercased()
         return d.contains("response_format") || d.contains("json_schema")
@@ -141,7 +157,8 @@ public final class OpenAICompatBackend: ModelBackend, @unchecked Sendable {
 
     private func completeOnce(system: String, user: String,
                               temperature: Double, maxTokens: Int,
-                              includeResponseFormat: Bool) async throws -> ModelReply {
+                              includeResponseFormat: Bool, jpeg: Data? = nil,
+                              visual: Bool = false) async throws -> ModelReply {
         if let blocked = EndpointClassifier.blockedByLocalOnly(config.baseUrl, localOnly: config.localOnly) {
             throw LlmFailure.policyBlocked(detail: blocked)
         }
@@ -163,12 +180,21 @@ public final class OpenAICompatBackend: ModelBackend, @unchecked Sendable {
         if let key = config.apiKey, !key.isEmpty {
             request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         }
+        let userContent: Any
+        if let jpeg {
+            userContent = [
+                ["type": "text", "text": user],
+                ["type": "image_url", "image_url": ["url": "data:image/jpeg;base64,\(jpeg.base64EncodedString())"]],
+            ] as [[String: Any]]
+        } else {
+            userContent = user
+        }
         var body: [String: Any] = [
             "model": config.modelName,
             "messages": [
                 ["role": "system", "content": system],
-                ["role": "user", "content": user],
-            ],
+                ["role": "user", "content": userContent],
+            ] as [[String: Any]],
             "temperature": temperature,
             "top_p": 0.95,
             "max_tokens": maxTokens,
@@ -196,7 +222,7 @@ public final class OpenAICompatBackend: ModelBackend, @unchecked Sendable {
         let data: Data
         let http: HTTPURLResponse
         do {
-            (data, http) = try await perform(request)
+            (data, http) = try await perform(request, visual: visual)
         } catch let failure as LlmFailure {
             lastLatencyMs = Int(Date().timeIntervalSince(started) * 1000)
             throw failure
@@ -269,11 +295,27 @@ public final class OpenAICompatBackend: ModelBackend, @unchecked Sendable {
     /// Task cancels the REAL URLSessionDataTask in flight. Cancellation surfaces as
     /// URLError(.cancelled) and is re-thrown as CancellationError so it can never be
     /// mistaken for a network failure (cancellation ≠ unreachable).
-    private func perform(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let (data, response) = try await session.data(for: request)
+    private func perform(_ request: URLRequest, visual: Bool = false) async throws -> (Data, HTTPURLResponse) {
+        let (data, response) = try await (visual ? visualSession : session).data(for: request)
         guard let http = response as? HTTPURLResponse else {
             throw LlmFailure.unreachable(detail: "No HTTP response.")
         }
         return (data, http)
+    }
+}
+
+/// Camera data and visual prompts must not be forwarded to a different origin.
+private final class VisualRedirectDelegate: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        guard let source = task.originalRequest?.url, let destination = request.url else {
+            completionHandler(nil); return
+        }
+        switch TransportPolicy.decideRedirect(from: source, to: destination) {
+        case .allow: completionHandler(request)
+        case .allowStripCredentials, .deny: completionHandler(nil)
+        }
     }
 }
