@@ -1,9 +1,9 @@
 coverage gate — line coverage from PhoneAgent/app/build/reports/jacoco/coverageReport/coverageReport.xml
 group       covered   missed    total     pct
 parser          396        8      404   98.0% OK
-loop            582       42      624   93.3% OK
+loop            621       40      661   93.9% OK
 policy          777       78      855   90.9% OK
 backend         993      230     1223   81.2% OK
-core           2748      358     3106   88.5% OK
-app            6458     7068    13526   47.7% (informational)
+core           2787      356     3143   88.7% OK
+app            6549     7092    13641   48.0% (informational)
 PASS: every core group and the combined core coverage >= 80.0%
