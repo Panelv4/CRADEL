@@ -42,14 +42,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          PHASE="inputs"
+          trap 'echo "::error::Release failed during $PHASE at line $LINENO"' ERR
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
           [[ "$ANDROID_RUN" =~ ^[0-9]+$ && "$WINDOWS_RUN" =~ ^[0-9]+$ ]]
           [[ "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
           grep -Fq "versionName = \"$VERSION\"" PhoneAgent/app/build.gradle.kts
           grep -Fq "version = \"$VERSION\"" PhoneAgent/desktop/build.gradle.kts
+          PHASE="version and notes validation"
           NOTES="PhoneAgent/docs/RELEASE-NOTES-${VERSION}.md"
           test -f "$NOTES"
+          PHASE="verify source workflow runs"
           for entry in "$ANDROID_RUN:Build debug APK" "$WINDOWS_RUN:Desktop package (Windows)"; do
             id="${entry%%:*}"
             expected="${entry#*:}"
@@ -57,24 +61,32 @@ jobs:
               jq -e --arg sha "$SOURCE_SHA" --arg name "$expected" \
                 '.head_sha == $sha and .name == $name and .status == "completed" and .conclusion == "success"' >/dev/null
           done
+          PHASE="check existing release"
           TAG="v$VERSION"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release $TAG already exists; refusing to overwrite it." >&2
             exit 1
           fi
+          PHASE="download Android artifact"
           mkdir -p downloads/android downloads/windows release
           gh run download "$ANDROID_RUN" --repo "$GITHUB_REPOSITORY" -n PhoneAgent-debug-apk -D downloads/android
+          PHASE="download Windows artifact"
           WINDOWS_ARTIFACT="CRADEL-desktop-${VERSION}-${SOURCE_SHA:0:7}.exe"
           gh run download "$WINDOWS_RUN" --repo "$GITHUB_REPOSITORY" -n "$WINDOWS_ARTIFACT" -D downloads/windows
+          PHASE="prepare files"
           mapfile -t apks < <(find downloads/android -type f -name '*.apk')
           mapfile -t exes < <(find downloads/windows -type f -name '*.exe')
           [[ ${#apks[@]} -eq 1 && ${#exes[@]} -eq 1 ]]
           cp "${apks[0]}" "release/CRADEL-android-debug-${VERSION}.apk"
           cp "${exes[0]}" "release/CRADEL-desktop-${VERSION}-${SOURCE_SHA:0:7}.exe"
           (cd release && sha256sum ./*.apk ./*.exe > SHA256SUMS.txt)
+          PHASE="create draft release"
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --target "$SOURCE_SHA" \
             --title "CRADEL $VERSION" --notes-file "$NOTES"
+          PHASE="upload release assets"
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" release/*
+          PHASE="verify release assets"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets |
             jq -e '.assets | length == 3' >/dev/null
+          PHASE="publish release"
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
