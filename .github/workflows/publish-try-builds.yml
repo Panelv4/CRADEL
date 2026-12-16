@@ -1,85 +1,80 @@
-name: Publish try builds
-
-# Puts the already-built Windows installer and Android debug APK on the
-# GitHub Releases page so people can try them. The .exe is unsigned and
-# the APK is a debug build.
+name: Release verified Android and Windows builds
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - arena/c81ef63b-phone-agent
-    paths:
-      - ".github/workflows/publish-try-builds.yml"
+    inputs:
+      version:
+        description: Version without v prefix
+        required: true
+        type: string
+      source_sha:
+        description: Exact source commit built by both runs
+        required: true
+        type: string
+      android_run:
+        description: Successful Android workflow run ID
+        required: true
+        type: string
+      windows_run:
+        description: Successful Windows package workflow run ID
+        required: true
+        type: string
 
 permissions:
   contents: write
   actions: read
 
 jobs:
-  publish:
-    name: Create GitHub Release
+  release:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-
-      - name: Download built artifacts
+        with:
+          ref: ${{ inputs.source_sha }}
+      - name: Verify, upload, then publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          ANDROID_RUN: ${{ inputs.android_run }}
+          WINDOWS_RUN: ${{ inputs.windows_run }}
+        shell: bash
         run: |
           set -euo pipefail
-          mkdir -p dist-rel out
-          gh run download 48492437685 --repo "${{ github.repository }}" \
-            -n "CRADEL-desktop-0.1.0-917d53c.exe" -D dist-rel
-          gh run download 48492437528 --repo "${{ github.repository }}" \
-            -n "PhoneAgent-debug-apk" -D dist-rel
-          find dist-rel -type f -print
-          exe=$(find dist-rel -name '*.exe' | head -1)
-          apk=$(find dist-rel -name '*.apk' | head -1)
-          test -n "$exe"
-          test -n "$apk"
-          cp -f "$exe" out/CRADEL-desktop-0.1.0.exe
-          cp -f "$apk" out/CRADEL-android-debug-0.1.0.apk
-          ls -lh out
-
-      - name: Ensure draft release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          if gh release view v0.1.0 --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            echo "release v0.1.0 already exists"
-          else
-            gh release create v0.1.0 \
-              --repo "${{ github.repository }}" \
-              --draft \
-              --target 8cc8a9c063d8d4ba3164241593eec3a85d535e6e \
-              --title "CRADEL 0.1.0 — try builds" \
-              --notes-file PhoneAgent/docs/RELEASE-NOTES-0.1.0.md
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$ANDROID_RUN" =~ ^[0-9]+$ && "$WINDOWS_RUN" =~ ^[0-9]+$ ]]
+          [[ "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
+          grep -Fq "versionName = \"$VERSION\"" PhoneAgent/app/build.gradle.kts
+          grep -Fq "version = \"$VERSION\"" PhoneAgent/desktop/build.gradle.kts
+          NOTES="PhoneAgent/docs/RELEASE-NOTES-${VERSION}.md"
+          test -f "$NOTES"
+          for entry in "$ANDROID_RUN:Build debug APK" "$WINDOWS_RUN:Desktop package (Windows)"; do
+            id="${entry%%:*}"
+            expected="${entry#*:}"
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" |
+              jq -e --arg sha "$SOURCE_SHA" --arg name "$expected" \
+                '.head_sha == $sha and .name == $name and .status == "completed" and .conclusion == "success"' >/dev/null
+          done
+          TAG="v$VERSION"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; refusing to overwrite it." >&2
+            exit 1
           fi
-
-      - name: Upload installer and APK
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          gh release upload v0.1.0 --repo "${{ github.repository }}" --clobber \
-            out/CRADEL-desktop-0.1.0.exe \
-            out/CRADEL-android-debug-0.1.0.apk
-          gh release view v0.1.0 --repo "${{ github.repository }}"
-
-      - name: Publish (undraft)
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          gh release edit v0.1.0 --repo "${{ github.repository }}" \
-            --draft=false \
-            --title "CRADEL 0.1.0 — try builds" \
-            --notes-file PhoneAgent/docs/RELEASE-NOTES-0.1.0.md \
-            || {
-              echo "::warning::GITHUB_TOKEN could not publish the draft; assets should still be on the draft release."
-              exit 0
-            }
-          echo "https://github.com/${{ github.repository }}/releases/tag/v0.1.0"
+          mkdir -p downloads/android downloads/windows release
+          gh run download "$ANDROID_RUN" --repo "$GITHUB_REPOSITORY" -n PhoneAgent-debug-apk -D downloads/android
+          WINDOWS_ARTIFACT="CRADEL-desktop-${VERSION}-${SOURCE_SHA:0:7}.exe"
+          gh run download "$WINDOWS_RUN" --repo "$GITHUB_REPOSITORY" -n "$WINDOWS_ARTIFACT" -D downloads/windows
+          mapfile -t apks < <(find downloads/android -type f -name '*.apk')
+          mapfile -t exes < <(find downloads/windows -type f -name '*.exe')
+          [[ ${#apks[@]} -eq 1 && ${#exes[@]} -eq 1 ]]
+          cp "${apks[0]}" "release/CRADEL-android-debug-${VERSION}.apk"
+          cp "${exes[0]}" "release/CRADEL-desktop-${VERSION}-${SOURCE_SHA:0:7}.exe"
+          (cd release && sha256sum ./*.apk ./*.exe > SHA256SUMS.txt)
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --target "$SOURCE_SHA" \
+            --title "CRADEL $VERSION" --notes-file "$NOTES"
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" release/*
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets |
+            jq -e '.assets | length == 3' >/dev/null
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
