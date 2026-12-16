@@ -2,6 +2,7 @@ package dev.phoneagent.agent
 
 import dev.phoneagent.actions.Action
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -56,4 +57,11 @@ class ActionOrderTest {
         assertTrue(blocked.contains("16:00"), blocked)
         assertNull(order.block(Action.TypeText("4:00 PM"), "n0 EditText"))
     }
+    @Test
+    fun `node lookup never matches a longer id`() {
+        val tree = "n10 Button \"Send\"\nn1 Button \"Cancel\""
+        assertEquals("Cancel", ActionOrder.nodeQuoted(tree, "n1"))
+        assertNull(ActionOrder.nodeQuoted("n10 Button \"Send\"", "n1"))
+    }
+
 }

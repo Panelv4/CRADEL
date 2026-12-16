@@ -32,7 +32,9 @@ data class Observation(
     /** P-audit: resource ids by node id — target identity when a node has no label. */
     val nodeResources: Map<String, String> = emptyMap(),
     /** P-audit: editable node ids — their text is content, never a control label. */
-    val editableNodes: Set<String> = emptySet()
+    val editableNodes: Set<String> = emptySet(),
+    /** Platform invalidation revision captured before the snapshot; null if unsupported. */
+    val stateVersion: Long? = null
 ) {
     val isEmpty: Boolean get() = nodeCount == 0
     val hasImage: Boolean get() = !screenshotBase64.isNullOrBlank()

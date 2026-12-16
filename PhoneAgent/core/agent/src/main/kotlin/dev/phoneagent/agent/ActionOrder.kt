@@ -89,7 +89,7 @@ class ActionOrder(private val slots: TaskSlots) {
             val id = if (nodeId.startsWith("n")) nodeId else "n$nodeId"
             for (line in treeText.lineSequence()) {
                 val trimmed = line.trimStart()
-                if (!trimmed.startsWith("$id ") && !trimmed.startsWith(id)) continue
+                if (!trimmed.startsWith(id) || trimmed.length == id.length || !trimmed[id.length].isWhitespace()) continue
                 return QUOTED.find(line)?.groupValues?.getOrNull(1)
             }
             return null

@@ -476,6 +476,22 @@ fun SettingsScreen() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 ToggleRow(
+                    title = "Experimental event-aware pacing",
+                    description = "Use accessibility events to shorten the pacing wait; a full screen check still follows. May not improve every device.",
+                    checked = settings.experimentalEventPacing,
+                    onCheckedChange = { on ->
+                        scope.launch { app.settings.update { it.copy(experimentalEventPacing = on) } }
+                    },
+                )
+                ToggleRow(
+                    title = "Experimental stale-screen guard",
+                    description = "Block an action when an accessibility event arrives after its snapshot. Noisy events, including approvals, can block valid actions; missed events remain possible.",
+                    checked = settings.experimentalStaleScreenGuard,
+                    onCheckedChange = { on ->
+                        scope.launch { app.settings.update { it.copy(experimentalStaleScreenGuard = on) } }
+                    },
+                )
+                ToggleRow(
                     title = "Listen for “CRADEL …”",
                     description = "When you tap the mic or orb, a line that starts with CRADEL becomes the task (Hey Google style). Other speech still goes to chat.",
                     checked = settings.wakeWord,

@@ -7,6 +7,8 @@ import dev.phoneagent.llm.LlmBackend
 import dev.phoneagent.llm.LlmFailure
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
@@ -223,6 +225,9 @@ class AgentLoopTest {
         assertEquals(0, r.attemptRetries)
         assertEquals(AgentLoopOptions().modelTimeoutMs, r.budgetMs)
         assertTrue(r.latenciesMs!!.containsKey("model"))
+        for (stage in listOf("observation", "prompt", "dispatch", "verification")) {
+            assertTrue("missing or negative $stage", (r.latenciesMs?.get(stage) ?: -1L) >= 0L)
+        }
         assertEquals(0, r.requestChars)                  // ScriptedBackend does not hash bodies
         assertEquals(null, r.requestHash)
     }
@@ -1135,4 +1140,96 @@ class AgentLoopTest {
         assertTrue("Send must not execute", runner.actions.none { it is Action.TapNode })
         assertTrue(loop.state.value.steps.any { it.result.startsWith("BLOCKED") })
     }
+    @Test
+    fun `explicit unsuccessful runner results do not count as success`() {
+        for (result in listOf("FAILED: unavailable", "BLOCKED by policy", "DENIED by user", "CANCELLED by user", "DRY RUN: skipped", "ERROR: failed")) {
+            assertFalse(result, actionSucceeded(result))
+        }
+        assertTrue(actionSucceeded("typed text"))
+    }
+
+    @Test
+    fun `user control invalidates stale planned action`() = runTest {
+        var revision = 0L
+        val replies = listOf(tapWifi, """{"action":"done","params":{"summary":"finished"}}""")
+        val delegate = ScriptedBackend(replies)
+        val backend = object : LlmBackend by delegate {
+            override suspend fun complete(messages: List<ChatMessage>, temperature: Double, maxTokens: Int): ChatCompletionResponse {
+                val response = delegate.complete(messages, temperature, maxTokens)
+                if (delegate.calls == 1) revision++
+                return response
+            }
+        }
+        val runner = RecordingRunner()
+        val screen = FakeScreen(listOf("h1", "h2"))
+        AgentLoop(backend, screen, runner, config(), options = AgentLoopOptions(userControlRevision = { revision })).run()
+        assertTrue(runner.actions.isEmpty())
+        assertTrue(screen.reads >= 2)
+        assertEquals(2, delegate.calls)
+    }
+
+    @Test
+    fun `failed typing does not authorize a later send`() = runTest {
+        val backend = ScriptedBackend(listOf(
+            """{"action":"type_text","params":{"text":"hi"}}""",
+            """{"action":"tap_node","params":{"node_id":"n2"}}""",
+            """{"action":"done","params":{"summary":"stopped"}}""",
+        ))
+        val tree = "n0 Text \"Shreya\"\nn1 EditText \"hi\"\nn2 Button \"Send\" tap"
+        val runner = RecordingRunner("FAILED: input rejected")
+        val loop = AgentLoop(backend, FakeScreen(listOf("h1", "h2", "h3"), tree), runner,
+            config(task = "Send WhatsApp to Shreya saying hi", steps = 4))
+        loop.run()
+        assertTrue(runner.actions.any { it is Action.TypeText })
+        assertTrue(runner.actions.none { it is Action.TapNode })
+        assertTrue(loop.state.value.steps.any { it.result.startsWith("BLOCKED") })
+    }
+
+    @Test
+    fun `long user control never executes the stale action`() = runTest {
+        var checks = 0
+        val backend = ScriptedBackend(listOf(tapWifi, """{"action":"done","params":{"summary":"finished"}}"""))
+        val runner = RecordingRunner()
+        val loop = AgentLoop(backend, FakeScreen(listOf("h1", "h2")), runner, config(),
+            options = AgentLoopOptions(userHasControl = { ++checks <= 1300 }))
+        loop.run()
+        assertTrue(checks > 1200)
+        assertTrue(runner.actions.isEmpty())
+        assertEquals(2, backend.calls)
+    }
+
+    @Test
+    fun `event pacing still performs full verification`() = runTest {
+        val signal = dev.phoneagent.observation.UiChangeSignal { testScheduler.currentTime }
+        val backend = ScriptedBackend(listOf(tapWifi, """{"action":"done","params":{"summary":"done"}}"""))
+        val screen = FakeScreen(listOf("before", "after"))
+        val runner = ActionRunner { signal.invalidate(); "executed" }
+        val loop = AgentLoop(backend, screen, runner, config(), options = AgentLoopOptions(
+            delayAfterActionMs = 1000,
+            uiRevision = { signal.revisions.value.number },
+            awaitUiChange = { revision, timeout -> signal.awaitAfter(revision, timeout) },
+        ))
+        val job = async { loop.run() }
+        runCurrent()
+        assertTrue(job.isCompleted)
+        assertTrue(screen.reads >= 2)
+        assertTrue(loop.state.value.steps.first().screenChanged)
+    }
+
+    @Test
+    fun `no event keeps bounded pacing fallback`() = runTest {
+        val signal = dev.phoneagent.observation.UiChangeSignal { testScheduler.currentTime }
+        val backend = ScriptedBackend(listOf(tapWifi, """{"action":"done","params":{"summary":"done"}}"""))
+        val loop = AgentLoop(backend, FakeScreen(listOf("before", "after")), RecordingRunner(), config(),
+            options = AgentLoopOptions(delayAfterActionMs = 1000,
+                uiRevision = { signal.revisions.value.number },
+                awaitUiChange = { revision, timeout -> signal.awaitAfter(revision, timeout) }))
+        val job = async { loop.run() }
+        runCurrent()
+        assertFalse(job.isCompleted)
+        advanceTimeBy(1000)
+        runCurrent()
+        assertTrue(job.isCompleted)
+    }
+
 }

@@ -262,4 +262,54 @@ class GuardedActionRunnerTest {
         assertEquals("CANCELLED by user", second)
         assertEquals("no action may execute after cancellation", 1, executed.size)
     }
+    @Test
+    fun `user taking control during approval blocks execution`() = runTest {
+        var revision = 0L
+        val executed = mutableListOf<Action>()
+        val runner = GuardedActionRunner(
+            gate = requireApprovalGate(),
+            approvals = ApprovalHandler { _, _, _ -> revision++; true },
+            execute = { action -> executed.add(action); "executed" },
+            currentObservation = { obs() },
+            userControlRevision = { revision },
+        )
+        val result = runner.run(Action.TapNode("n1"))
+        assertTrue(result.startsWith("BLOCKED"))
+        assertTrue(executed.isEmpty())
+    }
+
+    @Test
+    fun `stale observation is blocked before policy and execution`() = runTest {
+        var checked = false
+        var executed = false
+        val gate = object : PolicyGate {
+            override fun checkScreen(observation: Observation) = ScreenDecision.Allow
+            override fun checkAction(action: Action, observation: Observation): ActionDecision {
+                checked = true
+                return ActionDecision.Allow
+            }
+        }
+        val runner = GuardedActionRunner(gate, ApprovalHandler.AllowAll,
+            execute = { executed = true; "done" },
+            currentObservation = { obs().copy(stateVersion = 1) },
+            observationCurrent = { it.stateVersion == 2L })
+        assertTrue(runner.run(Action.TapNode("n1")).startsWith("BLOCKED"))
+        assertTrue(!checked && !executed)
+        assertEquals("stale-screen", runner.lastPolicyDecision())
+    }
+
+    @Test
+    fun `event during approval invalidates observation before execution`() = runTest {
+        var version = 1L
+        var executed = false
+        val runner = GuardedActionRunner(requireApprovalGate(),
+            ApprovalHandler { _, _, _ -> version++; true },
+            execute = { executed = true; "done" },
+            currentObservation = { obs().copy(stateVersion = 1) },
+            observationCurrent = { it.stateVersion == version })
+        assertTrue(runner.run(Action.TapNode("n1")).startsWith("BLOCKED"))
+        assertTrue(!executed)
+        assertEquals("stale-screen", runner.lastPolicyDecision())
+    }
+
 }

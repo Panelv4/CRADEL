@@ -7,6 +7,7 @@ import dev.phoneagent.actions.ActionExecutor
 import dev.phoneagent.actions.AppLauncher
 import dev.phoneagent.observation.ActivityTracker
 import dev.phoneagent.observation.UiTreeBuilder
+import dev.phoneagent.observation.UiChangeSignal
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,6 +36,7 @@ class PhoneAgentAccessibilityService : AccessibilityService() {
         treeBuilder = UiTreeBuilder(this)
         launcher = AppLauncher(this)
         executor = ActionExecutor(this, treeBuilder!!, launcher!!)
+        Exposure.uiChanges.invalidate()
         Exposure.boundInstance = this
         Exposure.connectedFlow.value = true
     }
@@ -45,6 +47,7 @@ class PhoneAgentAccessibilityService : AccessibilityService() {
             e.packageName?.let { Exposure.currentPackageFlow.value = it.toString() }
             ActivityTracker.onWindowChanged(e.className?.toString())
         }
+        Exposure.uiChanges.invalidate()
         Exposure.eventCountFlow.value += 1
         Exposure.lastEventAtFlow.value = System.currentTimeMillis()
     }
@@ -55,6 +58,7 @@ class PhoneAgentAccessibilityService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
+        Exposure.uiChanges.invalidate()
         Exposure.connectedFlow.value = false
         Exposure.currentPackageFlow.value = null
         Exposure.boundInstance = null
@@ -77,6 +81,7 @@ class PhoneAgentAccessibilityService : AccessibilityService() {
         @Volatile
         var boundInstance: PhoneAgentAccessibilityService? = null
 
+        val uiChanges = UiChangeSignal()
         val connectedFlow = MutableStateFlow(false)
         val currentPackageFlow = MutableStateFlow<String?>(null)
         val eventCountFlow = MutableStateFlow(0)
@@ -86,6 +91,9 @@ class PhoneAgentAccessibilityService : AccessibilityService() {
     companion object {
         /** Null unless the system currently has this service bound. */
         val instance: PhoneAgentAccessibilityService? get() = Exposure.boundInstance
+
+        /** Conflated event revisions; a hint only, not a replacement for a fresh tree. */
+        val uiChanges: UiChangeSignal get() = Exposure.uiChanges
 
         val connected: StateFlow<Boolean> = Exposure.connectedFlow.asStateFlow()
         val currentPackage: StateFlow<String?> = Exposure.currentPackageFlow.asStateFlow()

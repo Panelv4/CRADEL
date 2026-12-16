@@ -81,6 +81,10 @@ data class AppSettings(
      * post-action wait. FASTEST drops vision payloads entirely.
      */
     val actionSpeed: ActionSpeed = ActionSpeed.DEFAULT,
+    /** Optional event hint may shorten the existing pacing wait, not verification. */
+    val experimentalEventPacing: Boolean = false,
+    /** Conservative invalidation; noisy events can cause blocked actions. */
+    val experimentalStaleScreenGuard: Boolean = false,
     /** Hey-Google-style: spoken “CRADEL …” is required to start work from the orb. */
     val wakeWord: Boolean = true,
     /** Speak run / assistant replies through the device TTS engine. */
