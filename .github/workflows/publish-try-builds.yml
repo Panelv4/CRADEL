@@ -63,10 +63,8 @@ jobs:
           done
           PHASE="check existing release"
           TAG="v$VERSION"
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release $TAG already exists; refusing to overwrite it." >&2
-            exit 1
-          fi
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,targetCommitish,assets |
+            jq -e --arg sha "$SOURCE_SHA" '.isDraft and .targetCommitish == $sha and (.assets | length == 0)' >/dev/null
           PHASE="download Android artifact"
           mkdir -p downloads/android downloads/windows release
           gh run download "$ANDROID_RUN" --repo "$GITHUB_REPOSITORY" -n PhoneAgent-debug-apk -D downloads/android
@@ -80,13 +78,9 @@ jobs:
           cp "${apks[0]}" "release/CRADEL-android-debug-${VERSION}.apk"
           cp "${exes[0]}" "release/CRADEL-desktop-${VERSION}-${SOURCE_SHA:0:7}.exe"
           (cd release && sha256sum ./*.apk ./*.exe > SHA256SUMS.txt)
-          PHASE="create draft release"
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --target "$SOURCE_SHA" \
-            --title "CRADEL $VERSION" --notes-file "$NOTES"
           PHASE="upload release assets"
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" release/*
           PHASE="verify release assets"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets |
             jq -e '.assets | length == 3' >/dev/null
-          PHASE="publish release"
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          echo "Verified assets uploaded to the draft; publish it separately after inspection."
