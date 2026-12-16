@@ -1,7 +1,10 @@
-# CRADEL / PhoneAgent
+# CRADEL (PhoneAgent) — Open-Source AI Voice & Screen Agent for Android & Desktop
 
-An open-source agent that lets a **model you configure** observe and control **your phone or your
-PC** — accessibility tree first, with a policy layer between the model and the device.
+**An open-source, privacy-first computer-use and phone-control agent for Android, Windows, and macOS.**  
+Control any app using natural voice or text powered by **OpenAI, Google Gemini, or 100% offline local LLMs (`llama.cpp` / Termux)**—built with a deterministic security policy engine, accessibility-tree control, and zero telemetry.
+
+> **Why CRADEL?** Think of CRADEL as an **open-source, cross-platform alternative to OpenAI Skydive and OpenClaw**—designed for Android first, with Windows UIA, macOS Accessibility, and iOS support.
+
 
 No telemetry. Apache-2.0. Android APK + Windows desktop.
 
