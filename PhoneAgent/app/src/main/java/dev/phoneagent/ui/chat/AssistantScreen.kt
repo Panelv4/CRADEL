@@ -131,6 +131,7 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
     var voicePhase by remember { mutableStateOf(VoicePhase.IDLE) }
     var transientError by remember { mutableStateOf<String?>(null) }
     var showVoicePrivacy by remember { mutableStateOf(false) }
+    var visualAmbiguity by remember { mutableStateOf<String?>(null) }
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
     var ttsReady by remember { mutableStateOf(false) }
     var sawAgentRun by remember { mutableStateOf(false) }
@@ -213,6 +214,12 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
     var chatGen by remember { mutableStateOf(0) }
 
     fun openVisual(prompt: String, mode: VisualRouting.Mode) {
+        if (mode == VisualRouting.Mode.AMBIGUOUS) {
+            tts?.stop()
+            voicePhase = VoicePhase.IDLE
+            visualAmbiguity = prompt
+            return
+        }
         WakeArm.disarm()
         draft = ""
         voicePhase = VoicePhase.IDLE
@@ -224,8 +231,8 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
         })
     }
 
-    fun beginDeviceTask(spoken: String, task: String, ack: String = "On it.") {
-        VisualRouting.match(task)?.let { openVisual(task, it); return }
+    fun beginDeviceTask(spoken: String, task: String, ack: String = "On it.", skipVisualRouting: Boolean = false) {
+        if (!skipVisualRouting) VisualRouting.match(task)?.let { openVisual(task, it); return }
         scope.launch {
             app.conversation.append(ConversationMessage(System.currentTimeMillis(), "user", spoken))
             val reply = when {
@@ -255,14 +262,14 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
         }
     }
 
-    fun sendMessage(raw: String) {
+    fun sendMessage(raw: String, skipVisualRouting: Boolean = false) {
         val text = raw.trim()
         if (text.isEmpty()) return
-        VisualRouting.match(text)?.let { openVisual(text, it); return }
+        if (!skipVisualRouting) VisualRouting.match(text)?.let { openVisual(text, it); return }
         when (val decision = WakeArm.decide(text)) {
             is WakeArm.Decision.StartTask -> {
                 draft = ""
-                beginDeviceTask(spoken = text, task = decision.task)
+                beginDeviceTask(spoken = text, task = decision.task, skipVisualRouting = skipVisualRouting)
                 return
             }
             WakeArm.Decision.Listening -> {
@@ -525,6 +532,20 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
             requestVoiceInput()
             onVoiceRequestHandled()
         }
+    }
+
+    visualAmbiguity?.let { prompt ->
+        AlertDialog(
+            onDismissRequest = { visualAmbiguity = null },
+            title = { Text("Is this a visual game?") },
+            text = { Text("Open the camera workspace, or handle your request normally?") },
+            confirmButton = {
+                TextButton(onClick = { visualAmbiguity = null; openVisual(prompt, VisualRouting.Mode.CAMERA) }) { Text("Visual game") }
+            },
+            dismissButton = {
+                TextButton(onClick = { visualAmbiguity = null; sendMessage(prompt, skipVisualRouting = true) }) { Text("Handle normally") }
+            },
+        )
     }
 
     if (showVoicePrivacy) {

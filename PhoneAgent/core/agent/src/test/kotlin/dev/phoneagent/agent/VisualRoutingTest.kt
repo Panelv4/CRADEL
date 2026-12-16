@@ -14,5 +14,8 @@ class VisualRoutingTest {
     @Test fun `advice and media stay outside visual workspace`() {
         assertNull(VisualRouting.match("how do I draw an elephant"))
         assertNull(VisualRouting.match("play music on Spotify"))
+        assertNull(VisualRouting.match("draw money from my bank"))
+        assertEquals(VisualRouting.Mode.AMBIGUOUS, VisualRouting.match("play a melody"))
+        assertEquals(VisualRouting.Mode.AMBIGUOUS, VisualRouting.match("play tic tac toe"))
     }
 }

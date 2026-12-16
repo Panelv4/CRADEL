@@ -23,4 +23,16 @@ class VisualSceneTest {
         val shape = """{"type":"text","x":0,"y":0,"text":"x"}"""
         assertNull(VisualSceneParser.parse("{\"shapes\":[" + List(121) { shape }.joinToString() + "]}"))
     }
+    @Test fun `curves fills and general activity state are retained`() {
+        val scene = VisualSceneParser.parse("""{"message":"move","state":{"turn":"user","moves":[1,2]},"shapes":[{"type":"curve","x":0,"y":0,"cx":0.5,"cy":0.25,"x2":1,"y2":1},{"type":"circle","x":0.5,"y":0.5,"radius":0.1,"fill":true}]}""")
+        assertNotNull(scene)
+        assertEquals(0.5f, scene.shapes[0].cx)
+        assertEquals(true, scene.shapes[1].fill)
+        assertEquals("\"user\"", scene.state["turn"].toString())
+    }
+    @Test fun `state and curve limits are enforced`() {
+        assertNull(VisualSceneParser.parse("""{"state":[],"shapes":[]}"""))
+        assertNull(VisualSceneParser.parse("""{"shapes":[{"type":"curve","x":0,"y":0,"cx":2,"cy":0,"x2":1,"y2":1}]}"""))
+        assertNull(VisualSceneParser.parse("{\"state\":{\"v\":\"" + "x".repeat(4001) + "\"},\"shapes\":[]}"))
+    }
 }
