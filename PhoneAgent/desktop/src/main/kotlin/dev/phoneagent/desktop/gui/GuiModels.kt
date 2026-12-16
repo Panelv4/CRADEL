@@ -30,7 +30,7 @@ data class GuiRunSettings(
     /** Speak the run outcome through Windows SAPI. */
     val speakResults: Boolean = true,
     /** Hey-Google-style: mic stays on and “CRADEL …” starts a task. */
-    val wakeWord: Boolean = true,
+    val wakeWord: Boolean = false,
     /** Gmail identity for Absorb / daily apps. Not a password. */
     val gmailAddress: String = "",
     val canvasUrl: String = "",

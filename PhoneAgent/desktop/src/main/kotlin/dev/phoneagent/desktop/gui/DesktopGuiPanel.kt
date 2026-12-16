@@ -126,12 +126,13 @@ class DesktopGuiPanel(
             background = Theme.Panel
             foreground = Theme.Text
             font = Theme.smallFont()
+            tabLayoutPolicy = JTabbedPane.SCROLL_TAB_LAYOUT
             addTab("Activity", activityPanel)
             addTab("Suggestions", suggestionsPanel)
             addTab("Permissions", permissionsPanel)
             addTab("Devices", devicesPanel)
             addTab("Life", lifePanel)
-            addTab("Settings", settingsPanel)
+            addTab("Settings", JScrollPane(settingsPanel).apply { border = null })
         }
         val header = buildHeader()
         val workspace = JPanel(BorderLayout()).apply {
@@ -294,6 +295,8 @@ class DesktopGuiPanel(
         stylePrimaryButton(runButton)
         styleQuietButton(talkButton)
         styleQuietButton(stopButton)
+        stopButton.foreground = Theme.Danger
+        stopButton.toolTipText = "Stop the active run"
         talkButton.toolTipText = "Push-to-talk fallback. Prefer: say “CRADEL” then your task. Ctrl+Space."
         stopButton.isEnabled = false
         buttons.add(talkButton)

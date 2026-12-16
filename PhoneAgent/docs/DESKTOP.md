@@ -108,7 +108,8 @@ runner — users do not need a separate JRE.
 - Context sources are deny-by-default (`ContextPermissionRegistry`).
   Device sharing is not available on desktop and is labelled as such.
 - The desktop Control Studio uses a gateway status mark instead of an orb;
-  its optional floating status mark is off by default. STOP, voice and approvals
+  its optional floating status mark is off by default. Wake-word listening is
+  also off by default; users can enable it in Settings. STOP, voice and approvals
   remain available. A single shared agent core supplies provider handling,
   policy and limited pre-action retry on Android and desktop.
 - Non-secret model, endpoint, surface and interface settings are stored locally.

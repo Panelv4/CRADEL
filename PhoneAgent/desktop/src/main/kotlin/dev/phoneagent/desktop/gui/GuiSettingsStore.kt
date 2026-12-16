@@ -61,6 +61,7 @@ class GuiSettingsStore(initial: GuiRunSettings = GuiRunSettings(), private val f
     val flow: StateFlow<GuiRunSettings> = _value.asStateFlow()
     val value: GuiRunSettings get() = _value.value
 
+    @Synchronized
     fun update(transform: (GuiRunSettings) -> GuiRunSettings) {
         _value.update(transform)
         val snapshot = _value.value

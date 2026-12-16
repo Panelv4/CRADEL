@@ -8,6 +8,12 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
 class DesktopSettingsCodecTest {
+    @Test fun `microphone and floating mark are opt in by default`() {
+        val defaults = GuiRunSettings()
+        assertFalse(defaults.wakeWord)
+        assertFalse(defaults.floatingOrb)
+    }
+
     @Test fun `safe settings round trip without secrets`() {
         val original = GuiRunSettings(endpoint = "https://api.example.com/v1", protocol = ProviderProtocol.GEMINI,
             model = "model", apiKey = "secret-key", canvasToken = "private-token", floatingOrb = true,
