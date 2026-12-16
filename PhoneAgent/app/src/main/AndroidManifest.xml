@@ -4,6 +4,11 @@
 
     <!-- Network: reach a local llama.cpp in Termux (loopback) or a hosted OpenAI-compatible API. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- The visual workspace asks at runtime, only when the user enables the camera. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <!-- Normal permission: AlarmClock.ACTION_SET_ALARM. Not a runtime prompt. -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <uses-permission android:name="android.permission.INTERNET" />

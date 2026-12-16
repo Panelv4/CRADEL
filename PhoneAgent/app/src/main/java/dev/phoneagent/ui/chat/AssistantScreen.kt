@@ -696,8 +696,9 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 6.dp),
                 )
             }
-            TextButton(onClick = { openVisual("", VisualRouting.Mode.CANVAS) }, modifier = Modifier.padding(start = 12.dp)) {
-                Text("Visual workspace · camera & drawing")
+            Row(Modifier.fillMaxWidth().padding(start = 12.dp)) {
+                TextButton(onClick = { openVisual("", VisualRouting.Mode.CANVAS) }) { Text("Drawing") }
+                TextButton(onClick = { openVisual("", VisualRouting.Mode.CAMERA) }) { Text("Live camera") }
             }
             Composer(
                 value = draft,

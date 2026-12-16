@@ -63,6 +63,29 @@ jobs:
                  sleep 45; \
                  ./gradlew --stacktrace assembleDebug testDebugUnitTest coverageReport assembleDebugAndroidTest 2>&1 | tee -a gradle-run.log; }
 
+      - name: Verify packaged camera permission
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          manifests = list(Path('app/build/intermediates/merged_manifests/debug').rglob('AndroidManifest.xml'))
+          if not manifests:
+              raise SystemExit('Debug merged manifest not found')
+          android = '{http://schemas.android.com/apk/res/android}'
+          for manifest in manifests:
+              root = ET.parse(manifest).getroot()
+              permissions = {p.get(android + 'name') for p in root.findall('uses-permission')}
+              if 'android.permission.CAMERA' not in permissions:
+                  raise SystemExit(f'{manifest}: CAMERA permission missing')
+              optional = [f for f in root.findall('uses-feature')
+                          if f.get(android + 'name') == 'android.hardware.camera.any'
+                          and f.get(android + 'required') == 'false']
+              if not optional:
+                  raise SystemExit(f'{manifest}: camera hardware must be optional')
+          print(f'Camera permission and optional hardware verified in {len(manifests)} merged manifest(s)')
+          PY
+
       - name: Surface Gradle failure summary
         if: failure()
         run: |
