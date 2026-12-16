@@ -45,8 +45,12 @@ targets:
         NSScreenCaptureUsageDescription: >-
           CRADEL reads screen content only when you explicitly start a capture,
           for on-device task assistance.
+        NSCameraUsageDescription: >-
+          CRADEL uses the camera preview for visual activities when you turn it on. Frames are shared only when you choose to send them.
+        NSMicrophoneUsageDescription: >-
+          CRADEL uses the microphone when you tap Speak to give a spoken request.
         NSSpeechRecognitionUsageDescription: >-
-          Speech input is processed on device where possible.
+          CRADEL transcribes spoken requests. Local-only mode requires on-device recognition.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.phoneagent.ios.cradel

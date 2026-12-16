@@ -2,6 +2,8 @@ import SwiftUI
 
 struct ChatView: View {
     @EnvironmentObject var session: SessionModel
+    @EnvironmentObject var settings: SettingsStore
+    @StateObject private var speech = SpeechInput()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -21,12 +23,19 @@ struct ChatView: View {
                 }
             }
             Divider()
+            if let speechError = speech.error { Text(speechError).font(.caption).foregroundStyle(.red).padding(6) }
             if let question = session.pendingQuestion {
                 answerBar(question: question)
                 Divider()
             }
             inputBar
         }
+        .sheet(isPresented: $session.showingVisual) {
+            VisualWorkspace(initialPrompt: session.visualPrompt, requestCamera: session.visualCamera)
+        }
+        .onChange(of: speech.transcript) { session.input = $0 }
+        .onChange(of: speech.finalTranscript) { if !$0.isEmpty { session.sendSpoken($0) } }
+        .onDisappear { speech.cancel() }
         .navigationTitle("CRADEL")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -57,6 +66,11 @@ struct ChatView: View {
 
     private var inputBar: some View {
         HStack(spacing: 8) {
+            Button {
+                if speech.recording { speech.finishAudio() }
+                else { Task { await speech.start(localOnly: settings.localOnly) } }
+            } label: { Image(systemName: speech.recording ? "stop.circle.fill" : "mic.circle.fill").font(.title2) }
+            .accessibilityLabel(speech.recording ? "Finish speaking" : "Speak")
             TextField("Message — or task: …", text: $session.input, axis: .vertical)
                 .textFieldStyle(.roundedBorder)
                 .lineLimit(1...4)
