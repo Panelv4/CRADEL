@@ -9,7 +9,7 @@ class SpeechEndpointerTest {
     @Test
     fun `stable partial commits without a final result`() {
         val ep = SpeechEndpointer(stableMs = 900, afterEndMs = 450)
-        assertEquals(900, ep.onPartial("open settings", 0))
+        assertEquals(900L, ep.onPartial("open settings", 0))
         assertEquals("open settings", ep.due(900))
         assertNull(ep.due(1_000))
     }
@@ -27,7 +27,7 @@ class SpeechEndpointerTest {
     fun `end of speech commits the last partial`() {
         val ep = SpeechEndpointer(afterEndMs = 450)
         ep.onPartial("set an alarm", 0)
-        assertEquals(450, ep.onEndOfSpeech(100))
+        assertEquals(550L, ep.onEndOfSpeech(100))
         assertNull(ep.due(500))
         assertEquals("set an alarm", ep.due(550))
     }

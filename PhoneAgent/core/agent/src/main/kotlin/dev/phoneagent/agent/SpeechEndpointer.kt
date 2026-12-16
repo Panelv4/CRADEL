@@ -13,8 +13,8 @@ class SpeechEndpointer(
     var partial: String = ""
         private set
 
-    private var lastChangeAt: Long = 0L
-    private var endedAt: Long = 0L
+    private var lastChangeAt: Long = -1L
+    private var endedAt: Long = -1L
     private var delivered: String = ""
 
     fun onPartial(text: String, nowMs: Long): Long? {
@@ -23,7 +23,7 @@ class SpeechEndpointer(
         if (t != partial) {
             partial = t
             lastChangeAt = nowMs
-            endedAt = 0L
+            endedAt = -1L
         }
         return lastChangeAt + stableMs
     }
@@ -40,15 +40,15 @@ class SpeechEndpointer(
 
     fun due(nowMs: Long): String? {
         if (partial.length < minChars) return null
-        if (endedAt > 0L && nowMs >= endedAt + afterEndMs) return take(partial)
-        if (lastChangeAt > 0L && nowMs >= lastChangeAt + stableMs) return take(partial)
+        if (endedAt >= 0L && nowMs >= endedAt + afterEndMs) return take(partial)
+        if (lastChangeAt >= 0L && nowMs >= lastChangeAt + stableMs) return take(partial)
         return null
     }
 
     fun resetUtterance() {
         partial = ""
-        lastChangeAt = 0L
-        endedAt = 0L
+        lastChangeAt = -1L
+        endedAt = -1L
         delivered = ""
     }
 
@@ -58,8 +58,8 @@ class SpeechEndpointer(
         if (t.equals(delivered, ignoreCase = true)) return null
         delivered = t
         partial = ""
-        lastChangeAt = 0L
-        endedAt = 0L
+        lastChangeAt = -1L
+        endedAt = -1L
         return t
     }
 }
