@@ -6,7 +6,7 @@ APIs, no cross-app UI injection, no hidden capture, no background execution abus
 
 **Honest status:** Swift core + app compile and pass **89 unit tests in CI**
 (run `48020717860`); the app has **not** been run on a simulator or device from this
-repository yet — see `CRADEL_IOS_TEST_REPORT.md` for exactly what is and is not proven.
+repository yet — see `../docs/audits/CRADEL_IOS_TEST_REPORT.md` for exactly what is and is not proven.
 
 ## Layout
 
@@ -66,7 +66,7 @@ CI runs both automatically via `.github/workflows/ios.yml`.
 - **Nothing here is device-tested yet.** Simulator/device runs are roadmap M3.
 
 The full contract lives in `../shared/contract/`; architecture in
-`../CRADEL_IOS_ARCHITECTURE.md`.
+`../docs/audits/CRADEL_IOS_ARCHITECTURE.md`.
 
 ## Visual and voice features
 

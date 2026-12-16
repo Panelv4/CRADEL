@@ -2,7 +2,7 @@
 
 Each spike is compiled with the app target (CI proves it builds) but **never
 auto-executed**. Status is stated inside each file and mirrored in
-`CRADEL_IOS_API_CONTRACTS.md` §2.1. Nothing here has been run on a device —
+`../../../docs/audits/CRADEL_IOS_API_CONTRACTS.md` §2.1. Nothing here has been run on a device —
 running these on hardware is the first item of the roadmap.
 
 | Spike | Question | Expected observation | Status |

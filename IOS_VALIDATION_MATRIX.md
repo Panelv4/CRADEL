@@ -6,8 +6,8 @@
 **Evidence runs:** `48071529816` (on `c707225`, all jobs green) and `48079418991` (dispatched on HEAD `42192d9` for this campaign).
 
 **Sources read for extraction:** `CRADEl_IOS_POST_PROTOTYPE_AUDIT.md` §9 (Phases A–E),
-`CRADEl_IOS_RELEASE_READINESS.md` §5/§8/§10, `CRADEL_IOS_API_CONTRACTS.md` §9,
-`CRADEL_IOS_ARCHITECTURE.md` (remediation module map).
+`CRADEl_IOS_RELEASE_READINESS.md` §5/§8/§10, `docs/audits/CRADEL_IOS_API_CONTRACTS.md` §9,
+`docs/audits/CRADEL_IOS_ARCHITECTURE.md` (remediation module map).
 
 **Status vocabulary:** `PASS-unit` = proven by green unit tests only (no runtime);
 `PASS-CI` = green CI job of the named kind; `NOT-RUN-B` = Phase B walkthrough step not
@@ -52,7 +52,7 @@ scenario is marked successful without an artifact; no push/merge was performed.
 | C-3 | Shortcuts spike: `shortcuts://run-shortcut` with input, wrong name, Shortcuts deleted | device + Shortcuts app | three cases | documented actual behavior for each | no device | — | **NOT-RUN-C** |
 | C-4 | Notification approval (background app mid-prompt; Approve/Deny/ignore) | device | background during prompt; answer from notification; also ignore → expiry deny | approve executes exactly that action; ignore denies; matches Android | no device (policy unit-tested only) | `NotificationApprovalTests` | **NOT-RUN-C** |
 | C-5 | `task:` loop on real page (B-4 repeated on hardware) | device + endpoint | as B-4 | as B-4 | no device | — | **NOT-RUN-C** |
-| C-6 | ScreenCaptureKit spike (iOS 27 device only) | iOS 27 device | picker consent, frames, indicator | capture works; no element tree, no injection — documented | no device; SCK intentionally unimplemented (`UnimplementedScreenCapture`) | `CRADEL_IOS_API_CONTRACTS.md` §2 | **NOT-RUN-C** |
+| C-6 | ScreenCaptureKit spike (iOS 27 device only) | iOS 27 device | picker consent, frames, indicator | capture works; no element tree, no injection — documented | no device; SCK intentionally unimplemented (`UnimplementedScreenCapture`) | `docs/audits/CRADEL_IOS_API_CONTRACTS.md` §2 | **NOT-RUN-C** |
 | C-7 | STOP latency during slow generation (< 1 s after P0.6) | device + slow endpoint | press STOP mid-generation | latency < 1 s, cancellation not reported as network failure | no device; cancellation path unit-proven incl. real URLSession | `StopTimingTests` | **NOT-RUN-C** |
 | C-8 | Physical iPhone install + full run (release §10) | device | `IOS_DEVICE_TEST_PLAN.md` procedure | device log of a full run | no device — **Phase C remains unverified** | — | **NOT-RUN-C** |
 

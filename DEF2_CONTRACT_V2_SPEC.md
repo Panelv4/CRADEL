@@ -95,7 +95,7 @@ FINANCIAL/SECURITY_SETTINGS/AUTH→HIGH_IMPACT.
   `"money"`, `"login / password"`, `"deletes data"`.
 - Migration: iOS previously wrote enum-style names (`"FINANCIAL"`). iOS now writes
   phrases; **append-only audit history keeps old values**, so readers must accept
-  both during migration (see `DEF2_MIGRATION_REPORT.md`).
+  both during migration (see `docs/audits/DEF2_MIGRATION_REPORT.md`).
 
 ## 3. Consumers inventory (who reads what)
 
@@ -113,7 +113,7 @@ v1 values, and no test pinned contract↔Android. v2 closes that gap:
 | **new** iOS `PolicyParityTests` | **reads v2 JSON + vectors** | enforces file↔enum parity at test time |
 | iOS `PolicyEngine`/`RiskGrounder` | implements decision flow | DEF-1 parity update |
 | Audit readers (export tooling) | `risk` field | phrases (v2 vocabulary); both values accepted during migration |
-| Docs: `CRADEL_IOS_API_CONTRACTS.md`, `shared/contract/README.md`, `IOS_CONTRACT_RECONCILIATION.md` | reference | updated to v2 |
+| Docs: `docs/audits/CRADEL_IOS_API_CONTRACTS.md`, `shared/contract/README.md`, `IOS_CONTRACT_RECONCILIATION.md` | reference | updated to v2 |
 
 **Affected tests:** iOS `PolicyTests` (contract pin, +shortcut-capability case),
 `ConfirmRiskyActionsTests` (grounding + confirm-off matrix), `LoopTests`

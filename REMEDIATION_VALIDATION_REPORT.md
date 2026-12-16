@@ -71,20 +71,20 @@ code): raw-string JSON escaping in `LoopTests` (`1059991`, `f0808c7`) and Kotlin
 |---|---|
 | **`23f4a06`** | DEF-1: iOS decision-flow parity (7-class RiskClass, Android-aligned RiskGrounder, HIGH-always approval, destructive/install confirm-off deny, DEF-3 audit phrase alignment) + updated/new unit tests (7 files, +313/−84) |
 | **`caac81d`** | DEF-2: `policy-vocabulary.v2.json` + `policy-parity-vectors.json` + `PolicyParityTests.swift` + `PolicyParityVectorsTest.kt` + `DEF2_CONTRACT_V2_SPEC.md` + contract README (v1 untouched) |
-| `25ac92e` | docs commit: contract/technical documentation updates (`CRADEL_IOS_API_CONTRACTS.md`, `IOS_CONTRACT_RECONCILIATION.md` §7) + prior validation-campaign deliverables + this report set |
+| `25ac92e` | docs commit: contract/technical documentation updates (`docs/audits/CRADEL_IOS_API_CONTRACTS.md`, `IOS_CONTRACT_RECONCILIATION.md` §7) + prior validation-campaign deliverables + this report set |
 | `cd488d1` | empty CI-trigger commit (tip had `[skip ci]`, which suppresses push workflows for the whole push) |
 | `1059991`, `f0808c7` | CI failure fixes (test-only): raw-string JSON replies + Kotlin `break` in `repeat`, then the missed third reply |
 | `9b015d5`, `37cba14` | bot "CI results" commits (rebased over, never reverted) |
 
 ## 6. Deliverables checklist (Checkpoint 5)
 
-1. **DEF-1 remediation report** → `DEF1_REMEDIATION_REPORT.md` ✅
+1. **DEF-1 remediation report** → `docs/audits/DEF1_REMEDIATION_REPORT.md` ✅
 2. **DEF-2 contract v2 specification** → `DEF2_CONTRACT_V2_SPEC.md` +
    `shared/contract/policy-vocabulary.v2.json` ✅
-3. **Migration report** → `DEF2_MIGRATION_REPORT.md` ✅
+3. **Migration report** → `docs/audits/DEF2_MIGRATION_REPORT.md` ✅
 4. **Cross-platform parity test report** → `PARITY_TEST_REPORT.md` ✅
 5. **Updated technical documentation** → `shared/contract/README.md`,
-   `CRADEL_IOS_API_CONTRACTS.md` (§1.3, §9.4, §9.5),
+   `docs/audits/CRADEL_IOS_API_CONTRACTS.md` (§1.3, §9.4, §9.5),
    `IOS_CONTRACT_RECONCILIATION.md` (§7 resolution status) ✅
 6. **Exact commit hashes and CI run IDs** → §4–§5 of this report ✅
 
