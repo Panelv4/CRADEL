@@ -1,5 +1,6 @@
 package dev.phoneagent.ui.chat
 
+import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
@@ -79,6 +80,8 @@ import dev.phoneagent.agent.SpokenClauses
 import dev.phoneagent.agent.VoiceDedup
 import dev.phoneagent.agent.VoiceEcho
 import dev.phoneagent.agent.VoicePhase
+import dev.phoneagent.agent.VisualRouting
+import dev.phoneagent.ui.visual.VisualActivity
 import dev.phoneagent.agent.WakeArm
 import dev.phoneagent.ui.components.CradelOrb
 import dev.phoneagent.ui.theme.Cradel
@@ -209,7 +212,20 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
     var chatJob by remember { mutableStateOf<Job?>(null) }
     var chatGen by remember { mutableStateOf(0) }
 
+    fun openVisual(prompt: String, mode: VisualRouting.Mode) {
+        WakeArm.disarm()
+        draft = ""
+        voicePhase = VoicePhase.IDLE
+        tts?.stop()
+        LiveHud.hide()
+        context.startActivity(Intent(context, VisualActivity::class.java).apply {
+            putExtra(VisualActivity.EXTRA_PROMPT, prompt)
+            putExtra(VisualActivity.EXTRA_CAMERA, mode == VisualRouting.Mode.CAMERA)
+        })
+    }
+
     fun beginDeviceTask(spoken: String, task: String, ack: String = "On it.") {
+        VisualRouting.match(task)?.let { openVisual(task, it); return }
         scope.launch {
             app.conversation.append(ConversationMessage(System.currentTimeMillis(), "user", spoken))
             val reply = when {
@@ -242,6 +258,7 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
     fun sendMessage(raw: String) {
         val text = raw.trim()
         if (text.isEmpty()) return
+        VisualRouting.match(text)?.let { openVisual(text, it); return }
         when (val decision = WakeArm.decide(text)) {
             is WakeArm.Decision.StartTask -> {
                 draft = ""
@@ -450,6 +467,7 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
         if (!VoiceDedup.accept(raw)) return
         liveHeard = raw
         LiveHud.setHeard(raw)
+        VisualRouting.match(raw)?.let { openVisual(raw, it); return }
         when (val decision = WakeArm.decide(raw)) {
             is WakeArm.Decision.StartTask -> beginDeviceTask(spoken = raw, task = decision.task)
             WakeArm.Decision.Listening -> sendMessage(raw)
@@ -656,6 +674,9 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                     lineHeight = 22.sp,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 6.dp),
                 )
+            }
+            TextButton(onClick = { openVisual("", VisualRouting.Mode.CANVAS) }, modifier = Modifier.padding(start = 12.dp)) {
+                Text("Visual workspace · camera & drawing")
             }
             Composer(
                 value = draft,

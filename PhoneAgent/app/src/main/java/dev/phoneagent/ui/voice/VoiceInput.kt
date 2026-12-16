@@ -22,6 +22,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.phoneagent.agent.SpeechEndpointer
 
 /**
@@ -153,6 +156,19 @@ fun rememberConversationVoice(
     var sessionActive by remember { mutableStateOf(false) }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val restartPosted = remember { booleanArrayOf(false) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, recognizer) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                sessionActive = false
+                mainHandler.removeCallbacksAndMessages(null)
+                restartPosted[0] = false
+                recognizer?.cancel()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     DisposableEffect(recognizer) {
         onDispose {
             sessionActive = false
@@ -207,10 +223,12 @@ fun rememberConversationVoice(
             override fun onRmsChanged(rmsdB: Float) = cbs.rms(rmsdB)
             override fun onBufferReceived(buffer: ByteArray?) = Unit
             override fun onEndOfSpeech() {
+                if (!sessionActive) return
                 val at = pointer.onEndOfSpeech(System.currentTimeMillis()) ?: return
                 mainHandler.postDelayed({ tick(engine, intent) }, (at - System.currentTimeMillis()).coerceAtLeast(0L))
             }
             override fun onError(error: Int) {
+                if (!sessionActive) return
                 val recovered = pointer.onNoMatch()
                 if (recovered != null) emit(recovered)
                 when (error) {
@@ -228,6 +246,7 @@ fun rememberConversationVoice(
                 }
             }
             override fun onResults(results: Bundle?) {
+                if (!sessionActive) return
                 val text = results
                     ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.firstOrNull()
@@ -238,6 +257,7 @@ fun rememberConversationVoice(
                 listenAgain(engine, intent)
             }
             override fun onPartialResults(partialResults: Bundle?) {
+                if (!sessionActive) return
                 val text = partialResults
                     ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.firstOrNull()

@@ -80,6 +80,11 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".ui.visual.VisualActivity"
+            android:exported="false"
+            android:theme="@style/Theme.PhoneAgent" />
+
         <!--
           Phase 1: the service is declared with its foregroundServiceType so that the
           manifest is final. It is only started from Phase 3 onward.
