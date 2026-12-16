@@ -275,11 +275,13 @@ class AgentLoop(
                         throw c
                     } catch (e: Exception) {
                         val failure = e as? LlmFailure.Http
-                        val plan = failure?.takeUnless {
-                            ProviderRetryPolicy.isPermanentQuotaFailure(it.message.orEmpty())
-                        }?.let {
-                            ProviderRetryPolicy.plan(it.code, it.retryHeaders, providerRetryAttempt + 1,
-                                System.currentTimeMillis(), Random.nextLong(0, 1001))
+                        val plan = when {
+                            failure != null && !ProviderRetryPolicy.isPermanentQuotaFailure(failure.message.orEmpty()) ->
+                                ProviderRetryPolicy.plan(failure.code, failure.retryHeaders, providerRetryAttempt + 1,
+                                    System.currentTimeMillis(), Random.nextLong(0, 1001))
+                            e is LlmFailure.Unreachable && providerRetryAttempt < 3 ->
+                                ProviderRetryPolicy.Plan((3_000L shl providerRetryAttempt) + Random.nextLong(0, 1001), "network backoff")
+                            else -> null
                         }
                         if (plan == null) return finish(RunOutcome.Failed(describeFailure(e)))
                         // A changed screen does not prove the intended effect succeeded.

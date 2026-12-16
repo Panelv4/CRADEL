@@ -1272,6 +1272,29 @@ class AgentLoopTest {
         assertEquals(2, runner.actions.size)
     }
 
+    @Test fun `temporary network failure before dispatch retries after a fresh observation`() = runTest {
+        var calls = 0
+        val backend = object : LlmBackend {
+            override val description = "network fake"
+            override suspend fun complete(messages: List<ChatMessage>, temperature: Double, maxTokens: Int): ChatCompletionResponse {
+                calls++
+                if (calls == 1) throw LlmFailure.Unreachable("temporary")
+                val done = """{"action":"done","params":{"summary":"done"}}"""
+                return ChatCompletionResponse(choices = listOf(ChatCompletionResponse.Choice(message = ChatMessage.assistant(done))))
+            }
+        }
+        val screen = FakeScreen(listOf("before", "after"))
+        val loop = AgentLoop(backend, screen, RecordingRunner(), config())
+        val job = async { loop.run() }
+        runCurrent()
+        assertEquals(RunStatus.RECOVERING, loop.state.value.status)
+        advanceTimeBy(4100)
+        runCurrent()
+        assertTrue(job.await() is RunOutcome.Success)
+        assertEquals(2, calls)
+        assertTrue(screen.reads >= 2)
+    }
+
     @Test fun `a loop instance cannot have duplicate workers`() = runTest {
         val backend = RecoveryBackend(listOf(null))
         val loop = AgentLoop(backend, FakeScreen(listOf("a")), RecordingRunner(), config())

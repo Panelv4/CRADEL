@@ -42,7 +42,8 @@ No automatic provider fallback is configured by this groundwork.
 The in-process implementation accepts at most three consecutive eligible HTTP
 failures and resets the counter after a successful response. It will not wait
 more than 60 seconds or past the existing run deadline, and it reports a failure
-instead. It does not retry network errors or timeouts. Other tasks do not share
+instead. Network-unreachable errors also receive at most three bounded backoff
+attempts before any action; model timeouts are not retried. Other tasks do not share
 a provider cooldown, so this is not a production quota coordinator. The normal
 action runner, approvals and policy remain in place. No new provider fallback
 is enabled.
