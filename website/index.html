@@ -1,32 +1,617 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#11100e">
-<meta name="description" content="CRADEL is an open-source Android and desktop agent. Choose your model and take your ideas from conversation to action.">
-<title>CRADEL — A little more possible.</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f7f7f4">
+<meta name="description" content="CRADEL is an open-source agent for Android and Windows. Give it a task and watch it work through your apps, step by step — with you in control.">
+<meta property="og:title" content="CRADEL — From a thought to done.">
+<meta property="og:description" content="The open-source agent for your phone and PC. Choose your model, give it a task, watch it happen.">
+<title>CRADEL — From a thought to done.</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><defs><radialGradient id='g' cx='35%25' cy='30%25' r='75%25'><stop offset='0' stop-color='%23d7e7ff'/><stop offset='.45' stop-color='%235b8cff'/><stop offset='1' stop-color='%231c2f75'/></radialGradient></defs><circle cx='16' cy='16' r='13' fill='url(%23g)'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap');
-:root{--ink:#201d19;--muted:#746f67;--cream:#f4f0e8;--paper:#fbf9f4;--line:#ddd7cb;--amber:#df8f3d;--dark:#181612;--serif:'Playfair Display',Georgia,serif;--sans:'DM Sans',Arial,sans-serif}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--cream);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}a{color:inherit;text-decoration:none}button{font:inherit}::selection{background:#e5ae72;color:#211710}.wrap{width:min(1320px,calc(100% - 96px));margin:auto}.eyebrow{font-size:10px;letter-spacing:.2em;text-transform:uppercase;font-weight:700;color:#a55d20;display:flex;align-items:center;gap:11px}.eyebrow:before{content:'';width:25px;height:1px;background:#c77b36}.serif{font-family:var(--serif);font-weight:500;letter-spacing:-.045em}.italic{font-style:italic;color:#b5682c}header{height:88px;border-bottom:1px solid #ded8cd;background:rgba(244,240,232,.95);position:relative;z-index:9}.nav{height:100%;display:flex;align-items:center;justify-content:space-between;gap:28px}.brand{display:flex;align-items:center;gap:11px;font-weight:700;font-size:16px;letter-spacing:.17em}.brandmark{width:29px;height:29px;border-radius:50%;background:radial-gradient(circle at 38% 32%,#ffe3a9,#d6893e 27%,#663519 61%,#26160f 80%);box-shadow:inset -3px -3px 6px #23150d,0 0 0 1px #ad8a6a}.navlinks{display:flex;align-items:center;gap:38px;font-size:12px;font-weight:600;color:#575149}.navlinks a:hover,.footer a:hover{color:#b5682c}.navright{display:flex;align-items:center;gap:20px}.github{font-size:12px;font-weight:700;display:flex;gap:7px;align-items:center}.btn{border:1px solid transparent;display:inline-flex;align-items:center;justify-content:center;gap:18px;padding:15px 22px;font-size:12px;font-weight:700;transition:transform .2s,background .2s;cursor:pointer}.btn:hover{transform:translateY(-2px)}.btn.dark{background:#201e1a;color:#fff}.btn.light{border-color:#cbc4b7;background:transparent;color:#2b2822}.btn.white{background:#f7f2e9;color:#211e19}.btn .arrow{font-size:17px;line-height:1}.menu{display:none;border:0;background:none;font-size:23px;cursor:pointer}
-.hero{padding:95px 0 88px;position:relative;overflow:hidden}.hero:before{content:'';position:absolute;width:560px;height:560px;border-radius:50%;right:-290px;top:-310px;border:1px solid #e1d9cc}.hero-grid{display:grid;grid-template-columns:1fr .97fr;align-items:center;gap:70px}.hero-copy{padding-bottom:14px}.hero h1{font-size:clamp(58px,6.15vw,92px);line-height:1.06;margin:27px 0 25px}.hero h1 em{font-weight:500}.hero-desc{font-size:15px;line-height:1.85;color:#746e64;max-width:440px;margin:0}.hero-actions{display:flex;align-items:center;gap:11px;margin-top:35px}.under-cta{margin-top:19px;color:#8f897e;font-size:10px;letter-spacing:.03em}.under-cta span{color:#ad6e36}.hero-bottom{margin-top:57px;display:flex;gap:32px;color:#827b70;font-size:10px;font-weight:600}.hero-bottom span{display:flex;align-items:center;gap:7px}.check{color:#bd7838}.visual{height:535px;background:#1b1814;position:relative;overflow:hidden;display:grid;place-items:center}.visual:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 52% 53%,#6f421f 0%,#2c2017 28%,#191714 68%)}.visual:after{content:'';position:absolute;inset:0;background-image:linear-gradient(#fff1 1px,transparent 1px),linear-gradient(90deg,#fff1 1px,transparent 1px);background-size:60px 60px;opacity:.14;mask-image:radial-gradient(circle,#000,transparent 75%);pointer-events:none}.visual-caption{position:absolute;top:23px;left:26px;right:26px;display:flex;justify-content:space-between;color:#b4a18a;font-size:9px;letter-spacing:.16em;text-transform:uppercase}.visual-caption span:last-child{color:#dfac72}.visual-foot{position:absolute;bottom:22px;left:26px;right:26px;display:flex;justify-content:space-between;color:#9e8d79;font-size:9px;letter-spacing:.14em;text-transform:uppercase}.orb-wrap{width:265px;height:265px;position:relative;display:grid;place-items:center}.halo{position:absolute;inset:-95px;border-radius:50%;background:radial-gradient(circle,#f8a44150 0,#ed8d3018 35%,transparent 68%);filter:blur(5px)}.orbit{position:absolute;inset:-55px;border:1px solid #d9944b35;border-radius:50%}.orbit:before,.orbit:after{content:'';position:absolute;inset:25px;border:1px solid #eaa1552d;border-radius:50%}.orbit:after{inset:55px}.orb{width:210px;height:210px;border-radius:50%;position:relative;overflow:hidden;background:radial-gradient(ellipse at 34% 28%,#fff2c1 0%,#ffd178 5%,#e79b40 15%,#a65323 36%,#5a2917 57%,#1a110d 78%);box-shadow:inset -25px -20px 40px #100c09,inset 8px 8px 30px #ffd09276,0 0 55px #d9873455}.orb:before,.orb:after{content:'';position:absolute;inset:-15px 40px;border:1px solid #fbc27b74;border-radius:50%;transform:rotate(35deg);box-shadow:0 0 15px #ffb45c30}.orb:after{inset:44px -25px;transform:rotate(-28deg);border-color:#fbb46d61}.ring{position:absolute;width:300px;height:120px;border:1px solid #ffc47a73;border-radius:50%;transform:rotate(-26deg)}.ring.two{width:140px;height:300px;transform:rotate(37deg);border-color:#f4a85b43}.orb-point{position:absolute;right:-22px;top:68px;width:5px;height:5px;background:#ffcd88;border-radius:50%;box-shadow:0 0 11px 3px #ff9a4c}.floating-note{position:absolute;right:7%;bottom:17%;background:#eee8dc;color:#29231d;padding:12px 16px;font-size:10px;display:flex;gap:11px;align-items:center;box-shadow:0 12px 38px #0005;z-index:2}.mini-orb{width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff1bd,#dc8a3c 40%,#56301b 75%)}.floating-note small{display:block;color:#887c6e;margin-top:3px}
-.strip{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:25px 0}.strip-inner{display:flex;align-items:center;justify-content:space-between;gap:20px}.strip-title{font-family:var(--serif);font-style:italic;font-size:17px;color:#736a5f}.strip-items{display:flex;gap:55px;align-items:center;font-size:11px;color:#70695e;font-weight:700;letter-spacing:.08em;text-transform:uppercase}.strip-items span{display:flex;align-items:center;gap:10px}.strip-icon{color:#b77439;font-size:17px}.section{padding:120px 0}.section-heading{display:flex;justify-content:space-between;align-items:end;gap:40px;margin-bottom:55px}.section h2{font-size:clamp(38px,4vw,58px);line-height:1.15;margin:18px 0 0}.section-intro{color:var(--muted);line-height:1.8;font-size:13px;max-width:360px;margin:0}.features{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid #cfc7b9}.feature{padding:35px 32px 12px 0;min-height:235px}.feature+.feature{border-left:1px solid #d8d0c3;padding-left:35px}.feature-num{font-size:10px;letter-spacing:.16em;color:#ba7b46}.feature h3{font-family:var(--serif);font-weight:500;font-size:25px;letter-spacing:-.035em;margin:38px 0 13px}.feature p{font-size:12px;line-height:1.8;color:var(--muted);max-width:315px}.feature .feature-icon{float:right;font-size:23px;color:#b26a31}
-.dark-section{background:#1c1a17;color:#f4efe6;padding:112px 0}.dark-section .eyebrow{color:#d7a26d}.dark-section .eyebrow:before{background:#d7a26d}.how-grid{display:grid;grid-template-columns:1fr 1fr;gap:105px;align-items:center}.dark-section h2{font-size:clamp(40px,4vw,58px);line-height:1.16;margin:20px 0 23px}.dark-section p{color:#aaa195;font-size:13px;line-height:1.9;max-width:430px}.steps{margin-top:38px}.step{border-top:1px solid #48413a;padding:21px 0;display:grid;grid-template-columns:45px 1fr auto;gap:10px;align-items:start}.step-number{color:#c1814b;font-size:10px;letter-spacing:.12em}.step strong{font-size:13px;font-weight:600}.step small{display:block;color:#999085;margin-top:7px;line-height:1.6;font-size:11px}.step-icon{color:#d1945a}.phone-stage{min-height:530px;border:1px solid #4a4035;background:radial-gradient(circle at 50% 40%,#4a3020,#211c18 53%,#1e1b17);display:grid;place-items:center;position:relative;overflow:hidden}.phone-stage:before{content:'A CLOSER LOOK  /  CONCEPTUAL INTERFACE';position:absolute;top:22px;left:24px;color:#a08e79;font-size:8px;letter-spacing:.16em}.phone{width:255px;height:432px;border-radius:29px;background:#f4efe6;border:7px solid #2e2a25;box-shadow:0 25px 65px #0008;position:relative;padding:38px 19px 16px;color:#27231e}.phone:before{content:'';position:absolute;top:8px;left:50%;transform:translateX(-50%);width:65px;height:5px;border-radius:10px;background:#b0a69a}.phone-brand{display:flex;align-items:center;gap:8px;font-size:9px;font-weight:700;letter-spacing:.13em}.phone-brand .mini-orb{width:20px;height:20px}.phone-status{margin-left:auto;font-size:7px;color:#a79b8c}.phone-greeting{font-family:var(--serif);font-size:24px;line-height:1.15;margin:41px 0 9px;letter-spacing:-.04em}.phone-sub{font-size:9px;line-height:1.5;color:#968b7c}.phone-task{margin-top:25px;background:#e7dfd2;padding:13px;font-size:9px;line-height:1.5;color:#4c443b}.phone-task:before{content:'YOU';display:block;font-size:7px;color:#a47952;letter-spacing:.15em;margin-bottom:5px}.phone-reply{margin-top:11px;padding:13px;background:#fffdfa;border:1px solid #e6ded1;font-size:9px;line-height:1.5;color:#655b50}.phone-reply:before{content:'CRADEL';display:block;font-size:7px;color:#b26b35;letter-spacing:.15em;margin-bottom:5px}.phone-bar{position:absolute;bottom:20px;left:17px;right:17px;border:1px solid #d5ccbd;padding:11px;font-size:8px;color:#9c9182}.phone-bar:after{content:'↑';float:right;color:#b46c30;font-size:13px}.disclaimer{position:absolute;bottom:16px;left:0;right:0;text-align:center;font-size:9px;color:#a89b8c}
-.platforms{background:#ebe5d9}.platform-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.platform{background:#f9f6ef;padding:30px;min-height:230px;display:flex;flex-direction:column}.platform-top{display:flex;justify-content:space-between;align-items:center}.platform-icon{width:38px;height:38px;border:1px solid #dfd6c7;display:grid;place-items:center;color:#a85f28;font-size:18px}.pill{font-size:9px;text-transform:uppercase;letter-spacing:.12em;color:#8e7457;border:1px solid #e5d9c8;padding:7px 9px}.platform h3{font-family:var(--serif);font-size:25px;font-weight:500;margin:28px 0 9px}.platform p{font-size:12px;color:#81786c;line-height:1.7;margin:0;max-width:300px}.platform a{margin-top:auto;padding-top:25px;color:#aa642e;font-size:11px;font-weight:700}.safety{padding:105px 0}.safety-grid{display:grid;grid-template-columns:.7fr 1.3fr;gap:80px}.safety h2{font-size:clamp(38px,4vw,55px);line-height:1.15;margin:19px 0}.safety p{color:var(--muted);font-size:13px;line-height:1.9;max-width:410px}.safety-list{border-top:1px solid #cfc7b9}.safety-row{padding:22px 0;border-bottom:1px solid #d7cfc1;display:grid;grid-template-columns:36px 1fr;gap:15px}.safety-row .symbol{color:#b07139;font-size:18px}.safety-row strong{font-size:13px}.safety-row p{font-size:11px;line-height:1.7;margin:7px 0 0;max-width:570px}.cta{background:#dacbb5;text-align:center;padding:100px 24px;position:relative;overflow:hidden}.cta:before,.cta:after{content:'';position:absolute;width:350px;height:350px;border:1px solid #c5ad92;border-radius:50%;top:-210px;left:-70px}.cta:after{left:auto;right:-60px;top:auto;bottom:-220px}.cta .eyebrow{justify-content:center}.cta h2{font-size:clamp(43px,5vw,68px);line-height:1.12;margin:22px 0 18px}.cta p{font-size:13px;color:#786c5e;line-height:1.8;margin:0 auto 29px;max-width:420px}.cta .btn{position:relative;z-index:1}.faq{padding:95px 0}.faq-grid{display:grid;grid-template-columns:1fr 1.4fr;gap:85px}.faq h2{font-size:44px;margin:18px 0}.faq-list{border-top:1px solid var(--line)}details{border-bottom:1px solid var(--line);padding:20px 0}summary{list-style:none;cursor:pointer;font-size:13px;font-weight:700;display:flex;justify-content:space-between;align-items:center}summary::-webkit-details-marker{display:none}summary:after{content:'+';color:#b16a31;font-size:20px;font-weight:400}details[open] summary:after{content:'−'}details p{font-size:12px;line-height:1.8;color:var(--muted);max-width:580px}.footer{background:#171613;color:#e8e0d5;padding:55px 0 28px}.footer-top{display:flex;justify-content:space-between;gap:40px}.footer .brandmark{width:25px;height:25px}.footer-blurb{font-size:11px;line-height:1.7;color:#928a7f;max-width:270px;margin-top:15px}.footer-links{display:flex;gap:70px}.footer-links div{display:grid;gap:12px;font-size:11px;color:#aaa196}.footer-links strong{font-size:9px;letter-spacing:.15em;color:#e6d9c8;text-transform:uppercase;margin-bottom:5px}.footer-bottom{border-top:1px solid #3b3731;margin-top:48px;padding-top:20px;display:flex;justify-content:space-between;color:#82796e;font-size:10px}.footer-bottom span:last-child{letter-spacing:.1em;text-transform:uppercase}
-@media(max-width:900px){.wrap{width:min(100% - 48px,700px)}.navlinks{display:none}.navlinks.open{display:flex;position:absolute;top:88px;left:0;right:0;background:var(--cream);padding:25px;flex-direction:column;align-items:flex-start;border-bottom:1px solid var(--line);gap:20px}.menu{display:block}.navright .github{display:none}.hero{padding:65px 0}.hero-grid,.how-grid,.safety-grid,.faq-grid{grid-template-columns:1fr;gap:45px}.hero h1{font-size:clamp(57px,10vw,78px)}.hero-bottom{margin-top:35px}.visual{height:480px}.strip-items{gap:18px;flex-wrap:wrap}.strip-title{display:none}.section{padding:85px 0}.section-heading{align-items:start;flex-direction:column;gap:20px}.dark-section{padding:85px 0}.how-grid{gap:55px}.phone-stage{min-height:500px}.safety{padding:85px 0}.faq{padding:75px 0}.footer-links{gap:35px}}
-@media(max-width:600px){.wrap{width:calc(100% - 36px)}header{height:74px}.navlinks.open{top:74px}.navright .btn{padding:12px 14px}.hero{padding:52px 0 55px}.hero-grid{gap:38px}.hero h1{font-size:52px;line-height:1.08;margin:22px 0}.hero-desc{font-size:13px}.hero-actions{align-items:stretch;flex-direction:column}.hero-actions .btn{justify-content:space-between}.hero-bottom{gap:15px;flex-wrap:wrap}.visual{height:380px}.orb-wrap{transform:scale(.8)}.floating-note{right:5%;bottom:15%}.strip-items{font-size:9px;justify-content:space-between;gap:12px}.strip-icon{font-size:14px}.features,.platform-grid{grid-template-columns:1fr}.feature{min-height:0;padding:25px 0 28px}.feature+.feature{border-left:0;border-top:1px solid #d8d0c3;padding:25px 0 28px}.feature h3{margin:20px 0 10px}.section h2,.safety h2{font-size:39px}.section-heading{margin-bottom:35px}.platform{min-height:200px}.phone-stage{min-height:490px}.safety-grid,.faq-grid{gap:25px}.cta{padding:78px 18px}.cta h2{font-size:43px}.footer-top{flex-direction:column}.footer-bottom{gap:12px;flex-direction:column}.footer-links{justify-content:space-between}.footer-links div{min-width:85px}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+:root{
+  --bg:#f7f7f4; --bg-alt:#f1f0ec; --card:#ffffff;
+  --ink:#0d0d0c; --ink-2:#33332f; --muted:#6d6d65; --faint:#8f8f86;
+  --line:#e5e3dc; --line-2:#d5d2c9;
+  --blue:#2f6bff; --blue-soft:#eaf1ff; --blue-glow:rgba(64,120,255,.38);
+  --amber:#b45309; --amber-bg:#fdf6ea; --amber-line:#f0e0c2;
+  --dark:#0b0d13; --dark-2:#12141c; --dark-3:#1a1e29;
+  --dark-line:rgba(255,255,255,.10); --dark-text:#eef0f5; --dark-muted:#9aa2b2;
+  --radius:20px; --radius-lg:28px;
+  --shadow:0 1px 2px rgba(16,18,28,.05), 0 12px 32px -12px rgba(16,18,28,.10);
+  --shadow-lg:0 2px 6px rgba(10,12,22,.06), 0 40px 80px -28px rgba(10,12,22,.28);
+  --sans:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;
+  --display:'Inter Tight','Inter',-apple-system,'Segoe UI',Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.7;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+a{color:inherit;text-decoration:none}
+img{max-width:100%}
+button{font:inherit;cursor:pointer}
+::selection{background:#cfe0ff;color:#0c1c46}
+:focus-visible{outline:2px solid var(--blue);outline-offset:3px;border-radius:6px}
+.wrap{width:min(1160px,calc(100% - 48px));margin-inline:auto}
+.wide{width:min(1280px,calc(100% - 48px));margin-inline:auto}
+
+/* ---------- type ---------- */
+.eyebrow{font-size:11px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+h1,h2,h3{font-family:var(--display);margin:0;color:var(--ink);text-wrap:balance}
+h1{font-size:clamp(46px,7.2vw,92px);font-weight:600;letter-spacing:-.045em;line-height:1.02}
+h2{font-size:clamp(34px,4.2vw,56px);font-weight:600;letter-spacing:-.04em;line-height:1.07}
+h3{font-size:20px;font-weight:600;letter-spacing:-.025em;line-height:1.3}
+p{margin:0}
+.lead{font-size:17px;line-height:1.75;color:var(--ink-2)}
+.sub{color:var(--muted);font-size:15px;line-height:1.8}
+.small{font-size:12.5px;color:var(--faint);line-height:1.7}
+
+/* ---------- buttons / chips ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border-radius:999px;padding:13px 24px;font-size:14px;font-weight:600;letter-spacing:-.01em;border:1px solid transparent;transition:transform .18s ease,background .18s ease,border-color .18s ease,box-shadow .18s ease;white-space:nowrap}
+.btn:hover{transform:translateY(-1px)}
+.btn-dark{background:var(--ink);color:#fff}
+.btn-dark:hover{background:#26251f;box-shadow:0 10px 24px -10px rgba(13,13,12,.45)}
+.btn-light{background:#fff;color:var(--ink);border-color:var(--line-2)}
+.btn-light:hover{border-color:#b9b5a9;box-shadow:var(--shadow)}
+.btn-white{background:#fff;color:var(--ink)}
+.btn-white:hover{background:#eceff6}
+.btn-ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.28)}
+.btn-ghost:hover{border-color:rgba(255,255,255,.6)}
+.btn .arr{font-size:15px;line-height:1;transition:transform .18s ease}
+.btn:hover .arr{transform:translate(2px,-2px)}
+.chip{display:inline-flex;align-items:center;gap:9px;border:1px solid var(--line-2);background:#fff;border-radius:999px;padding:8px 16px;font-size:12.5px;font-weight:550;color:var(--ink-2);letter-spacing:-.005em}
+.chip .dot{width:7px;height:7px;border-radius:50%;background:var(--blue);box-shadow:0 0 8px var(--blue-glow)}
+
+/* ---------- header ---------- */
+header{position:sticky;top:0;z-index:50;background:rgba(247,247,244,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.nav{height:62px;display:flex;align-items:center;justify-content:space-between;gap:24px}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:700;font-size:15px;letter-spacing:-.01em}
+.orb{width:22px;height:22px;border-radius:50%;flex:none;background:radial-gradient(circle at 34% 28%,#e8f1ff 0%,#a9c8ff 16%,#5b8cff 42%,#2743b8 68%,#101c4e 100%);box-shadow:0 0 14px var(--blue-glow),inset -3px -3px 8px rgba(9,18,55,.55)}
+.orb.sm{width:16px;height:16px}
+.nav-links{display:flex;align-items:center;gap:30px}
+.nav-links a{font-size:13px;font-weight:500;color:var(--ink-2);transition:color .15s}
+.nav-links a:hover{color:var(--blue)}
+.nav-right{display:flex;align-items:center;gap:18px}
+.nav-right .gh{font-size:13px;font-weight:550;color:var(--ink-2);display:inline-flex;gap:6px;align-items:center}
+.nav-right .gh:hover{color:var(--blue)}
+.menu-btn{display:none;border:0;background:none;font-size:20px;color:var(--ink);padding:6px 10px}
+
+/* ---------- hero ---------- */
+.hero{padding:84px 0 36px;text-align:center}
+.hero .chip{margin-bottom:26px}
+.hero h1{margin:0 auto 22px;max-width:12ch}
+.hero .lead{max-width:620px;margin:0 auto}
+.hero-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:34px}
+.hero-note{margin-top:18px;font-size:12px;color:var(--faint);letter-spacing:.01em}
+.hero-note b{color:var(--amber);font-weight:600}
+
+/* ---------- product stage (dark) ---------- */
+.stage-wrap{margin:52px auto 0}
+.stage{position:relative;background:linear-gradient(180deg,#0d101a 0%,#0b0d13 100%);border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow-lg);border:1px solid #1c2030;padding:clamp(28px,5vw,64px);min-height:600px;display:grid;place-items:center}
+.stage::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 700px 420px at 50% 18%,rgba(72,122,255,.22),transparent 65%),radial-gradient(ellipse 900px 500px at 50% 110%,rgba(72,122,255,.10),transparent 60%)}
+.stage::after{content:'';position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:56px 56px;mask-image:radial-gradient(circle at 50% 40%,#000 0%,transparent 78%);-webkit-mask-image:radial-gradient(circle at 50% 40%,#000 0%,transparent 78%)}
+.stage-caption{position:absolute;top:22px;left:26px;right:26px;display:flex;justify-content:space-between;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#76809a;z-index:3}
+.stage-caption span:last-child{color:#8fb0ff}
+
+/* phone */
+.phone{position:relative;z-index:2;width:302px;background:#0e1119;border:1px solid rgba(255,255,255,.14);border-radius:38px;box-shadow:0 40px 90px -20px rgba(0,0,0,.65),0 0 0 6px rgba(255,255,255,.04);padding:16px 14px 14px;color:var(--dark-text)}
+.phone-status{display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#7c8497;padding:4px 12px 12px;font-weight:550}
+.phone-head{display:flex;align-items:center;gap:9px;padding:6px 10px 14px;border-bottom:1px solid var(--dark-line)}
+.phone-head .name{font-family:var(--display);font-weight:650;font-size:13px;letter-spacing:-.01em}
+.phone-head .ready{margin-left:auto;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:#69e0a8;display:flex;align-items:center;gap:6px}
+.phone-head .ready i{width:6px;height:6px;border-radius:50%;background:#4ade80;box-shadow:0 0 8px rgba(74,222,128,.8)}
+.thread{padding:16px 10px 12px;display:flex;flex-direction:column;gap:10px;min-height:270px}
+.bub{max-width:88%;border-radius:16px;padding:11px 13px;font-size:11.5px;line-height:1.65}
+.bub.user{align-self:flex-end;background:#233052;border:1px solid rgba(120,160,255,.35);color:#dfe8ff;border-bottom-right-radius:6px}
+.bub.agent{align-self:flex-start;background:#171b26;border:1px solid var(--dark-line);border-bottom-left-radius:6px}
+.bub .who{display:block;font-size:8.5px;letter-spacing:.16em;text-transform:uppercase;margin-bottom:5px;color:#7f95c9}
+.bub.agent .who{color:#8b93a7}
+.annot{align-self:flex-start;max-width:94%;background:rgba(22,28,44,.92);border:1px solid rgba(96,146,255,.45);border-left:3px solid var(--blue);border-radius:12px;padding:10px 12px;font-size:10.5px;line-height:1.6;color:#cdd9f5;backdrop-filter:blur(8px)}
+.annot .who{display:flex;align-items:center;gap:7px;font-size:8.5px;letter-spacing:.16em;text-transform:uppercase;color:#8fb0ff;margin-bottom:5px}
+.annot .spinner{width:11px;height:11px;border-radius:50%;border:1.8px solid rgba(143,176,255,.35);border-top-color:#8fb0ff;animation:spin 1s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.steps-mini{display:flex;flex-direction:column;gap:7px;padding:2px 12px 8px}
+.step-mini{display:flex;align-items:center;gap:9px;font-size:10.5px;color:#aab4c9}
+.step-mini .tick{width:16px;height:16px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:9px;background:#223052;color:#8fb0ff;border:1px solid rgba(120,160,255,.4)}
+.step-mini.done .tick{background:#153425;color:#69e0a8;border-color:rgba(105,224,168,.4)}
+.step-mini.now{color:#e8eefc}
+.step-mini.now .tick{background:var(--blue);color:#fff;border-color:transparent;box-shadow:0 0 10px var(--blue-glow)}
+.composer{margin:10px 8px 6px;display:flex;align-items:center;gap:8px;border:1px solid var(--dark-line);background:#12151e;border-radius:999px;padding:8px 8px 8px 16px}
+.composer span{font-size:11px;color:#5e6779;flex:1}
+.composer .send{width:30px;height:30px;border-radius:50%;border:0;background:var(--blue);color:#fff;display:grid;place-items:center;font-size:13px;box-shadow:0 0 14px var(--blue-glow)}
+.phone-bar{margin:8px auto 2px;width:110px;height:4px;border-radius:99px;background:rgba(255,255,255,.22)}
+
+/* floating chips around phone */
+.float-chip{position:absolute;z-index:4;display:flex;align-items:center;gap:8px;background:rgba(20,24,36,.92);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:9px 15px;font-size:11px;font-weight:550;color:#dfe5f2;backdrop-filter:blur(10px);box-shadow:0 18px 40px -12px rgba(0,0,0,.55);animation:bob 7s ease-in-out infinite}
+.float-chip i{width:7px;height:7px;border-radius:50%;flex:none}
+.float-chip.watch{top:23%;left:12%;animation-delay:0s}
+.float-chip.watch i{background:#5b8cff;box-shadow:0 0 9px rgba(91,140,255,.9)}
+.float-chip.policy{bottom:31%;left:10%;animation-delay:1.4s}
+.float-chip.policy i{background:#4ade80;box-shadow:0 0 9px rgba(74,222,128,.8)}
+.float-chip.stop{top:19%;right:11%;animation-delay:.7s;border-color:rgba(255,110,110,.45)}
+.float-chip.stop i{background:#ff6b6b;box-shadow:0 0 9px rgba(255,107,107,.8)}
+.float-chip.voice{bottom:26%;right:10%;animation-delay:2.1s}
+.float-chip.voice i{background:#a78bfa;box-shadow:0 0 9px rgba(167,139,250,.8)}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+
+/* ---------- stats ---------- */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);margin:64px 0 8px}
+.stat{border-top:1px solid var(--line-2);padding:22px 26px 8px 0}
+.stat strong{display:block;font-family:var(--display);font-size:16px;font-weight:600;letter-spacing:-.02em}
+.stat span{display:block;font-size:12.5px;color:var(--muted);margin-top:5px;line-height:1.65}
+
+/* ---------- sections ---------- */
+section{padding:104px 0}
+.section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:40px;margin-bottom:52px}
+.section-head .eyebrow{margin-bottom:16px;display:block}
+.section-head .sub{max-width:380px}
+
+/* features */
+.features{display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+.feature{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:30px 28px 26px;transition:transform .25s ease,box-shadow .25s ease}
+.feature:hover{transform:translateY(-4px);box-shadow:var(--shadow)}
+.feature .ficon{width:42px;height:42px;border-radius:12px;background:var(--blue-soft);color:var(--blue);display:grid;place-items:center;font-size:19px;margin-bottom:22px}
+.feature .fnum{font-size:10.5px;font-weight:650;letter-spacing:.16em;text-transform:uppercase;color:var(--blue);display:block;margin-bottom:12px}
+.feature h3{margin-bottom:10px}
+.feature .sub{font-size:13.5px}
+
+/* how it works */
+.how{background:var(--bg-alt);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.flow{display:flex;align-items:stretch;gap:12px;overflow-x:auto;padding:6px 2px 16px;scrollbar-width:thin}
+.flow-step{flex:1;min-width:172px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px 18px}
+.flow-step .n{font-size:10.5px;font-weight:650;letter-spacing:.15em;color:var(--faint)}
+.flow-step strong{display:block;font-family:var(--display);font-size:15px;letter-spacing:-.02em;margin:10px 0 7px}
+.flow-step span{font-size:12px;color:var(--muted);line-height:1.65;display:block}
+.flow-arrow{flex:none;align-self:center;color:#c3bfb4;font-size:17px}
+.how-grid{display:grid;grid-template-columns:1.02fr .98fr;gap:64px;align-items:center;margin-top:56px}
+.steps{display:flex;flex-direction:column}
+.step-row{display:grid;grid-template-columns:44px 1fr;gap:16px;padding:22px 0;border-top:1px solid var(--line-2)}
+.step-row:last-child{border-bottom:1px solid var(--line-2)}
+.step-row .num{font-family:var(--display);font-size:13px;font-weight:650;color:var(--blue);letter-spacing:.06em;padding-top:3px}
+.step-row strong{font-family:var(--display);font-size:17px;letter-spacing:-.02em;display:block;margin-bottom:6px}
+.step-row .sub{font-size:13.5px}
+.how-visual{background:var(--dark);border-radius:var(--radius-lg);padding:34px 30px;position:relative;overflow:hidden;border:1px solid #1c2030;box-shadow:var(--shadow-lg)}
+.how-visual::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 420px 260px at 70% 10%,rgba(72,122,255,.25),transparent 65%)}
+.how-visual .hv-caption{position:relative;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#76809a;margin-bottom:20px}
+.hv-loop{position:relative;display:flex;flex-direction:column;gap:10px}
+.hv-item{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.045);border:1px solid var(--dark-line);border-radius:13px;padding:12px 15px;font-size:12.5px;color:#d7dded}
+.hv-item b{color:#fff;font-weight:600}
+.hv-item .sq{width:22px;height:22px;border-radius:7px;flex:none;display:grid;place-items:center;font-size:10px;background:#223052;color:#8fb0ff}
+.hv-item.accent{border-color:rgba(96,146,255,.5);background:rgba(72,122,255,.14)}
+.hv-item.accent .sq{background:var(--blue);color:#fff}
+.hv-item.ok .sq{background:#153425;color:#69e0a8}
+
+/* platforms */
+.platforms{display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+.platform{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:30px 28px;display:flex;flex-direction:column;gap:14px;transition:transform .25s ease,box-shadow .25s ease}
+.platform:hover{transform:translateY(-4px);box-shadow:var(--shadow)}
+.platform-top{display:flex;align-items:center;justify-content:space-between}
+.platform-icon{width:40px;height:40px;border-radius:11px;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:17px}
+.pill{font-size:10px;font-weight:650;letter-spacing:.13em;text-transform:uppercase;border:1px solid var(--line-2);color:var(--muted);border-radius:999px;padding:5px 11px}
+.pill.blue{background:var(--blue-soft);border-color:#cddcff;color:#2b55c9}
+.platform p{font-size:13.5px;color:var(--muted);line-height:1.75;flex:1}
+.platform .dl{font-size:13px;font-weight:600;color:var(--blue);display:inline-flex;align-items:center;gap:7px}
+.platform .dl:hover{text-decoration:underline;text-underline-offset:4px}
+
+/* safety */
+.safety-grid{display:grid;grid-template-columns:.9fr 1.1fr;gap:64px;align-items:start}
+.safety-list{display:flex;flex-direction:column;gap:18px}
+.safety-row{display:grid;grid-template-columns:44px 1fr;gap:16px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 24px}
+.safety-row .sym{width:44px;height:44px;border-radius:12px;background:var(--blue-soft);color:var(--blue);display:grid;place-items:center;font-size:18px}
+.safety-row strong{font-family:var(--display);font-size:16px;letter-spacing:-.02em;display:block;margin-bottom:5px}
+.safety-row .sub{font-size:13px}
+.warn{margin-top:6px;background:var(--amber-bg);border:1px solid var(--amber-line);border-radius:18px;padding:22px 24px}
+.warn .wtitle{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:650;font-size:15px;letter-spacing:-.015em;color:var(--amber);margin-bottom:8px}
+.warn .sub{font-size:13px;color:#7a5a2c}
+.warn .sub b{color:#6b4a1e}
+
+/* faq */
+.faq{background:var(--bg-alt);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.faq-grid{display:grid;grid-template-columns:.8fr 1.2fr;gap:64px;align-items:start}
+.faq-list{display:flex;flex-direction:column}
+details{border-top:1px solid var(--line-2)}
+details:last-child{border-bottom:1px solid var(--line-2)}
+summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:22px 2px;font-family:var(--display);font-size:17px;font-weight:600;letter-spacing:-.02em}
+summary::-webkit-details-marker{display:none}
+summary .plus{flex:none;width:26px;height:26px;border-radius:50%;border:1px solid var(--line-2);background:#fff;display:grid;place-items:center;font-size:15px;color:var(--ink-2);transition:transform .25s ease}
+details[open] summary .plus{transform:rotate(45deg);background:var(--ink);color:#fff;border-color:var(--ink)}
+details .answer{padding:0 2px 24px;font-size:14px;color:var(--muted);line-height:1.85;max-width:560px}
+
+/* cta + footer (dark) */
+.dark-band{background:var(--dark);color:var(--dark-text)}
+.cta{padding:120px 0 100px;text-align:center;position:relative;overflow:hidden}
+.cta::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 620px 320px at 50% 0%,rgba(72,122,255,.22),transparent 65%)}
+.cta .eyebrow{color:#8fb0ff;position:relative}
+.cta h2{color:#fff;position:relative;margin:18px auto 20px;max-width:16ch}
+.cta .lead{color:#a9b1c4;position:relative;max-width:520px;margin:0 auto}
+.cta-actions{position:relative;display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:36px}
+footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relative}
+.footer-top{display:grid;grid-template-columns:1.2fr repeat(3,.8fr);gap:40px}
+.footer-blurb{color:var(--dark-muted);font-size:13px;line-height:1.8;max-width:260px;margin-top:14px}
+.footer-col strong{display:block;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:#6c7690;margin-bottom:16px;font-weight:600}
+.footer-col a{display:block;font-size:13px;color:#c4cbdb;padding:5px 0;transition:color .15s}
+.footer-col a:hover{color:#fff}
+.footer-bottom{margin-top:52px;padding-top:24px;border-top:1px solid var(--dark-line);display:flex;justify-content:space-between;gap:20px;font-size:11.5px;color:#6c7690;letter-spacing:.04em}
+
+/* reveal */
+.rv{opacity:0;transform:translateY(20px);transition:opacity .75s ease,transform .75s ease}
+.rv.in{opacity:1;transform:none}
+
+/* responsive */
+@media (max-width:1000px){
+  .features,.platforms{grid-template-columns:1fr}
+  .how-grid,.safety-grid,.faq-grid{grid-template-columns:1fr;gap:44px}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .footer-top{grid-template-columns:1fr 1fr}
+}
+@media (max-width:760px){
+  .nav-links{display:none;position:absolute;top:62px;left:0;right:0;background:rgba(247,247,244,.98);border-bottom:1px solid var(--line);flex-direction:column;align-items:flex-start;gap:0;padding:12px 24px 18px}
+  .nav-links.open{display:flex}
+  .nav-links a{padding:12px 0;width:100%;border-bottom:1px solid var(--line);font-size:15px}
+  .menu-btn{display:block}
+  .nav-right .gh{display:none}
+  section{padding:72px 0}
+  .hero{padding:56px 0 24px}
+  .section-head{flex-direction:column;align-items:flex-start;gap:18px}
+  .float-chip.watch{top:12%;left:4%}
+  .float-chip.policy{bottom:14%;left:3%}
+  .float-chip.stop{top:11%;right:4%}
+  .float-chip.voice{bottom:13%;right:3%}
+  .stage{min-height:520px}
+  .footer-top{grid-template-columns:1fr}
+  .footer-bottom{flex-direction:column}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .rv{opacity:1;transform:none;transition:none}
+  .float-chip{animation:none}
+  *{transition-duration:.01ms!important;animation-duration:.01ms!important}
+}
 </style>
 </head>
 <body>
-<header><nav class="nav wrap" aria-label="Main navigation"><a class="brand" href="#top"><span class="brandmark" aria-hidden="true"></span>CRADEL</a><div class="navlinks" id="navlinks"><a href="#what">What is CRADEL?</a><a href="#how">How it works</a><a href="#platforms">Platforms</a><a href="#safety">Safety</a></div><div class="navright"><a class="github" href="https://github.com/Panelv4/CRADEL" target="_blank" rel="noopener noreferrer">↗ &nbsp;GitHub</a><a class="btn dark" href="#download">Get CRADEL <span class="arrow">↗</span></a><button class="menu" aria-label="Open menu" aria-expanded="false" aria-controls="navlinks">☰</button></div></nav></header>
+
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="#top" aria-label="CRADEL home"><span class="orb" aria-hidden="true"></span>CRADEL</a>
+    <nav class="nav-links" id="navLinks" aria-label="Primary">
+      <a href="#what">Overview</a>
+      <a href="#how">How it works</a>
+      <a href="#platforms">Platforms</a>
+      <a href="#safety">Safety</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <div class="nav-right">
+      <a class="gh" href="https://github.com/Panelv4/CRADEL" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
+      <a class="btn btn-dark" href="https://github.com/Panelv4/CRADEL/releases">Download</a>
+      <button class="menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false">☰</button>
+    </div>
+  </div>
+</header>
+
 <main id="top">
-<section class="hero"><div class="wrap hero-grid"><div class="hero-copy"><div class="eyebrow">Your open-source AI companion</div><h1 class="serif">A little more <em class="italic">possible.</em></h1><p class="hero-desc">Meet the agent that helps you turn a thought into action. On your phone, at your desk, and on your terms.</p><div class="hero-actions"><a class="btn dark" href="https://github.com/Panelv4/CRADEL/releases/download/v0.3.0/CRADEL-android-debug-0.3.0.apk">Download for Android <span class="arrow">↗</span></a><a class="btn light" href="#how">Explore CRADEL <span class="arrow">↓</span></a></div><div class="under-cta"><span>●</span> &nbsp; Android debug APK &nbsp;·&nbsp; Early software</div><div class="hero-bottom"><span><b class="check">✳</b> Open source</span><span><b class="check">✳</b> Bring your model</span><span><b class="check">✳</b> Built with care</span></div></div><div class="visual" role="img" aria-label="Illustration of CRADEL's glowing amber orb"><div class="visual-caption"><span>CRADEL / YOUR AI COMPANION</span><span>✳ &nbsp;READY WHEN YOU ARE</span></div><div class="orb-wrap"><div class="halo"></div><div class="orbit"></div><div class="orb"></div><div class="ring"></div><div class="ring two"></div><i class="orb-point"></i></div><div class="floating-note"><span class="mini-orb"></span><span>Here to help.<small>One step at a time.</small></span></div><div class="visual-foot"><span>THOUGHTFUL BY DESIGN</span><span>01 / 03</span></div></div></div></section>
-<div class="strip"><div class="wrap strip-inner"><div class="strip-title">A more personal kind of helpful.</div><div class="strip-items"><span><b class="strip-icon">⌘</b> Android first</span><span><b class="strip-icon">◉</b> Your model</span><span><b class="strip-icon">◇</b> Open source</span><span><b class="strip-icon">✳</b> Human in control</span></div></div></div>
-<section class="section" id="what"><div class="wrap"><div class="section-heading"><div><div class="eyebrow">A companion, not just a chat</div><h2 class="serif">Less explaining.<br><em class="italic">More doing.</em></h2></div><p class="section-intro">CRADEL connects the conversation to the tools you already use. Give it a task and follow along as it works through supported interfaces, one step at a time.</p></div><div class="features"><article class="feature"><span class="feature-num">01 / OBSERVE</span><span class="feature-icon">◌</span><h3>Understands the screen.</h3><p>CRADEL reads the accessibility tree to understand available interface elements. Optional visual observation is available when needed.</p></article><article class="feature"><span class="feature-num">02 / ACT</span><span class="feature-icon">↗</span><h3>Gets things moving.</h3><p>From opening an app to navigating a workflow, your chosen model proposes actions that CRADEL can carry out on supported surfaces.</p></article><article class="feature"><span class="feature-num">03 / CHOOSE</span><span class="feature-icon">✳</span><h3>Works on your terms.</h3><p>Connect a compatible local model or a supported cloud provider. You choose the setup that makes sense for you.</p></article></div></div></section>
-<section class="dark-section" id="how"><div class="wrap how-grid"><div><div class="eyebrow">A little closer to effortless</div><h2 class="serif">From a thought<br>to <em style="color:#d89a62;font-weight:500">the next step.</em></h2><p>You stay in the loop. CRADEL observes the interface, proposes an action, and checks the result as it goes.</p><div class="steps"><div class="step"><span class="step-number">01</span><div><strong>Tell it what you need</strong><small>Type a task or use voice input where supported.</small></div><span class="step-icon">↗</span></div><div class="step"><span class="step-number">02</span><div><strong>Review and stay in control</strong><small>Policy checks and approvals stand between a proposal and an action.</small></div><span class="step-icon">↗</span></div><div class="step"><span class="step-number">03</span><div><strong>Follow along as it works</strong><small>CRADEL observes again after an action. Use STOP whenever needed.</small></div><span class="step-icon">↗</span></div></div></div><div class="phone-stage"><div class="phone"><div class="phone-brand"><span class="mini-orb"></span>CRADEL <span class="phone-status">● &nbsp;READY</span></div><div class="phone-greeting">What can we do<br>together?</div><div class="phone-sub">A little help, right where you need it.</div><div class="phone-task">Open Settings for me.</div><div class="phone-reply">I’ll take a look and work through it with you.</div><div class="phone-bar">Message CRADEL</div></div><div class="disclaimer">Illustrative interface · not a live demo</div></div></div></section>
-<section class="section platforms" id="platforms"><div class="wrap"><div class="section-heading"><div><div class="eyebrow">Where CRADEL meets you</div><h2 class="serif">Made to move<br><em class="italic">with you.</em></h2></div><p class="section-intro">Start on Android or explore the desktop app. Every platform has its own capabilities and permissions.</p></div><div class="platform-grid"><article class="platform"><div class="platform-top"><span class="platform-icon">▯</span><span class="pill">Primary platform</span></div><h3>Android</h3><p>Accessibility-based control, optional screenshots, and support for local or configured remote models.</p><a href="https://github.com/Panelv4/CRADEL/releases/download/v0.3.0/CRADEL-android-debug-0.3.0.apk">Download debug APK ↗</a></article><article class="platform"><div class="platform-top"><span class="platform-icon">▤</span><span class="pill">Desktop</span></div><h3>Windows</h3><p>A Kotlin/JVM desktop app with Windows UI Automation for supported interactions.</p><a href="https://github.com/Panelv4/CRADEL/releases/download/v0.3.0/CRADEL-desktop-0.3.0-687cc8b.exe">Download unsigned installer ↗</a></article><article class="platform"><div class="platform-top"><span class="platform-icon">◇</span><span class="pill">Explore</span></div><h3>macOS & iOS</h3><p>Explore the macOS desktop adapter and the separate iOS prototype, each with different limitations.</p><a href="https://github.com/Panelv4/CRADEL">Explore the project ↗</a></article></div></div></section>
-<section class="safety" id="safety"><div class="wrap safety-grid"><div><div class="eyebrow">A thoughtful approach</div><h2 class="serif">Helpful, with<br><em class="italic">you in charge.</em></h2><p>Your device is personal. CRADEL is designed with policy checks and human oversight in mind—not just a model with free rein.</p></div><div class="safety-list"><div class="safety-row"><span class="symbol">◇</span><div><strong>Guardrails before action</strong><p>Proposed actions pass through a policy layer, with approvals for certain sensitive operations and a STOP control.</p></div></div><div class="safety-row"><span class="symbol">◌</span><div><strong>Choose how you connect</strong><p>Use a compatible local endpoint or a supported remote provider. Voice recognition and integrations may have their own network behavior.</p></div></div><div class="safety-row"><span class="symbol">✳</span><div><strong>Know the limits</strong><p>Sensitive-app detection is heuristic and can miss apps. Don’t rely on CRADEL for banking, passwords or payments. Review permissions and use non-sensitive tasks while testing.</p></div></div></div></div></section>
-<section class="cta" id="download"><div class="eyebrow">The next step is yours</div><h2 class="serif">Let’s make room<br>for <em class="italic">more.</em></h2><p>Try CRADEL, explore the source, and help shape a more personal kind of AI companion.</p><a class="btn dark" href="https://github.com/Panelv4/CRADEL/releases">Explore downloads <span class="arrow">↗</span></a></section>
-<section class="faq"><div class="wrap faq-grid"><div><div class="eyebrow">Good to know</div><h2 class="serif">A few<br><em class="italic">questions.</em></h2></div><div class="faq-list"><details><summary>Is CRADEL open source?</summary><p>Yes. CRADEL is open source under the Apache 2.0 license. Explore the code and documentation on GitHub.</p></details><details><summary>Can I use a local model?</summary><p>Yes. You can configure a compatible local model endpoint, such as a llama.cpp server in Termux. Model files and setup are required; voice and other integrations may have separate network behavior.</p></details><details><summary>Does CRADEL control every app?</summary><p>No. Device permissions, app accessibility, protected screens and platform restrictions all affect what it can do. The iOS prototype cannot arbitrarily control other iOS apps.</p></details><details><summary>Is this ready for sensitive tasks?</summary><p>CRADEL is early software. Test with non-sensitive tasks, review approvals, and keep STOP available. Sensitive-screen detection can miss apps; do not rely on it for banking, passwords or payments.</p></details><details><summary>What should I know before installing?</summary><p>The Android v0.3.0 release is a debug APK and requires sideloading and accessibility permissions. The Windows installer is unsigned and may trigger SmartScreen warnings.</p></details></div></div></section>
-</main><footer class="footer"><div class="wrap"><div class="footer-top"><div><a class="brand" href="#top"><span class="brandmark"></span>CRADEL</a><p class="footer-blurb">A little more possible, one thoughtful step at a time.</p></div><div class="footer-links"><div><strong>Discover</strong><a href="#what">About</a><a href="#how">How it works</a><a href="#platforms">Platforms</a></div><div><strong>Resources</strong><a href="https://github.com/Panelv4/CRADEL">GitHub</a><a href="https://github.com/Panelv4/CRADEL/releases">Releases</a><a href="https://github.com/Panelv4/CRADEL/issues">Report an issue</a></div><div><strong>Project</strong><a href="#safety">Safety</a><a href="https://github.com/Panelv4/CRADEL/blob/main/PhoneAgent/LICENSE">License</a></div></div></div><div class="footer-bottom"><span>CRADEL · Open-source project</span><span>Made for what comes next &nbsp; ✳</span></div></div></footer>
-<script>const menu=document.querySelector('.menu'), nav=document.querySelector('#navlinks');menu.addEventListener('click',()=>{const open=nav.classList.toggle('open');menu.setAttribute('aria-expanded',String(open));menu.setAttribute('aria-label',open?'Close menu':'Open menu')});nav.addEventListener('click',e=>{if(e.target.closest('a')){nav.classList.remove('open');menu.setAttribute('aria-expanded','false');menu.setAttribute('aria-label','Open menu')}});</script>
-</body></html>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="wrap">
+      <span class="chip"><span class="dot" aria-hidden="true"></span>Open-source agent · Android &amp; Windows</span>
+      <h1>From a thought<br>to done.</h1>
+      <p class="lead">CRADEL is an open-source agent for your phone and PC. Tell it what you need — by voice or text — and watch it work through your apps, step by step, with you in control.</p>
+      <div class="hero-actions">
+        <a class="btn btn-dark" href="https://github.com/Panelv4/CRADEL/releases/download/v0.3.0/CRADEL-android-debug-0.3.0.apk">Download for Android <span class="arr" aria-hidden="true">↗</span></a>
+        <a class="btn btn-light" href="#how">See how it works <span class="arr" aria-hidden="true">↓</span></a>
+        <a class="btn btn-light" href="./demo/">Try the live demo</a>
+      </div>
+      <p class="hero-note"><b>Early software.</b> v0.3.0 ships as a debug APK and an unsigned Windows installer — test with non-sensitive tasks, and keep STOP within reach.</p>
+    </div>
+
+    <!-- PRODUCT STAGE -->
+    <div class="wide stage-wrap rv">
+      <div class="stage" role="img" aria-label="Conceptual interface: CRADEL working through a phone task with live status overlays">
+        <div class="stage-caption"><span>CRADEL / task session</span><span>● Watching · acting · verifying</span></div>
+
+        <div class="float-chip watch"><i aria-hidden="true"></i>Observing screen</div>
+        <div class="float-chip policy"><i aria-hidden="true"></i>Policy check passed</div>
+        <div class="float-chip stop"><i aria-hidden="true"></i>STOP ready</div>
+        <div class="float-chip voice"><i aria-hidden="true"></i>Voice or text</div>
+
+        <div class="phone">
+          <div class="phone-status"><span>9:41</span><span>▮▮▮ ⏻</span></div>
+          <div class="phone-head">
+            <span class="orb sm" aria-hidden="true"></span>
+            <span class="name">CRADEL</span>
+            <span class="ready"><i aria-hidden="true"></i>Ready</span>
+          </div>
+          <div class="thread">
+            <div class="bub user"><span class="who">You</span>Open Settings and turn on dark mode.</div>
+            <div class="bub agent"><span class="who">CRADEL</span>On it — I’ll work through it and check the result.</div>
+            <div class="annot">
+              <span class="who"><span class="spinner" aria-hidden="true"></span>On-screen update</span>
+              Opening Settings → Display. One tap left.
+            </div>
+          </div>
+          <div class="steps-mini">
+            <div class="step-mini done"><span class="tick" aria-hidden="true">✓</span>Observe screen</div>
+            <div class="step-mini done"><span class="tick" aria-hidden="true">✓</span>Propose action · approved</div>
+            <div class="step-mini now"><span class="tick" aria-hidden="true">→</span>Execute · verify</div>
+          </div>
+          <div class="composer"><span>Message CRADEL</span><button class="send" aria-hidden="true">↑</button></div>
+          <div class="phone-bar" aria-hidden="true"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STATS -->
+  <div class="wrap">
+    <div class="stats rv">
+      <div class="stat"><strong>Apache 2.0</strong><span>Fully open source — read it, build it, change it.</span></div>
+      <div class="stat"><strong>Android · Windows</strong><span>Native agent shells sharing one agent core.</span></div>
+      <div class="stat"><strong>Your model</strong><span>Local llama.cpp or a supported cloud provider.</span></div>
+      <div class="stat"><strong>Human in control</strong><span>Approvals, policy checks and a STOP button.</span></div>
+    </div>
+  </div>
+
+  <!-- FEATURES -->
+  <section id="what">
+    <div class="wrap">
+      <div class="section-head rv">
+        <div>
+          <span class="eyebrow">A companion, not just a chat</span>
+          <h2>Less explaining.<br>More doing.</h2>
+        </div>
+        <p class="sub">CRADEL connects the conversation to the tools you already use. Give it a task and follow along as it works through supported interfaces, one step at a time.</p>
+      </div>
+      <div class="features">
+        <article class="feature rv">
+          <div class="ficon" aria-hidden="true">◎</div>
+          <span class="fnum">01 / Observe</span>
+          <h3>Reads the screen.</h3>
+          <p class="sub">CRADEL reads the accessibility tree to understand the interface in front of it — not guesswork. Optional visual observation is there when you allow it.</p>
+        </article>
+        <article class="feature rv">
+          <div class="ficon" aria-hidden="true">↗</div>
+          <span class="fnum">02 / Act</span>
+          <h3>Works through it.</h3>
+          <p class="sub">From opening an app to finishing a workflow, your chosen model proposes each action and CRADEL carries it out on supported surfaces.</p>
+        </article>
+        <article class="feature rv">
+          <div class="ficon" aria-hidden="true">✳</div>
+          <span class="fnum">03 / Choose</span>
+          <h3>Your model, your rules.</h3>
+          <p class="sub">Point CRADEL at a compatible local endpoint or a supported cloud provider. You choose the brain — CRADEL provides the hands.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section class="how" id="how">
+    <div class="wrap">
+      <div class="section-head rv">
+        <div>
+          <span class="eyebrow">How it works</span>
+          <h2>Watch it work,<br>step by step.</h2>
+        </div>
+        <p class="sub">You stay in the loop. CRADEL observes the interface, proposes an action, checks the result — and you can stop it at any moment.</p>
+      </div>
+
+      <div class="flow rv" role="list" aria-label="The CRADEL task loop">
+        <div class="flow-step" role="listitem"><span class="n">01</span><strong>Your task</strong><span>Type it or say it. In plain words.</span></div>
+        <div class="flow-arrow" aria-hidden="true">→</div>
+        <div class="flow-step" role="listitem"><span class="n">02</span><strong>Observe UI</strong><span>Read the accessibility tree of the screen.</span></div>
+        <div class="flow-arrow" aria-hidden="true">→</div>
+        <div class="flow-step" role="listitem"><span class="n">03</span><strong>Propose</strong><span>The model plans the next concrete action.</span></div>
+        <div class="flow-arrow" aria-hidden="true">→</div>
+        <div class="flow-step" role="listitem"><span class="n">04</span><strong>Approve</strong><span>Policy checks — and you — get a say.</span></div>
+        <div class="flow-arrow" aria-hidden="true">→</div>
+        <div class="flow-step" role="listitem"><span class="n">05</span><strong>Execute</strong><span>Tap, scroll, type, navigate. Safely.</span></div>
+        <div class="flow-arrow" aria-hidden="true">→</div>
+        <div class="flow-step" role="listitem"><span class="n">06</span><strong>Verify</strong><span>Observe again. Then repeat or report.</span></div>
+      </div>
+
+      <div class="how-grid">
+        <div class="steps rv">
+          <div class="step-row">
+            <span class="num">01</span>
+            <div><strong>Tell it what you need</strong><p class="sub">Type a task or use voice input where supported. A plain sentence is enough.</p></div>
+          </div>
+          <div class="step-row">
+            <span class="num">02</span>
+            <div><strong>Review and stay in control</strong><p class="sub">Policy checks and approvals stand between a proposal and an action. Sensitive screens can be blocked outright.</p></div>
+          </div>
+          <div class="step-row">
+            <span class="num">03</span>
+            <div><strong>Follow along as it works</strong><p class="sub">CRADEL observes again after every action and reports what it sees. Use STOP whenever needed.</p></div>
+          </div>
+        </div>
+        <div class="how-visual rv" role="img" aria-label="Diagram of one guarded loop: task, observe, propose, approve, execute, verify">
+          <div class="hv-caption">One guarded loop · repeated until done</div>
+          <div class="hv-loop">
+            <div class="hv-item"><span class="sq">1</span><span><b>Task.</b> “Open Settings and turn on dark mode.”</span></div>
+            <div class="hv-item"><span class="sq">2</span><span><b>Observe.</b> Screen state, from the accessibility tree.</span></div>
+            <div class="hv-item accent"><span class="sq">3</span><span><b>Propose.</b> Tap “Display”. Waiting for policy + you.</span></div>
+            <div class="hv-item ok"><span class="sq">✓</span><span><b>Execute.</b> Action runs — nothing sensitive involved.</span></div>
+            <div class="hv-item ok"><span class="sq">✓</span><span><b>Verify.</b> Screen changed. Dark mode is on.</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PLATFORMS -->
+  <section id="platforms">
+    <div class="wrap">
+      <div class="section-head rv">
+        <div>
+          <span class="eyebrow">Where CRADEL meets you</span>
+          <h2>Made to move<br>with you.</h2>
+        </div>
+        <p class="sub">Start on Android or explore the desktop app. Every platform has its own capabilities and permissions.</p>
+      </div>
+      <div class="platforms">
+        <article class="platform rv">
+          <div class="platform-top"><span class="platform-icon" aria-hidden="true">▯</span><span class="pill blue">Primary platform</span></div>
+          <h3>Android</h3>
+          <p>Accessibility-based control, optional screenshots, and support for local or configured remote models. Requires Android 11+ and the permissions you grant.</p>
+          <a class="dl" href="https://github.com/Panelv4/CRADEL/releases/download/v0.3.0/CRADEL-android-debug-0.3.0.apk">Download debug APK <span aria-hidden="true">↗</span></a>
+        </article>
+        <article class="platform rv">
+          <div class="platform-top"><span class="platform-icon" aria-hidden="true">▤</span><span class="pill">Desktop</span></div>
+          <h3>Windows</h3>
+          <p>A Kotlin/JVM desktop app with Windows UI Automation for supported interactions. The installer is unsigned and may trigger SmartScreen.</p>
+          <a class="dl" href="https://github.com/Panelv4/CRADEL/releases/download/v0.3.0/CRADEL-desktop-0.3.0-687cc8b.exe">Download unsigned installer <span aria-hidden="true">↗</span></a>
+        </article>
+        <article class="platform rv">
+          <div class="platform-top"><span class="platform-icon" aria-hidden="true">◇</span><span class="pill">Explore</span></div>
+          <h3>macOS &amp; iOS</h3>
+          <p>Explore the macOS desktop adapter and the separate iOS prototype, each with different limitations — iOS cannot arbitrarily control other apps.</p>
+          <a class="dl" href="https://github.com/Panelv4/CRADEL">Explore the project <span aria-hidden="true">↗</span></a>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- SAFETY -->
+  <section id="safety">
+    <div class="wrap safety-grid">
+      <div class="rv">
+        <span class="eyebrow">A thoughtful approach</span>
+        <h2 style="margin-top:16px">Helpful, with<br>you in charge.</h2>
+        <p class="sub" style="margin-top:20px;max-width:380px">Your device is personal. CRADEL is designed with policy checks and human oversight in mind — not just a model with free rein.</p>
+      </div>
+      <div class="safety-list">
+        <div class="safety-row rv">
+          <span class="sym" aria-hidden="true">◇</span>
+          <div><strong>Guardrails before action</strong><p class="sub">Proposed actions pass through a policy layer, with approvals for certain sensitive operations and a STOP control at every step.</p></div>
+        </div>
+        <div class="safety-row rv">
+          <span class="sym" aria-hidden="true">◌</span>
+          <div><strong>Choose how you connect</strong><p class="sub">Use a compatible local endpoint or a supported remote provider. Voice recognition and integrations may have their own network behavior.</p></div>
+        </div>
+        <div class="warn rv">
+          <div class="wtitle"><span aria-hidden="true">▲</span>Know the limits</div>
+          <p class="sub"><b>Sensitive-app detection is heuristic and can miss apps.</b> Don’t rely on CRADEL for banking, passwords or payments. Review permissions, configure a denylist, and use non-sensitive tasks while testing. A changed screen alone is not proof that a task succeeded.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="faq" id="faq">
+    <div class="wrap faq-grid">
+      <div class="rv">
+        <span class="eyebrow">Good to know</span>
+        <h2 style="margin-top:16px">A few<br>questions.</h2>
+      </div>
+      <div class="faq-list rv">
+        <details open>
+          <summary>Is CRADEL open source?<span class="plus" aria-hidden="true">+</span></summary>
+          <div class="answer">Yes. CRADEL is open source under the Apache 2.0 license. Explore the code and documentation on GitHub.</div>
+        </details>
+        <details>
+          <summary>Can I use a local model?<span class="plus" aria-hidden="true">+</span></summary>
+          <div class="answer">Yes. You can configure a compatible local model endpoint, such as a llama.cpp server in Termux. Model files and setup are required; voice and other integrations may have separate network behavior.</div>
+        </details>
+        <details>
+          <summary>Does CRADEL control every app?<span class="plus" aria-hidden="true">+</span></summary>
+          <div class="answer">No. Device permissions, app accessibility, protected screens and platform restrictions all affect what it can do. The iOS prototype cannot arbitrarily control other iOS apps.</div>
+        </details>
+        <details>
+          <summary>Is this ready for sensitive tasks?<span class="plus" aria-hidden="true">+</span></summary>
+          <div class="answer">CRADEL is early software. Test with non-sensitive tasks, review approvals, and keep STOP available. Sensitive-screen detection can miss apps; do not rely on it for banking, passwords or payments.</div>
+        </details>
+        <details>
+          <summary>What should I know before installing?<span class="plus" aria-hidden="true">+</span></summary>
+          <div class="answer">The Android v0.3.0 release is a debug APK and requires sideloading and accessibility permissions. The Windows installer is unsigned and may trigger SmartScreen warnings.</div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div class="dark-band">
+  <section class="cta">
+    <div class="wrap">
+      <span class="eyebrow" style="display:block">The next step is yours</span>
+      <h2>Let’s make room<br>for more.</h2>
+      <p class="lead">Try CRADEL, explore the source, and help shape a more personal kind of AI companion.</p>
+      <div class="cta-actions">
+        <a class="btn btn-white" href="https://github.com/Panelv4/CRADEL/releases">Explore downloads <span class="arr" aria-hidden="true">↗</span></a>
+        <a class="btn btn-ghost" href="https://github.com/Panelv4/CRADEL">View on GitHub <span class="arr" aria-hidden="true">↗</span></a>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="wrap">
+      <div class="footer-top">
+        <div>
+          <a class="brand" href="#top" style="color:#fff"><span class="orb" aria-hidden="true"></span>CRADEL</a>
+          <p class="footer-blurb">A little more possible, one thoughtful step at a time.</p>
+        </div>
+        <div class="footer-col">
+          <strong>Discover</strong>
+          <a href="#what">Overview</a>
+          <a href="#how">How it works</a>
+          <a href="#platforms">Platforms</a>
+          <a href="./demo/">Live demo</a>
+        </div>
+        <div class="footer-col">
+          <strong>Resources</strong>
+          <a href="https://github.com/Panelv4/CRADEL">GitHub</a>
+          <a href="https://github.com/Panelv4/CRADEL/releases">Releases</a>
+          <a href="https://github.com/Panelv4/CRADEL/issues">Report an issue</a>
+        </div>
+        <div class="footer-col">
+          <strong>Project</strong>
+          <a href="#safety">Safety</a>
+          <a href="https://github.com/Panelv4/CRADEL/blob/main/PhoneAgent/LICENSE">License</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>CRADEL · Open-source project · Apache 2.0</span>
+        <span>A little more possible ✳</span>
+      </div>
+    </div>
+  </footer>
+</div>
+
+<script>
+(function(){
+  var menuBtn=document.getElementById('menuBtn'),navLinks=document.getElementById('navLinks');
+  if(menuBtn&&navLinks){
+    menuBtn.addEventListener('click',function(){
+      var open=navLinks.classList.toggle('open');
+      menuBtn.setAttribute('aria-expanded',String(open));
+      menuBtn.setAttribute('aria-label',open?'Close menu':'Open menu');
+      menuBtn.textContent=open?'✕':'☰';
+    });
+    navLinks.addEventListener('click',function(e){
+      if(e.target.closest('a')){
+        navLinks.classList.remove('open');
+        menuBtn.setAttribute('aria-expanded','false');
+        menuBtn.textContent='☰';
+      }
+    });
+  }
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var items=document.querySelectorAll('.rv');
+  if(reduce||!('IntersectionObserver' in window)){
+    items.forEach(function(el){el.classList.add('in')});
+    return;
+  }
+  var io=new IntersectionObserver(function(entries){
+    entries.forEach(function(entry){
+      if(entry.isIntersecting){entry.target.classList.add('in');io.unobserve(entry.target)}
+    });
+  },{threshold:.12,rootMargin:'0px 0px -6% 0px'});
+  items.forEach(function(el){io.observe(el)});
+})();
+</script>
+</body>
+</html>
