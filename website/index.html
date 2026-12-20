@@ -351,6 +351,60 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
 .footer-col a:hover{color:#fff}
 .footer-bottom{margin-top:52px;padding-top:24px;border-top:1px solid var(--dark-line);display:flex;justify-content:space-between;gap:20px;font-size:11.5px;color:#6c7690;letter-spacing:.04em}
 
+/* ---------- floating workspace cluster (skydive hero) ---------- */
+.hero{padding:64px 0 8px}
+.hero h1{font-size:clamp(38px,5.6vw,70px);font-weight:500;letter-spacing:-.035em;max-width:none}
+.hero .lead{margin:18px auto 0;max-width:560px;font-size:16px}
+.hero-actions{margin-top:42px}
+.session-sec{padding-top:72px}
+.cluster-wrap{position:relative;height:640px;margin-top:26px}
+.cluster{position:absolute;inset:0;transform:scale(1);transform-origin:center}
+.cloud-glow{position:absolute;left:50%;top:50%;width:540px;height:540px;margin:-270px 0 0 -270px;border-radius:50%;background:radial-gradient(circle,rgba(91,140,255,.30),rgba(91,140,255,.08) 45%,transparent 70%);animation:glowPulse 6s ease-in-out infinite}
+@keyframes glowPulse{0%,100%{opacity:.75;transform:scale(1)}50%{opacity:1;transform:scale(1.07)}}
+.cloud{position:absolute;left:50%;top:50%;width:252px;margin:-86px 0 0 -126px;z-index:2;display:block;animation:cloudBob 9s ease-in-out infinite}
+.cloud svg{width:100%;height:auto;display:block;filter:drop-shadow(0 24px 60px rgba(72,122,255,.5))}
+@keyframes cloudBob{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-9px) scale(1.02)}}
+.fw-wrap{position:absolute;z-index:3;transform:translate(calc(var(--mx,0) * var(--depth,1) * 16px),calc(var(--my,0) * var(--depth,1) * 11px));transition:transform .35s ease-out}
+.fw-enter{animation:fwIn .9s cubic-bezier(.2,.7,.2,1) both var(--d,0s)}
+@keyframes fwIn{from{opacity:0;transform:translateY(26px) scale(.92)}to{opacity:1;transform:none}}
+.fw{width:var(--w,180px);background:#12151d;border:1px solid rgba(255,255,255,.13);border-radius:12px;overflow:hidden;box-shadow:0 26px 55px -18px rgba(0,0,0,.75);animation:floatY var(--fd,8s) ease-in-out infinite var(--del,0s)}
+@keyframes floatY{0%,100%{transform:translateY(0) rotate(var(--tilt,0deg))}50%{transform:translateY(-12px) rotate(calc(var(--tilt,0deg) + 1.3deg))}}
+.fw-bar{height:18px;display:flex;align-items:center;gap:4px;padding:0 8px;background:rgba(255,255,255,.05);border-bottom:1px solid rgba(255,255,255,.07)}
+.fw.green .fw-bar{background:rgba(38,110,74,.30);border-bottom-color:rgba(120,220,170,.16)}
+.fw-dot{width:5px;height:5px;border-radius:50%;flex:none}
+.fw-title{font-size:7px;letter-spacing:.14em;text-transform:uppercase;color:#8b93a7;margin-left:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fw-body{padding:9px 10px;display:flex;flex-direction:column;gap:6px}
+.fr{display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);border-radius:8px;padding:6px 8px;font-size:8px;color:#c9d1e2}
+.fr .b{width:8px;height:8px;border-radius:2.5px;border:1.2px solid rgba(143,176,255,.6);flex:none}
+.fr .b.ok{background:#223052}
+.fr .bar{height:5px;border-radius:99px;background:rgba(255,255,255,.16);flex:1}
+.fr .t{color:#8fb0ff;font-size:7.5px;font-weight:650;white-space:nowrap}
+.tgl{width:18px;height:10px;border-radius:99px;background:#223052;position:relative;flex:none}
+.tgl::after{content:'';position:absolute;top:1.5px;right:1.5px;width:7px;height:7px;border-radius:50%;background:#8fb0ff}
+.fw-chat{display:flex;flex-direction:column;gap:5px;padding:8px}
+.cb{max-width:88%;border-radius:8px;padding:5px 7px;font-size:7.5px;line-height:1.5}
+.cb.u{align-self:flex-end;background:#233052;color:#dfe8ff;border-bottom-right-radius:3px}
+.cb.a{align-self:flex-start;background:#1a1f2b;color:#cfd7e8;border-bottom-left-radius:3px}
+.fw-inp{margin:0 8px 8px;display:flex;align-items:center;gap:5px;border:1px solid rgba(255,255,255,.1);border-radius:99px;padding:4px 5px 4px 8px;font-size:7px;color:#5e6779}
+.fw-inp i{margin-left:auto;width:12px;height:12px;border-radius:50%;background:#2f6bff;color:#fff;display:grid;place-items:center;font-size:7px;font-style:normal}
+.dot-row{display:flex;align-items:center;gap:6px;font-size:7.5px;color:#b9c2d4;padding:2px 0}
+.dot-row i{width:6px;height:6px;border-radius:50%;flex:none}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.cell{height:14px;border-radius:3px;background:rgba(255,255,255,.07)}
+.cell.on{background:rgba(72,122,255,.5)}
+.mchip{border:1px solid rgba(255,255,255,.14);border-radius:99px;padding:3px 8px;font-size:7px;letter-spacing:.06em;text-transform:uppercase;color:#aab4c9;white-space:nowrap}
+.mchip.on{border-color:rgba(96,146,255,.6);color:#dfe8ff;box-shadow:0 0 10px rgba(64,120,255,.35)}
+.fw-annot{position:absolute;left:2px;top:12px;width:172px;height:52px;pointer-events:none}
+.fw-cur{position:absolute;width:11px;height:11px;left:130px;top:42px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+@media (max-width:880px){
+  .cluster{transform:scale(.62)}
+  .cluster-wrap{height:470px}
+}
+@media (max-width:560px){
+  .cluster{transform:scale(.46)}
+  .cluster-wrap{height:380px}
+}
+
 /* reveal */
 .rv{opacity:0;transform:translateY(20px);transition:opacity .75s ease,transform .75s ease}
 .rv.in{opacity:1;transform:none}
@@ -385,7 +439,7 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   .rv{opacity:1;transform:none;transition:none}
-  .float-chip,.orb-big .core,.orb-big .ring,.orb-big .sat,.marquee-track,.flow-arrow,.cta .blob,.mini .scanline,.mini .m-ring,.mini .m-cur,.mini .m-rip,.mini .m-chip{animation:none!important}
+  .float-chip,.orb-big .core,.orb-big .ring,.orb-big .sat,.marquee-track,.flow-arrow,.cta .blob,.mini .scanline,.mini .m-ring,.mini .m-cur,.mini .m-rip,.mini .m-chip,.fw,.fw-enter,.cloud,.cloud-glow{animation:none!important}
   .wave i{animation:none!important}
   .v-item,.ph-chip,.suggest{opacity:1;transform:none;transition:none}
   .annot-draw{stroke-dashoffset:0;transition:none}
@@ -421,6 +475,111 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
       <span class="chip"><span class="dot" aria-hidden="true"></span>Open-source agent · Android &amp; Windows</span>
       <h1>From a thought<br>to <span class="glow">done.</span></h1>
       <p class="lead">CRADEL is an open-source agent for your phone and PC. Tell it what you need — by voice or text — and watch it work through your apps, step by step, with you in control.</p>
+    </div>
+
+    <!-- FLOATING WORKSPACE (SKYDIVE-STYLE) -->
+    <div class="wide cluster-wrap rv" id="clusterWrap">
+      <div class="cluster" id="cluster" role="img" aria-label="A glowing cloud surrounded by floating app windows: an assistant chat, a task list, annotated settings, a week planner, a session log and a model picker">
+        <div class="cloud-glow" aria-hidden="true"></div>
+        <a class="cloud" href="#session" aria-label="Watch the annotated session">
+          <svg viewBox="0 0 240 150" aria-hidden="true">
+            <defs>
+              <radialGradient id="cg" cx="50%" cy="40%" r="62%">
+                <stop offset="0" stop-color="#eaf3ff"/><stop offset=".55" stop-color="#a9ccff"/><stop offset="1" stop-color="#6ea4f5"/>
+              </radialGradient>
+            </defs>
+            <g fill="url(#cg)">
+              <ellipse cx="88" cy="90" rx="52" ry="38"/>
+              <ellipse cx="152" cy="92" rx="56" ry="40"/>
+              <ellipse cx="120" cy="62" rx="48" ry="38"/>
+              <ellipse cx="72" cy="66" rx="34" ry="27"/>
+              <ellipse cx="170" cy="68" rx="36" ry="27"/>
+            </g>
+            <path d="M104 58 L156 83 L104 108 Z" fill="#2e56c4" stroke="#2e56c4" stroke-width="11" stroke-linejoin="round" opacity=".92"/>
+          </svg>
+        </a>
+
+        <div class="fw-wrap" data-depth="0.8" style="left:19%;top:3%">
+          <div class="fw-enter" style="--d:.1s">
+            <div class="fw" style="--w:172px;--tilt:4deg;--fd:8s">
+              <div class="fw-bar"><span class="fw-dot" style="background:#ff5f57"></span><span class="fw-dot" style="background:#febc2e"></span><span class="fw-dot" style="background:#28c840"></span><span class="fw-title">Today</span></div>
+              <div class="fw-body">
+                <div class="fr"><span class="b"></span><span class="bar" style="max-width:64%"></span><span class="t">task</span></div>
+                <div class="fr"><span class="t" style="width:22px">9:30</span><span class="bar"></span></div>
+                <div class="fr"><span class="t" style="width:22px">11:00</span><span class="bar" style="max-width:70%"></span></div>
+                <div class="fr"><span class="b ok"></span><span class="bar" style="max-width:52%"></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="fw-wrap" data-depth="0.7" style="left:56%;top:1%">
+          <div class="fw-enter" style="--d:.5s">
+            <div class="fw" style="--w:148px;--tilt:-3deg;--fd:7.5s;--del:.2s">
+              <div class="fw-bar"><span class="fw-dot" style="background:#ff5f57"></span><span class="fw-dot" style="background:#febc2e"></span><span class="fw-dot" style="background:#28c840"></span><span class="fw-title">Model</span></div>
+              <div class="fw-body" style="flex-direction:row;flex-wrap:wrap">
+                <span class="mchip on">llama.cpp</span><span class="mchip">Gemini</span><span class="mchip">OpenAI-compatible</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="fw-wrap" data-depth="0.95" style="left:70%;top:14%">
+          <div class="fw-enter" style="--d:.2s">
+            <div class="fw green" style="--w:168px;--tilt:-5deg;--fd:8.8s;--del:.5s">
+              <div class="fw-bar"><span class="fw-dot" style="background:#ff5f57"></span><span class="fw-dot" style="background:#febc2e"></span><span class="fw-dot" style="background:#28c840"></span><span class="fw-title">Week plan</span></div>
+              <div class="fw-body"><div class="grid"><span class="cell"></span><span class="cell"></span><span class="cell on"></span><span class="cell"></span><span class="cell"></span><span class="cell on"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="fw-wrap" data-depth="1.3" style="left:63%;top:60%">
+          <div class="fw-enter" style="--d:.4s">
+            <div class="fw green" style="--w:204px;--tilt:3deg;--fd:9.2s;--del:.1s">
+              <div class="fw-bar"><span class="fw-dot" style="background:#ff5f57"></span><span class="fw-dot" style="background:#febc2e"></span><span class="fw-dot" style="background:#28c840"></span><span class="fw-title">Settings · Display</span></div>
+              <div class="fw-body" style="position:relative">
+                <div class="fr"><span class="bar" style="max-width:40%"></span><span class="tgl"></span></div>
+                <div class="fr"><span class="bar" style="max-width:55%"></span></div>
+                <svg class="fw-annot" viewBox="0 0 180 60" aria-hidden="true"><path d="M22 14 Q 8 26, 24 38 Q 70 50, 128 40 Q 160 32, 150 16 Q 138 4, 92 8 Q 46 10, 22 14" fill="none" stroke="#8fb0ff" stroke-width="1.6" stroke-linecap="round" opacity=".85"/></svg>
+                <svg class="fw-cur" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1 L1 9.6 L3.7 7.3 L5.5 11 L7 10.2 L5.2 6.8 L8.6 6.5 Z" fill="#eef4ff" stroke="#2743b8" stroke-width=".7"/></svg>
+                <span class="mchip on" style="position:absolute;left:10px;bottom:8px">tap “Dark”</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="fw-wrap" data-depth="1.15" style="left:23%;top:52%">
+          <div class="fw-enter" style="--d:.25s">
+            <div class="fw" style="--w:136px;--tilt:-6deg;--fd:9.5s;--del:.3s">
+              <div class="fw-bar"><span class="fw-dot" style="background:#ff5f57"></span><span class="fw-dot" style="background:#febc2e"></span><span class="fw-dot" style="background:#28c840"></span><span class="fw-title">Assistant</span></div>
+              <div class="fw-chat">
+                <div class="cb u">Open Settings and turn on dark mode.</div>
+                <div class="cb a">On it — checking the screen…</div>
+                <div class="cb a" style="border-left:2px solid #2f6bff">Display → tap “Dark”</div>
+              </div>
+              <div class="fw-inp"><span>Message CRADEL</span><i aria-hidden="true">↑</i></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="fw-wrap" data-depth="0.6" style="left:5%;top:30%">
+          <div class="fw-enter" style="--d:.35s">
+            <div class="fw" style="--w:150px;--tilt:3deg;--fd:10s;--del:.8s">
+              <div class="fw-bar"><span class="fw-dot" style="background:#ff5f57"></span><span class="fw-dot" style="background:#febc2e"></span><span class="fw-dot" style="background:#28c840"></span><span class="fw-title">Session log</span></div>
+              <div class="fw-body">
+                <div class="dot-row"><i style="background:#febc2e"></i>Observed · Today app</div>
+                <div class="dot-row"><i style="background:#4ade80"></i>Checked 3 open tasks</div>
+                <div class="dot-row"><i style="background:#8fb0ff"></i>Checked 2 meetings</div>
+                <div class="dot-row"><i style="background:#a78bfa"></i>Suggested focus block</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="wrap">
       <div class="hero-actions">
         <a class="btn btn-dark" href="https://github.com/Panelv4/CRADEL/releases/download/v0.3.0/CRADEL-android-debug-0.3.0.apk">Download for Android <span class="arr" aria-hidden="true">↗</span></a>
         <a class="btn btn-light" href="#how">See how it works <span class="arr" aria-hidden="true">↓</span></a>
@@ -428,8 +587,17 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
       </div>
       <p class="hero-note"><b>Early software.</b> v0.3.0 ships as a debug APK and an unsigned Windows installer — test with non-sensitive tasks, and keep STOP within reach.</p>
     </div>
+  </section>
 
-    <!-- ANNOTATED SESSION -->
+  <!-- SESSION UP CLOSE -->
+  <section id="session" class="session-sec">
+    <div class="wrap section-head rv">
+      <div>
+        <span class="eyebrow">The session, up close</span>
+        <h2>One task,<br>end to end.</h2>
+      </div>
+      <p class="sub">CRADEL checks your tasks and meetings, annotates what matters on the screen, and suggests a plan. Click any step below to scrub through the demo.</p>
+    </div>
     <div class="wide stage-wrap rv">
       <div class="stage" id="voiceStage" data-phase="0" role="img" aria-label="Animated demo: CRADEL checks tasks and meetings on a phone screen, annotates them, and suggests a plan for today">
         <div class="spot" id="spot" aria-hidden="true"></div>
@@ -803,6 +971,27 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
         spot.style.setProperty('--mx',mx.toFixed(1)+'%');
         spot.style.setProperty('--my',my.toFixed(1)+'%');
       });
+    });
+  }
+
+  /* ---- floating cluster parallax ---- */
+  var cluster=document.getElementById('cluster');
+  if(cluster&&!reduce&&window.matchMedia('(hover:hover)').matches){
+    var crf=null,cmx=0,cmy=0;
+    cluster.parentElement.addEventListener('mousemove',function(e){
+      var r=cluster.getBoundingClientRect();
+      cmx=((e.clientX-r.left)/r.width-.5)*2;
+      cmy=((e.clientY-r.top)/r.height-.5)*2;
+      if(crf)return;
+      crf=requestAnimationFrame(function(){
+        crf=null;
+        cluster.style.setProperty('--mx',cmx.toFixed(3));
+        cluster.style.setProperty('--my',cmy.toFixed(3));
+      });
+    });
+    cluster.parentElement.addEventListener('mouseleave',function(){
+      cluster.style.setProperty('--mx','0');
+      cluster.style.setProperty('--my','0');
     });
   }
 
