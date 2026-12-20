@@ -1,3 +1,4 @@
 {
-  "buildCommand": "mkdir -p .vercel/output && cp -r website .vercel/output/static && cp -r demo .vercel/output/static/demo"
+  "buildCommand": "mkdir -p public && cp website/index.html public/index.html && cp -r demo public/demo",
+  "outputDirectory": "public"
 }
