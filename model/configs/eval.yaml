@@ -1,0 +1,17 @@
+# CRADEL evaluation + comparison settings
+eval:
+  split: test
+  metrics:
+    - json_valid          # parses as one JSON object
+    - action_exact        # action name == gold
+    - params_exact        # params == gold (given action name matches)
+    - action_param_exact  # whole object == gold
+    - terminal_decision   # done/fail/ask_user at the right moment
+    - thought_length_ok   # thought <= 12 words (contract rule 6)
+  # Per-model predictions are written to eval/predictions/<variant>.jsonl by whatever
+  # inference stack you use (vLLM/SGLang/transformers) with records:
+  #   {"episode_id":..., "step_index":..., "gold":{...}, "pred":{...}}
+  # evaluate.py scores one file; compare.py folds all variants into a leaderboard.
+compare:
+  leaderboard_out: out/leaderboard.md
+  order: [cradel-vl, cradel-oss, cradel-ds]

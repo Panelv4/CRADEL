@@ -1,0 +1,81 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "cadel.cradel-train.raw-session.v0",
+  "title": "CRADEL-Train raw session (one episode per JSONL line)",
+  "type": "object",
+  "required": ["episode_id", "task", "platform", "provenance", "steps"],
+  "additionalProperties": false,
+  "properties": {
+    "episode_id": { "type": "string", "minLength": 1 },
+    "task": { "type": "string", "minLength": 1 },
+    "platform": { "enum": ["android", "windows", "macos", "ios"] },
+    "provenance": {
+      "type": "object",
+      "required": ["source", "consent"],
+      "additionalProperties": false,
+      "properties": {
+        "source": { "type": "string", "description": "where the episode came from (e.g. synthetic, emulator-run, device-run)" },
+        "consent": { "enum": ["synthetic", "consented-device", "consented-emulator"] },
+        "captured_at": { "type": "string" }
+      }
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["screen", "action", "result"],
+        "additionalProperties": false,
+        "properties": {
+          "screen": {
+            "type": "object",
+            "required": ["package", "nodes"],
+            "additionalProperties": false,
+            "properties": {
+              "package": { "type": "string" },
+              "app_label": { "type": "string" },
+              "image": { "type": "string", "description": "optional path to a screenshot frame for VL training" },
+              "nodes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["id", "role", "text"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": { "type": "string" },
+                    "role": { "type": "string" },
+                    "text": { "type": "string" },
+                    "clickable": { "type": "boolean" },
+                    "editable": { "type": "boolean" },
+                    "password": { "type": "boolean" },
+                    "bounds": { "type": "array", "items": { "type": "integer" }, "minItems": 4, "maxItems": 4 }
+                  }
+                }
+              }
+            }
+          },
+          "action": {
+            "type": "object",
+            "required": ["thought", "action", "params"],
+            "additionalProperties": false,
+            "properties": {
+              "thought": { "type": "string", "maxLength": 200 },
+              "action": { "type": "string" },
+              "params": { "type": "object" }
+            },
+            "description": "MUST validate against shared/contract/action-schema.json at build time"
+          },
+          "result": {
+            "type": "object",
+            "required": ["status"],
+            "additionalProperties": false,
+            "properties": {
+              "status": { "enum": ["changed", "no_change", "error"] },
+              "note": { "type": "string", "maxLength": 200 }
+            }
+          }
+        }
+      }
+    }
+  }
+}
