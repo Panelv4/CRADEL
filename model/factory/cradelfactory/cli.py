@@ -7,7 +7,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import contracts, distill, evaluate, export, generate, improve, registry, rehearse, resources, safety, serve, teachers
+from . import catalog, contracts, distill, evaluate, export, generate, improve, prep, registry, rehearse, resources, safety, serve, teachers
 
 FACTORY_ROOT = Path(__file__).resolve().parents[1]
 OUT = FACTORY_ROOT / "out"
@@ -56,10 +56,23 @@ def _pool_real() -> teachers.TeacherPool:
 
 
 def cmd_dataset(args) -> int:
-    pool = _pool_real() if getattr(args, "teachers", "mock") == "real" else _pool_mock()
-    audit = safety.AuditLog(OUT / "dataset" / "audit.jsonl")
-    summary = generate.run_generation(generate.SCENARIOS, pool, OUT / "dataset", audit=audit)
-    summary["teacher_backend"] = getattr(args, "teachers", "mock")
+    mode = getattr(args, "teachers", "mock")
+    pool = _pool_real() if mode == "real" else _pool_mock()
+    target = int(getattr(args, "target", 1000) or 1000)
+    seed = int(getattr(args, "seed", 1337) or 1337)
+    min_quality = float(getattr(args, "min_quality", 0.0) or 0.0)
+    attempts = int(getattr(args, "teacher_attempts", 3) or 3)
+    out_arg = getattr(args, "out", None)
+    out_dir = Path(out_arg) if out_arg else (OUT / "dataset")
+    scenarios = catalog.build_catalog(target, seed=seed)
+    audit = safety.AuditLog(out_dir / "audit.jsonl")
+    summary = generate.run_generation(scenarios, pool, out_dir, audit=audit,
+                                      min_quality=min_quality, teacher_attempts=attempts)
+    summary["teacher_backend"] = mode
+    summary["catalog"] = {"target": target, "seed": seed, "scenarios": len(scenarios),
+                          "synthetic": True,
+                          "note": "SYNTHETIC scenario catalog — never real user data"}
+    (out_dir / "generation_summary.json").write_text(json.dumps(summary, indent=2))
     print(json.dumps(summary, indent=2))
     return 0
 
@@ -85,11 +98,43 @@ def _load_examples() -> list[dict]:
 
 def cmd_distill(args) -> int:
     examples = _load_examples()
-    approved = set(getattr(args, "approved_ids", None) or [])
-    manifest = distill.build_dataset(examples, OUT / "datasets", version=1,
+    ids = [str(x) for x in (getattr(args, "approved_ids", None) or [])]
+    id_file = getattr(args, "approved_ids_file", None)
+    if id_file:
+        ids += [str(x) for x in json.loads(Path(id_file).read_text())]
+    approved = set(ids)
+    manifest = distill.build_dataset(examples, OUT / "datasets",
+                                     version=int(getattr(args, "version", 1) or 1),
+                                     seed=int(getattr(args, "seed", 1337) or 1337),
                                      approved_ids=approved or None)
     print(json.dumps(manifest, indent=2))
     return 0
+
+
+def cmd_prep(args) -> int:
+    """Preprocessing verification (mission §7) over the built SFT splits."""
+    max_seq = int(getattr(args, "max_seq_len", 8192) or 8192)
+    ds = getattr(args, "dataset", None)
+    root = Path(ds) if ds else None
+    if root is None:
+        base = OUT / "datasets"
+        vers = sorted(base.glob("v*")) if base.exists() else []
+        root = vers[-1] if vers else None
+    if root is None or not (root / "train.jsonl").exists():
+        print("no dataset found — run `dataset` + `distill` first (or --dataset <dir>)",
+              file=sys.stderr)
+        return 2
+    records = []
+    for split in ("train", "val", "test"):
+        p = root / f"{split}.jsonl"
+        if p.exists():
+            records += [json.loads(l) for l in p.read_text().splitlines() if l.strip()]
+    report = prep.verify_dataset(records, max_seq_len=max_seq)
+    report["dataset"] = str(root)
+    report["batch_shape"] = prep.batch_shape(records, batch_size=2, max_seq_len=max_seq)
+    (OUT / "prep_report.json").write_text(json.dumps(report, indent=2))
+    print(json.dumps(report, indent=2))
+    return 0 if report["ok"] else 1
 
 
 def cmd_merge(args) -> int:
@@ -132,7 +177,11 @@ def cmd_evaluate(args) -> int:
     if not gold_path.exists():
         print("no held-out split — run factory-dataset + factory-distill first", file=sys.stderr)
         return 2
-    gold = evaluate.gold_from_sft(gold_path)
+    dm_path = OUT / "datasets" / "v1" / "dataset_manifest.json"
+    record_meta = {}
+    if dm_path.exists():
+        record_meta = json.loads(dm_path.read_text()).get("record_meta", {})
+    gold = evaluate.gold_from_sft(gold_path, record_meta=record_meta)
     reports = [evaluate.evaluate_records(evaluate.simulate(gold, mode), name)
                for mode, name in (("perfect", "CRADEL-INTELLIGENCE-selftest-perfect"),
                                   ("noisy", "CRADEL-INTELLIGENCE-selftest-noisy"))]
@@ -203,7 +252,10 @@ def cmd_rehearse(args) -> int:
 
 def cmd_all(args) -> int:
     ns = argparse.Namespace(online=False, offline=True, from_dir=None,
-                            models=None, iterations=2)
+                            models=None, iterations=2, teachers="mock",
+                            target=1200, seed=1337, min_quality=0.6,
+                            teacher_attempts=3, out=None,
+                            approved_ids=None, approved_ids_file=None)
     rc = cmd_check(ns)
     if rc:
         return rc
@@ -282,13 +334,26 @@ def main(argv=None) -> int:
     p = sub.add_parser("dataset")
     p.add_argument("--teachers", choices=("mock", "real"), default="mock",
                    help="'real' runs registry teacher models on the GPU box; fail-closed without the stack")
+    p.add_argument("--target", type=int, default=1000, help="catalog size (default 1000)")
+    p.add_argument("--seed", type=int, default=1337, help="catalog/generation seed")
+    p.add_argument("--min-quality", type=float, default=0.0,
+                   help="reject examples below this quality score")
+    p.add_argument("--teacher-attempts", type=int, default=3, help="bounded retry per teacher")
+    p.add_argument("--out", help="output dir (default model/factory/out/dataset)")
     p.set_defaults(fn=cmd_dataset)
     for name, fn in (("teachers", cmd_teachers), ("evaluate", cmd_evaluate)):
         sub.add_parser(name).set_defaults(fn=fn)
     p = sub.add_parser("distill")
     p.add_argument("--approved-ids", nargs="*",
                    help="example_ids from the human review queue to include despite flags")
+    p.add_argument("--approved-ids-file", help="JSON file with a list of approved example_ids")
+    p.add_argument("--version", type=int, default=1)
+    p.add_argument("--seed", type=int, default=1337)
     p.set_defaults(fn=cmd_distill)
+    p = sub.add_parser("prep")
+    p.add_argument("--max-seq-len", type=int, default=8192)
+    p.add_argument("--dataset", help="dataset dir (default: newest model/factory/out/datasets/v*)")
+    p.set_defaults(fn=cmd_prep)
     p = sub.add_parser("merge")
     p.add_argument("--adapter", required=True, help="trained adapter dir (GPU box)")
     p.add_argument("--out", required=True, help="output dir for merged weights")

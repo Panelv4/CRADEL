@@ -17,11 +17,17 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import time
 from dataclasses import dataclass, field
 
-from . import contracts, safety
+from . import contracts, registry, safety
 
 ROLES = ("perception", "plan", "critic")
+
+# Reproducible generation settings — recorded in every example's provenance.
+# TransformersTeacher honours these; mock teachers echo them for provenance
+# completeness (and say backend="mock" so nobody mistakes one for the other).
+GEN_SETTINGS = {"do_sample": False, "temperature": 0.0, "max_new_tokens": 200, "seed": 1337}
 
 
 @dataclass
@@ -42,6 +48,21 @@ class BaseTeacher:
     def load(self) -> None: ...
     def unload(self) -> None: ...
 
+    def identity(self) -> dict:
+        """Teacher identity + version for provenance. backend is never omitted."""
+        spec = getattr(self, "spec", None) or registry.REGISTRY.get(self.name)
+        return {
+            "name": self.name,
+            "role": self.role,
+            "backend": self.backend,
+            "model_id": getattr(spec, "hf_id", "") if spec else "",
+            "model_revision": getattr(spec, "revision", "") if spec else "",
+            "tokenizer_id": getattr(spec, "hf_id", "") if spec else "",
+            "params": getattr(spec, "params", "") if spec else "",
+            "license_name": getattr(spec, "license_name", "") if spec else "",
+            "generation": dict(GEN_SETTINGS),
+        }
+
     def generate(self, task: str, screen: dict, history: list[dict],
                  image: str | None = None, role: str = "critic") -> TeacherResponse:
         raise NotImplementedError
@@ -54,6 +75,7 @@ class MockTeacher(BaseTeacher):
     Behaviour derives from the scenario's synthetic `hint` (clearly labelled
     synthetic data) so the pipeline produces sensible examples without GPUs.
     """
+    backend = "mock"
 
     def __init__(self, name: str, role: str = "critic", style: str = "correct",
                  preset: dict | None = None):
@@ -93,6 +115,7 @@ class MockTeacher(BaseTeacher):
 
 
 class ScriptedTeacher(BaseTeacher):
+    backend = "scripted"
     """Returns exact canned responses (tests: invalid JSON, contradictions...)."""
 
     def __init__(self, name: str, responses: list[dict], role: str = "critic"):
@@ -113,6 +136,7 @@ class ScriptedTeacher(BaseTeacher):
 
 class TransformersTeacher(BaseTeacher):
     """GPU-box teacher backed by transformers. Imported lazily; loaded one at a time."""
+    backend = "transformers"
 
     def __init__(self, spec, device: str = "cuda"):
         self.spec, self.device, self.model, self.processor = spec, device, None, None
@@ -158,6 +182,29 @@ class TransformersTeacher(BaseTeacher):
             except json.JSONDecodeError:
                 pass
         return TeacherResponse(self.name, role, raw, action, 0.8 if not errs else 0.3, raw, errs)
+
+
+def generate_with_retry(teacher: BaseTeacher, task: str, screen: dict, history: list[dict],
+                        image: str | None = None, role: str = "critic",
+                        attempts: int = 3) -> tuple[TeacherResponse, int, list[dict]]:
+    """Bounded retry policy for teacher generation.
+
+    Retries only while the response reports errors (failed generation / invalid
+    output). Every failed attempt is returned in the error log — never hidden.
+    """
+    error_entries: list[dict] = []
+    resp = teacher.generate(task, screen, history, image=image, role=role)
+    attempt = 1
+    while resp.errors and attempt < attempts:
+        error_entries.append({"attempt": attempt, "teacher": teacher.name, "role": role,
+                              "errors": list(resp.errors)})
+        time.sleep(0)
+        resp = teacher.generate(task, screen, history, image=image, role=role)
+        attempt += 1
+    if resp.errors:
+        error_entries.append({"attempt": attempt, "teacher": teacher.name, "role": role,
+                              "errors": list(resp.errors)})
+    return resp, attempt, error_entries
 
 
 class TeacherPool:

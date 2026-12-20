@@ -7,6 +7,7 @@ Teachers are explicitly NOT part of the bundle.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import time
 from pathlib import Path
@@ -33,6 +34,55 @@ reasoning, DeepSeek-VL2 critique). Teachers are NOT required at inference.
 - **weights** — see `VERSION.json`: `{weights_status}`
 - Benchmark numbers in `evaluation_report.md` describe the held-out split they were
   measured on and nothing more.
+"""
+
+REPRODUCE = """# Reproducing {name} {version}
+
+Every artifact in this bundle has a SHA-256 entry in `SHA256SUMS`
+(`sha256sum -c SHA256SUMS` from the bundle root). Weights status for this
+build: **{weights_status}**
+
+## Offline preparation (no GPU, no downloads — what built this bundle's manifests)
+
+```bash
+# 1. scenario catalog + teacher generation (mock teachers = labelled SYNTHETIC)
+python3 -m cradelfactory.cli dataset --teachers mock --target 1200 --seed 1337 \\
+    --min-quality 0.6 --out model/factory/out/dataset
+
+# 2. distill to SFT splits (group-aware, leakage-checked)
+python3 -m cradelfactory.cli distill --approved-ids model/factory/out/approved_ids.json \\
+    --version 1 --seed 1337
+
+# 3. preprocessing verification (offline heuristic; exact with tokenizers)
+python3 -m cradelfactory.cli prep --max-seq-len 8192
+```
+
+## GPU box (real teachers + real training — required for real weights)
+
+```bash
+# 0. verify identifiers + download weights (see model/factory/GPU_EXECUTION_PLAN.md)
+python3 -m cradelfactory.cli check --online && python3 -m cradelfactory.cli download --online
+
+# 1. real teacher generation (REAL teacher inference — GPU)
+python3 -m cradelfactory.cli dataset --teachers real --target 1000 --seed 1337 \\
+    --min-quality 0.6 --out model/factory/out/dataset
+
+# 2. review flagged examples, then distill with explicit approval
+python3 -m cradelfactory.cli distill --approved-ids <reviewed_ids.json> --version 1 --seed 1337
+
+# 3. 50-step pilot first (budget gate), then full training
+python3 -m cradelfactory.cli train --steps 50 --seed 1337 --dry-run   # config check
+python3 -m cradelfactory.cli train --steps 50 --seed 1337             # PILOT
+python3 -m cradelfactory.cli train --resume <adapter_dir> --seed 1337 # full run after approval
+
+# 4. evaluate on the untouched test split, then export
+python3 -m cradelfactory.cli evaluate --predictions <model_outputs.jsonl>
+python3 -m cradelfactory.cli export --weights <adapter_dir>
+```
+
+Fixed seed for this build: **{seed}**. Dataset manifest + train manifest in this
+bundle record the exact inputs; `evaluation_report.json` holds measured results
+only. Synthetic/mock results are labelled and are NOT real-world performance.
 """
 
 
@@ -94,4 +144,17 @@ def export_bundle(out_root: Path, version: str = "0.1.0",
         w = bundle / "weights"
         w.mkdir(exist_ok=True)
         (w / "README.txt").write_text(f"weights copied from: {weights_dir}\n")
-    return {"bundle": str(bundle), "version_info": version_info, "deployment": deployment}
+
+    (bundle / "REPRODUCE.md").write_text(REPRODUCE.format(
+        name=STUDENT_NAME, version=version, weights_status=weights_status, seed=1337))
+
+    # SHA-256 manifest over every bundle file (self excluded)
+    sums = []
+    for p in sorted(bundle.rglob("*")):
+        if p.is_file() and p.name != "SHA256SUMS":
+            sums.append(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.relative_to(bundle)}")
+    (bundle / "SHA256SUMS").write_text("\n".join(sums) + "\n")
+
+    return {"bundle": str(bundle), "version_info": version_info, "deployment": deployment,
+            "sha256sums_path": str(bundle / "SHA256SUMS"),
+            "reproduce_path": str(bundle / "REPRODUCE.md")}

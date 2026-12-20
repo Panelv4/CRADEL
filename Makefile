@@ -4,7 +4,7 @@ PY ?= python3
 export PYTHONPATH := model/factory
 
 .PHONY: factory-check factory-download factory-dataset factory-teachers factory-distill \
-        factory-train factory-evaluate factory-improve factory-export factory-deploy \
+        factory-prep factory-train factory-evaluate factory-improve factory-export factory-deploy \
         factory-all factory-smoke factory-rehearse factory-test
 
 factory-check:      ## verify registry identifiers + resource report
@@ -15,6 +15,9 @@ factory-dataset:    ## teacher knowledge generation -> validated examples
 	$(PY) -m cradelfactory dataset
 factory-teachers:   ## one-shot teacher orchestration demo (mocked offline)
 	$(PY) -m cradelfactory teachers
+factory-prep:       ## preprocessing verification (seq-len, label masking, tokenizer compat)
+	PYTHONPATH=model/factory python3 -m cradelfactory prep --max-seq-len 8192
+
 factory-distill:    ## consolidated examples -> curriculum SFT dataset
 	$(PY) -m cradelfactory distill
 factory-train:      ## automated student training (dry-run here; real on GPU box)

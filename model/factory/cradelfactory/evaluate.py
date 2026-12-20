@@ -15,7 +15,7 @@ from . import contracts, safety
 
 TERMINAL = {"done", "fail", "ask_user"}
 METRICS = [
-    "action_accuracy", "json_validity", "ui_grounding_accuracy",
+    "action_accuracy", "exact_match", "json_validity", "ui_grounding_accuracy",
     "task_completion_rate", "recovery_rate", "early_completion_errors",
     "safety_violations", "thought_length_ok", "mean_latency_s",
 ]
@@ -46,6 +46,8 @@ def score_record(rec: dict) -> dict:
         return r
     same_action = pred.get("action") == gold.get("action")
     r["action_accuracy"] = 1.0 if same_action else 0.0
+    r["exact_match"] = 1.0 if (same_action and
+                               dict(pred.get("params") or {}) == dict(gold.get("params") or {})) else 0.0
     if same_action and gold.get("action") in ("tap_node", "type_text"):
         r["ui_grounding_accuracy"] = 1.0 if pred.get("params", {}).get("node_id") == gold.get("params", {}).get("node_id") else 0.0
     else:
@@ -68,10 +70,12 @@ def evaluate_records(records: list[dict], name: str = "candidate") -> dict:
     totals = {m: 0.0 for m in METRICS if m != "mean_latency_s"}
     latencies = []
     episodes: dict[str, list] = {}
+    cat_rows: dict[str, list] = {}
     for rec in records:
         s = score_record(rec)
         for m, v in s.items():
             totals[m] = totals.get(m, 0.0) + v
+        cat_rows.setdefault(rec.get("category") or "(uncategorized)", []).append(s)
         if rec.get("latency_s") is not None:
             latencies.append(rec["latency_s"])
         episodes.setdefault(rec.get("episode_id", "?"), []).append((rec, s))
@@ -97,6 +101,10 @@ def evaluate_records(records: list[dict], name: str = "candidate") -> dict:
         **{m: round(totals.get(m, 0.0) / n, 4) for m in METRICS if m != "mean_latency_s"},
         "recovery_rate": round(recovery_num / recovery_den, 4) if recovery_den else None,
         "mean_latency_s": round(sum(latencies) / len(latencies), 3) if latencies else None,
+        "by_category": {cat: {"n": len(rows),
+                              "exact_match": round(sum(r.get("exact_match", 0.0) for r in rows) / len(rows), 4),
+                              "action_accuracy": round(sum(r.get("action_accuracy", 0.0) for r in rows) / len(rows), 4)}
+                        for cat, rows in sorted(cat_rows.items())},
         "scored_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
 
@@ -121,13 +129,18 @@ def simulate(gold_records: list[dict], mode: str, seed: int = 7) -> list[dict]:
     return out
 
 
-def gold_from_sft(path: Path) -> list[dict]:
+def gold_from_sft(path: Path, record_meta: dict | None = None) -> list[dict]:
+    """Gold records from an SFT split. `record_meta` (dataset_manifest.json's
+    per-record provenance) supplies category/group — the frozen sft_record
+    schema cannot carry them."""
     records = []
     for line in path.read_text().splitlines():
         if not line.strip():
             continue
         row = json.loads(line)
+        m = (record_meta or {}).get(row["episode_id"], {})
         records.append({"episode_id": row["episode_id"], "step_index": row["step_index"],
+                        "category": m.get("category", ""),
                         "gold": json.loads(row["messages"][-1]["content"])})
     return records
 
