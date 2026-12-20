@@ -1,4 +1,9 @@
 # CRADEL base model registry (step 1)
+# NOTE (model factory, see model/factory/cradelfactory/registry.py KNOWN_ISSUES):
+# "Qwen3-VL-7B-Instruct" below is a SUSPECT identifier — the Qwen3-VL generation
+# ships 2B/4B/8B/30B-A3B/235B (the 7B size is Qwen2.5-VL). The factory registry
+# supersedes this file with Qwen/Qwen3-VL-8B-Instruct (student) and requires
+# online verification before download. Left otherwise untouched.
 # Pinned ids for scripts/01_download_base_models.sh. REVISIONS: pin to a commit sha
 # before any real run (`huggingface-cli repo info <id>` → sha) — tags float, shas don't.
 # License: verify at the linked model card before redistribution.

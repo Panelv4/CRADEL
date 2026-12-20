@@ -1,0 +1,53 @@
+# CRADEL Model Factory — one unified intelligence model
+
+Builds **CRADEL-INTELLIGENCE**: ONE multimodal student (Qwen3-VL-8B) distilled and
+fine-tuned from three development-time teachers. Teachers are knowledge sources
+only — **not** inference dependencies. The student speaks the shipping CRADEL
+contract (`shared/contract/action-schema.json` v1) natively.
+
+```
+teacher-a Qwen3-VL-30B-A3B   ─┐ perception / grounding
+teacher-b gpt-oss-120b       ─┼─> consolidate + validate ─> distill ─> train ─> evaluate
+teacher-c DeepSeek-VL2-Small ─┘ critic / independent solve      │
+                                              ONE student: CRADEL-INTELLIGENCE
+```
+
+## Commands (from the repo root)
+
+| Command | Stage |
+|---|---|
+| `make factory-check` | registry + identifier verification + resource report |
+| `make factory-download` | resumable, checksummed downloads (GPU box) |
+| `make factory-dataset` | teacher generation → validated, provenanced examples |
+| `make factory-teachers` | one-shot teacher orchestration demo |
+| `make factory-distill` | curriculum SFT dataset (stages 1–3) |
+| `make factory-train` | automated student training (`--dry-run` here) |
+| `make factory-evaluate` | held-out evaluation + comparison report |
+| `make factory-improve` | bounded TRAIN→EVAL→WEAKNESS→DATA→RETRAIN loop |
+| `make factory-export` | export the CRADEL-INTELLIGENCE bundle |
+| `make factory-deploy` | serve the unified model (approval-gated) |
+| `make factory-all` | full pipeline in dependency order |
+| `make factory-smoke` | end-to-end smoke, no GPU / no big downloads |
+| `make factory-test` | offline acceptance tests (mission §17) |
+
+## Principles the code enforces
+
+- **No silent substitution** — model ids carry `unverified-sandbox` status until
+  `factory-check --online` verifies them against the official repos.
+- **No incompatible weight merging** — cross-arch teachers transfer knowledge at
+  the OUTPUT level; only the same-family teacher (Qwen3-VL) could support logits KD.
+- **Fail-closed privacy & safety** — PII scrubbing, sensitive-screen exclusion, and
+  an action gate that prevents unsafe actions from becoming training positives.
+- **The policy engine stays the authority** — the model never grants permissions.
+- **No faked results** — weights/train/eval statuses say PENDING-GPU until real
+  runs produce them; dry-run outputs are labelled.
+
+## Honesty labels
+
+- **ready** — registry, safety, contracts, teachers (mocked), generation,
+  distillation, evaluation, improvement loop, export, serving: implemented and
+  tested offline (`make factory-test` = 31 tests, `make factory-smoke` green).
+- **gpu** — `factory-download`, real `factory-train` (torch/transformers/trl),
+  real teacher inference: implemented, require a GPU box with hub access.
+
+See `REPORT.md` for the full engineering report and GPU-box runbook.

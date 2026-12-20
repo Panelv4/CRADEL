@@ -1,0 +1,3 @@
+# Factory build artifacts stay out of git.
+out/
+__pycache__/
