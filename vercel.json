@@ -1,4 +1,4 @@
 {
-  "buildCommand": "mkdir -p public/fonts && cp website/index.html public/index.html && cp website/privacy.html public/privacy.html && cp website/og-image.png public/og-image.png && cp website/google13b4b0f174e35d6b.html public/google13b4b0f174e35d6b.html && cp website/fonts/*.woff2 public/fonts/ && cp -r demo public/demo",
+  "buildCommand": "mkdir -p public && cp -r website/. public/ && cp -r demo public/demo",
   "outputDirectory": "public"
 }
