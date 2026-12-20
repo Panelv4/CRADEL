@@ -18,7 +18,7 @@ teacher-c DeepSeek-VL2-Small ─┘ critic / independent solve      │
 |---|---|
 | `make factory-check` | registry + identifier verification + resource report |
 | `make factory-download` | resumable, checksummed downloads (GPU box) |
-| `make factory-dataset` | teacher generation → validated, provenanced examples |
+| `make factory-dataset` | teacher generation → validated, provenanced examples (`dataset --teachers real` on GPU box) |
 | `make factory-teachers` | one-shot teacher orchestration demo |
 | `make factory-distill` | curriculum SFT dataset (stages 1–3) |
 | `make factory-train` | automated student training (`--dry-run` here) |
@@ -28,7 +28,13 @@ teacher-c DeepSeek-VL2-Small ─┘ critic / independent solve      │
 | `make factory-deploy` | serve the unified model (approval-gated) |
 | `make factory-all` | full pipeline in dependency order |
 | `make factory-smoke` | end-to-end smoke, no GPU / no big downloads |
+| `make factory-rehearse` | evidence-grade full-pipeline rehearsal (mock teachers, labelled) |
 | `make factory-test` | offline acceptance tests (mission §17) |
+
+GPU-day additions: `distill --approved-ids` (human review queue), `train --steps`
+(50-step pilot first), `merge --adapter/--out` (adapter → weights, compatibility
+gated). The exact ordered path is **`TRAINING_RUNBOOK.md`**; the executed offline
+rehearsal is **`REHEARSAL_REPORT.md`**.
 
 ## Principles the code enforces
 
@@ -46,8 +52,10 @@ teacher-c DeepSeek-VL2-Small ─┘ critic / independent solve      │
 
 - **ready** — registry, safety, contracts, teachers (mocked), generation,
   distillation, evaluation, improvement loop, export, serving: implemented and
-  tested offline (`make factory-test` = 31 tests, `make factory-smoke` green).
+  tested offline (`make factory-test` = 66 tests, `make factory-smoke` green,
+  `make factory-rehearse` 9/9 stages).
 - **gpu** — `factory-download`, real `factory-train` (torch/transformers/trl),
   real teacher inference: implemented, require a GPU box with hub access.
 
-See `REPORT.md` for the full engineering report and GPU-box runbook.
+See `REPORT.md` for the full engineering report; see `TRAINING_RUNBOOK.md` for the
+GPU-box training runbook and `REHEARSAL_REPORT.md` for the executed rehearsal.

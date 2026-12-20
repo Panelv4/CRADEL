@@ -5,7 +5,7 @@ export PYTHONPATH := model/factory
 
 .PHONY: factory-check factory-download factory-dataset factory-teachers factory-distill \
         factory-train factory-evaluate factory-improve factory-export factory-deploy \
-        factory-all factory-smoke factory-test
+        factory-all factory-smoke factory-rehearse factory-test
 
 factory-check:      ## verify registry identifiers + resource report
 	$(PY) -m cradelfactory check
@@ -31,6 +31,8 @@ factory-all:        ## full configured pipeline in dependency order
 	$(PY) -m cradelfactory all
 factory-smoke:      ## lightweight end-to-end smoke (no big downloads, no GPU)
 	$(PY) -m cradelfactory smoke
+factory-rehearse:   ## evidence-grade full pipeline rehearsal (mock teachers, labelled)
+	$(PY) -m cradelfactory rehearse
 factory-test:       ## offline acceptance tests (mission §17)
 	$(PY) -m unittest discover -s model/factory/tests -t model/factory -v
 
