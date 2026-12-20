@@ -29,7 +29,16 @@ teacher-c DeepSeek-VL2-Small ─┘ critic / independent solve      │
 | `make factory-all` | full pipeline in dependency order |
 | `make factory-smoke` | end-to-end smoke, no GPU / no big downloads |
 | `make factory-rehearse` | evidence-grade full-pipeline rehearsal (mock teachers, labelled) |
+| `make factory-prep` | preprocessing verification (seq-len, label masking, tokenizer compat) |
 | `make factory-test` | offline acceptance tests (mission §17) |
+
+Phase-2: `dataset` builds a deterministic 14-area catalog (`catalog.py`,
+1,200 scenarios @ seed 1337) with per-example provenance (teacher identity +
+version, prompt/screen SHA-256, quality score, safety status, integrity hash,
+`human_verified: false`), bounded retries + `errors.jsonl`, and min-quality
+rejection; `distill` splits GROUP-aware (leakage-checked, per-record meta in the
+manifest). See **`PHASE2_REPORT.md`** (status + exact blockers),
+**`REAL_TEACHER_GUIDE.md`**, **`GPU_EXECUTION_PLAN.md`**, **`DATASET_CARD.md`**.
 
 GPU-day additions: `distill --approved-ids` (human review queue), `train --steps`
 (50-step pilot first), `merge --adapter/--out` (adapter → weights, compatibility
