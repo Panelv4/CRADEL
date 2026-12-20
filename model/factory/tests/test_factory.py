@@ -5,6 +5,7 @@ Run:  python3 -m unittest discover -s model/factory/tests -v
 """
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 import threading
@@ -15,8 +16,8 @@ from pathlib import Path
 FACTORY_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(FACTORY_ROOT))
 
-from cradelfactory import contracts, distill, evaluate, export, generate, improve  # noqa: E402
-from cradelfactory import registry, resources, safety, serve, teachers  # noqa: E402
+from cradelfactory import cli, contracts, distill, evaluate, export, generate, improve  # noqa: E402
+from cradelfactory import registry, rehearse, resources, safety, serve, teachers  # noqa: E402
 from cradelfactory.train import CheckpointManager, check_or_reject, resolve_plan  # noqa: E402
 
 
@@ -317,6 +318,90 @@ class TestExportAndImprove(unittest.TestCase):
                                    dry_run=True, initial_examples=ex)
         self.assertGreaterEqual(len(rec["history"]), 1)
         self.assertIn("requires explicit approval", rec["promotion"])
+
+
+class TestRehearsal(unittest.TestCase):
+    """Training-pipeline rehearsal: real code, mock backends, honest labels."""
+
+    @classmethod
+    def setUpClass(cls):
+        import shutil
+        cls.out_root = FACTORY_ROOT / "out" / "test-rehearsal"
+        shutil.rmtree(cls.out_root, ignore_errors=True)
+        cls.manifest = rehearse.run_rehearsal(cls.out_root, version="0.0.0-test")
+
+    def test_all_stages_executed_and_ok(self):
+        self.assertTrue(self.manifest["all_stages_ok"])
+        names = [s["stage"] for s in self.manifest["stages"]]
+        for expected in ("registry_check", "contract_and_safety", "dataset_generation",
+                         "distillation", "training", "evaluation", "improvement_loop",
+                         "export", "serve_roundtrip"):
+            self.assertIn(expected, names)
+        for s in self.manifest["stages"]:
+            self.assertEqual(s["execution"], "real-code")
+            self.assertTrue(s["honesty"], f"stage {s['stage']} lacks an honesty note")
+            self.assertIn(s["backend"], {"mock-teachers", "mock-backend", "dry-run",
+                                         "simulated", "real-code"})
+
+    def test_dataset_is_real_and_labelled_synthetic(self):
+        ex_path = self.out_root / "dataset" / "examples.jsonl"
+        self.assertTrue(ex_path.exists())
+        records = [json.loads(l) for l in ex_path.read_text().splitlines() if l.strip()]
+        self.assertGreater(len(records), 0)
+        for rec in records:
+            self.assertTrue(rec["provenance"]["synthetic"])
+        stage = next(s for s in self.manifest["stages"] if s["stage"] == "dataset_generation")
+        art = next(a for a in stage["result"]["artifacts"] if a["path"].endswith("examples.jsonl"))
+        self.assertEqual(art["records"], len(records))
+        self.assertEqual(art["sha256"], rehearse._sha256(ex_path))
+
+    def test_training_stage_never_claims_training(self):
+        stage = next(s for s in self.manifest["stages"] if s["stage"] == "training")
+        self.assertEqual(stage["result"]["status"], "dry-run")
+        self.assertIn("NO training performed", stage["result"]["note"])
+        self.assertIn("gpu_gate", stage["result"])
+        self.assertIn("estimate", stage["result"])
+
+    def test_eval_and_export_are_honest(self):
+        ev = next(s for s in self.manifest["stages"] if s["stage"] == "evaluation")
+        self.assertIn("NOT model performance", ev["result"]["note"])
+        version_info = next(s for s in self.manifest["stages"]
+                            if s["stage"] == "export")["result"]
+        self.assertIn("PENDING-GPU", version_info["weights_status"])
+        report = (self.out_root / "rehearsal_report.md").read_text()
+        for phrase in ("No GPU training", "SYNTHETIC", "PENDING-GPU", "dry-run"):
+            self.assertIn(phrase, report)
+        self.assertIn("MOCK teachers", self.manifest["honesty"])
+
+    def test_real_teachers_fail_closed_without_stack(self):
+        try:
+            pool = cli._pool_real()
+        except SystemExit as exc:
+            self.assertEqual(exc.code, 2)  # honest refusal, never a silent mock fallback
+        else:
+            self.assertIsInstance(pool, teachers.TeacherPool)  # GPU box: real pool builds
+
+    def test_distill_approved_ids_rescue_flagged(self):
+        examples = [json.loads(l) for l in
+                    (self.out_root / "dataset" / "examples.jsonl").read_text().splitlines() if l.strip()]
+        flagged = [e["example_id"] for e in examples if e.get("needs_review")]
+        self.assertTrue(flagged)
+        import shutil
+        droot = FACTORY_ROOT / "out" / "test-distill-approved"
+        shutil.rmtree(droot, ignore_errors=True)
+        without = distill.build_dataset(examples, droot / "a", version=1)
+        with_ = distill.build_dataset(examples, droot / "b", version=1, approved_ids=set(flagged))
+        self.assertEqual(without["skipped"]["needs_review_unapproved"], len(flagged))
+        self.assertEqual(with_["skipped"]["needs_review_unapproved"], 0)
+        self.assertEqual(with_["examples_used"], without["examples_used"] + len(flagged))
+
+    def test_merge_refuses_incompatible_adapter(self):
+        import shutil
+        import tempfile
+        bad = Path(tempfile.mkdtemp(dir=FACTORY_ROOT / "out"))
+        rc = cli._cmd_merge_impl(argparse.Namespace(adapter=str(bad), out=str(bad / "merged")))
+        self.assertEqual(rc, 2)  # fail-closed before any peft import
+        shutil.rmtree(bad, ignore_errors=True)
 
 
 if __name__ == "__main__":
