@@ -4,3 +4,6 @@ ios/CRADELApp.xcodeproj/
 ios/**/xcuserdata/
 ios/**/*.xcuserstate
 ios/DerivedData/
+
+# Vercel build output (vercel.json buildCommand stages the site here)
+public/
