@@ -6,14 +6,21 @@
 <meta name="theme-color" content="#08090c">
 <meta name="color-scheme" content="dark">
 <meta name="description" content="CRADEL is an open-source agent for Android and Windows. Give it a task and watch it work through your apps, step by step — with you in control.">
+<link rel="canonical" href="https://cradel.vercel.app/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://cradel.vercel.app/">
 <meta property="og:title" content="CRADEL — From a thought to done.">
 <meta property="og:description" content="The open-source agent for your phone and PC. Choose your model, give it a task, watch it happen.">
+<meta property="og:image" content="https://cradel.vercel.app/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="CRADEL — From a thought to done.">
+<meta name="twitter:description" content="The open-source agent for your phone and PC. Choose your model, give it a task, watch it happen.">
+<meta name="twitter:image" content="https://cradel.vercel.app/og-image.png">
 <title>CRADEL — From a thought to done.</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><defs><radialGradient id='g' cx='35%25' cy='30%25' r='75%25'><stop offset='0' stop-color='%23d7e7ff'/><stop offset='.45' stop-color='%235b8cff'/><stop offset='1' stop-color='%231c2f75'/></radialGradient></defs><circle cx='16' cy='16' r='13' fill='url(%23g)'/></svg>">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:'Inter';font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/inter-latin.woff2) format('woff2')}
+@font-face{font-family:'Inter Tight';font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/inter-tight-latin.woff2) format('woff2')}
 :root{
   color-scheme:dark;
   --bg:#08090c; --bg-alt:#0b0c10; --card:#0f1117;
@@ -306,6 +313,12 @@ section{padding:104px 0}
 .pill.blue{background:rgba(72,122,255,.16);border-color:rgba(96,146,255,.4);color:#9dbaff}
 .platform p{font-size:13.5px;color:var(--muted);line-height:1.75;flex:1}
 .platform .dl{font-size:13px;font-weight:600;color:var(--blue-2);display:inline-flex;align-items:center;gap:7px}
+.platform .dl.alt{color:var(--muted);font-weight:500;font-size:12px;margin-top:2px}
+.dl-note{margin-top:12px;font-size:12px;line-height:1.65;color:var(--muted)}
+.dl-note b{color:var(--ink-2)}
+.dl-note.warn{border-left:2px solid var(--amber-line);padding-left:12px}
+.dl-note code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:10.5px;letter-spacing:.02em;color:var(--ink-2);overflow-wrap:anywhere}
+.dl-note a{color:var(--blue-2);text-decoration:underline;text-underline-offset:2px}
 .platform .dl:hover{text-decoration:underline;text-underline-offset:4px}
 
 /* safety */
@@ -369,17 +382,17 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
 .orb-hero .neb.n2{background:radial-gradient(circle,#7c5cff,transparent 70%);animation:nebB 17s ease-in-out infinite}
 @keyframes nebA{0%,100%{transform:translate(-18px,-12px) scale(1)}50%{transform:translate(20px,10px) scale(1.15)}}
 @keyframes nebB{0%,100%{transform:translate(20px,14px) scale(1.05)}50%{transform:translate(-18px,-11px) scale(.92)}}
-.orb-hero .ring-a{position:absolute;inset:-12px;animation:spin 20s linear infinite}
+.orb-hero .ring-a{position:absolute;inset:-12px;animation:spin 14s linear infinite}
 .orb-hero .ring-a .sat{position:absolute;top:-2.5px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#cfe0ff;box-shadow:0 0 8px rgba(143,176,255,1)}
 .orb-hero .ring-a .sat.s2{top:auto;bottom:-2.5px;width:4px;height:4px;background:#8fb0ff}
 .orb-hero .ring{position:absolute;border-radius:50%}
-.orb-hero .ring.r1{inset:-8px;border:1px dashed rgba(143,176,255,.30);animation:spin 22s linear infinite}
-.orb-hero .ring.r2{inset:-20px;border:1px solid rgba(143,176,255,.16);animation:spinR 32s linear infinite}
+.orb-hero .ring.r1{inset:-8px;border:1px dashed rgba(143,176,255,.30);animation:spin 16s linear infinite}
+.orb-hero .ring.r2{inset:-20px;border:1px solid rgba(143,176,255,.16);animation:spinR 22s linear infinite}
 .orb-hero .ring.r3{width:164px;height:60px;border:1px solid rgba(143,176,255,.28);transform:rotate(-24deg)}
 .orb-hero .ring.r4{width:74px;height:158px;border:1px solid rgba(143,176,255,.16);transform:rotate(34deg)}
 @keyframes spinR{to{transform:rotate(-360deg)}}
 .orb-hero .core{position:relative;width:74px;height:74px;border-radius:50%;background:radial-gradient(circle at 34% 28%,#eef4ff 0%,#b6d0ff 11%,#6c98ff 32%,#2f52c9 60%,#14225c 82%,#0a1230 100%);box-shadow:inset -9px -7px 20px rgba(6,12,38,.72),inset 5px 5px 12px rgba(200,220,255,.45),0 0 36px rgba(91,140,255,.55);animation:breathe 5s ease-in-out infinite;overflow:hidden}
-.orb-hero .sheen{position:absolute;inset:-22%;background:conic-gradient(from 0deg,transparent 0 62%,rgba(220,235,255,.26) 74%,transparent 88%);animation:spin 9s linear infinite;mix-blend-mode:screen}
+.orb-hero .sheen{position:absolute;inset:-22%;background:conic-gradient(from 0deg,transparent 0 62%,rgba(220,235,255,.26) 74%,transparent 88%);animation:spin 6s linear infinite;mix-blend-mode:screen}
 .orb-hero .inner-glow{position:absolute;inset:18%;border-radius:50%;background:radial-gradient(circle at 40% 32%,rgba(234,243,255,.5),transparent 65%);filter:blur(4px)}
 .orb-hero .sparkles{position:absolute;inset:-38px}
 .orb-hero .sparkles i{position:absolute;width:2px;height:2px;border-radius:50%;background:#cfe0ff;opacity:0;animation:twinkle 3.4s ease-in-out infinite}
@@ -397,9 +410,15 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
 @keyframes orbSp{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 .fw-wrap{position:absolute;left:0;top:0;width:0;height:0;margin-left:calc(var(--w,80px) / -2);margin-top:calc(var(--w,80px) * -0.36);transform:translate(calc(var(--r,84px) + var(--mx,0) * var(--depth,1) * 5px),calc(var(--my,0) * var(--depth,1) * 4px));transition:transform .35s ease-out;z-index:3}
 .fw-rot{transform:rotate(calc(-1 * var(--a0,0deg)));animation:orbSpR var(--dur,50s) linear infinite}
-@keyframes orbSpR{from{transform:rotate(calc(-1 * var(--a0,0deg)))}to{transform:rotate(calc(-1 * var(--a0,0deg) - 360deg))}}
+@keyframes orbSpR{
+  0%{transform:rotate(calc(-1 * var(--a0,0deg)))}
+  25%{transform:rotate(calc(-1 * var(--a0,0deg) - 76deg))}
+  50%{transform:rotate(calc(-1 * var(--a0,0deg) - 180deg))}
+  75%{transform:rotate(calc(-1 * var(--a0,0deg) - 284deg))}
+  100%{transform:rotate(calc(-1 * var(--a0,0deg) - 360deg))}
+}
 .fw{width:var(--w,80px);background:#12151d;border:1px solid rgba(255,255,255,.13);border-radius:8px;overflow:hidden;box-shadow:0 12px 26px -10px rgba(0,0,0,.75);animation:floatY var(--fd,8s) ease-in-out infinite var(--del,0s),fwIn .8s ease both var(--del,0s)}
-@keyframes floatY{0%,100%{transform:translateY(0) rotate(var(--tilt,0deg))}50%{transform:translateY(-4px) rotate(calc(var(--tilt,0deg) + .8deg))}}
+@keyframes floatY{0%,100%{transform:translateY(0) rotate(var(--tilt,0deg))}50%{transform:translateY(-5px) rotate(calc(var(--tilt,0deg) + 1.6deg))}}
 @keyframes fwIn{from{opacity:0}to{opacity:1}}
 .fw-bar{height:11px;display:flex;align-items:center;gap:2px;padding:0 4px;background:rgba(255,255,255,.05);border-bottom:1px solid rgba(255,255,255,.07)}
 .fw.green .fw-bar{background:rgba(38,110,74,.30);border-bottom-color:rgba(120,220,170,.16)}
@@ -525,7 +544,7 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
           <div class="sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
         </a>
 
-        <div class="orbit-a" style="--a0:0deg;--dur:38s">
+        <div class="orbit-a" style="--a0:0deg;--dur:22s">
           <div class="orbit-b">
             <div class="fw-wrap" data-depth="0.8" style="--r:90px">
               <div class="fw-rot">
@@ -542,7 +561,7 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
           </div>
         </div>
 
-        <div class="orbit-a" style="--a0:62deg;--dur:32s">
+        <div class="orbit-a" style="--a0:62deg;--dur:18s">
           <div class="orbit-b">
             <div class="fw-wrap" data-depth="0.7" style="--r:76px">
               <div class="fw-rot">
@@ -557,7 +576,7 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
           </div>
         </div>
 
-        <div class="orbit-a" style="--a0:118deg;--dur:44s">
+        <div class="orbit-a" style="--a0:118deg;--dur:26s">
           <div class="orbit-b">
             <div class="fw-wrap" data-depth="0.9" style="--r:96px">
               <div class="fw-rot">
@@ -570,7 +589,7 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
           </div>
         </div>
 
-        <div class="orbit-a" style="--a0:180deg;--dur:36s">
+        <div class="orbit-a" style="--a0:180deg;--dur:20s">
           <div class="orbit-b">
             <div class="fw-wrap" data-depth="1.25" style="--r:86px">
               <div class="fw-rot">
@@ -589,7 +608,7 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
           </div>
         </div>
 
-        <div class="orbit-a" style="--a0:238deg;--dur:42s">
+        <div class="orbit-a" style="--a0:238deg;--dur:24s">
           <div class="orbit-b">
             <div class="fw-wrap" data-depth="1.1" style="--r:80px">
               <div class="fw-rot">
@@ -606,7 +625,7 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
           </div>
         </div>
 
-        <div class="orbit-a" style="--a0:298deg;--dur:30s">
+        <div class="orbit-a" style="--a0:298deg;--dur:16s">
           <div class="orbit-b">
             <div class="fw-wrap" data-depth="0.6" style="--r:88px">
               <div class="fw-rot">
@@ -643,12 +662,13 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
         <span class="eyebrow">The session, up close</span>
         <h2>One task,<br>end to end.</h2>
       </div>
-      <p class="sub">CRADEL checks your tasks and meetings, annotates what matters on the screen, and suggests a plan. Click any step below to scrub through the demo.</p>
+          <p class="sub">CRADEL checks your tasks and meetings, annotates what matters on the screen, and suggests a plan. Click any step below to scrub through the demo.</p>
+          <p class="sub" style="margin-top:10px;opacity:.8">This is an illustrative scripted walkthrough of the v0.3.0 flow — not a screen recording — and it responds instantly. On real hardware, each step takes roughly 30–60 seconds with a local model, depending on your device and model size.</p>
     </div>
     <div class="wide stage-wrap rv">
       <div class="stage" id="voiceStage" data-phase="0" role="img" aria-label="Animated demo: CRADEL checks tasks and meetings on a phone screen, annotates them, and suggests a plan for today">
         <div class="spot" id="spot" aria-hidden="true"></div>
-        <div class="stage-caption"><span>CRADEL / live session · annotated</span><span class="live"><i aria-hidden="true"></i>Live · <span id="sessTime">00:00</span></span></div>
+        <div class="stage-caption"><span>CRADEL / session walkthrough · annotated</span><span class="live"><i aria-hidden="true"></i>Simulated · <span id="sessTime">00:00</span></span></div>
 
         <div class="float-chip policy"><i aria-hidden="true"></i>Policy check passed</div>
         <div class="float-chip stop"><i aria-hidden="true"></i>STOP ready</div>
@@ -846,13 +866,20 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
           <div class="platform-top"><span class="platform-icon" aria-hidden="true">▯</span><span class="pill blue">Primary platform</span></div>
           <h3>Android</h3>
           <p>Accessibility-based control, optional screenshots, and support for local or configured remote models. Requires Android 11+ and the permissions you grant.</p>
+          <p class="dl-note"><b>Install.</b> Allow installation from your browser or file manager, open the APK, then enable CRADEL’s accessibility service in Setup. Some Android versions need <b>App info → Allow restricted settings</b> first.</p>
+          <p class="dl-note warn"><b>Heads up.</b> Android and Play Protect will warn that this debug APK is “unsafe” — expected for a sideloaded debug build. Install only from this link, and test with non-sensitive tasks.</p>
+          <p class="dl-note"><b>SHA-256</b> <code>f4d275d0eefb0afe9e3521f507d732c1f1375610e43170620404022c395c4854</code></p>
           <a class="dl" href="https://github.com/Panelv4/CRADEL/releases/download/v0.3.0/CRADEL-android-debug-0.3.0.apk">Download debug APK <span aria-hidden="true">↗</span></a>
+          <a class="dl alt" href="https://github.com/Panelv4/CRADEL/blob/main/PhoneAgent/README.md">Setup guide (PhoneAgent/README.md) <span aria-hidden="true">↗</span></a>
         </article>
         <article class="platform rv">
           <div class="platform-top"><span class="platform-icon" aria-hidden="true">▤</span><span class="pill">Desktop</span></div>
           <h3>Windows</h3>
           <p>A Kotlin/JVM desktop app with Windows UI Automation for supported interactions. The installer is unsigned and may trigger SmartScreen.</p>
+          <p class="dl-note"><b>Install.</b> Run the installer. If SmartScreen appears, choose <b>More info → Run anyway</b> — the v0.3.0 installer is unsigned. Configure models and surfaces with the desktop guide.</p>
+          <p class="dl-note"><b>SHA-256</b> <code>9c81d0929108d5cd37321dd9218ec080207aeac0b9ddfba50dbc84a0a11314ac</code></p>
           <a class="dl" href="https://github.com/Panelv4/CRADEL/releases/download/v0.3.0/CRADEL-desktop-0.3.0-687cc8b.exe">Download unsigned installer <span aria-hidden="true">↗</span></a>
+          <a class="dl alt" href="https://github.com/Panelv4/CRADEL/blob/main/PhoneAgent/docs/DESKTOP.md">Desktop guide (PhoneAgent/docs/DESKTOP.md) <span aria-hidden="true">↗</span></a>
         </article>
         <article class="platform rv">
           <div class="platform-top"><span class="platform-icon" aria-hidden="true">◇</span><span class="pill">Explore</span></div>
@@ -861,6 +888,7 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
           <a class="dl" href="https://github.com/Panelv4/CRADEL">Explore the project <span aria-hidden="true">↗</span></a>
         </article>
       </div>
+      <p class="dl-note rv" style="margin-top:20px;max-width:660px">The v0.3.0 release builds precede the latest code on the main branch. Verify downloads with the checksums above (<code>sha256sum file</code> on Linux/WSL, <code>Get-FileHash</code> in PowerShell), and see the <a href="https://github.com/Panelv4/CRADEL/blob/main/PhoneAgent/README.md">setup guide</a> for full install and build-from-source instructions.</p>
     </div>
   </section>
 
@@ -884,6 +912,10 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
         <div class="warn rv">
           <div class="wtitle"><span aria-hidden="true">▲</span>Know the limits</div>
           <p class="sub"><b>Sensitive-app detection is heuristic and can miss apps.</b> Don’t rely on CRADEL for banking, passwords or payments. Review permissions, configure a denylist, and use non-sensitive tasks while testing. A changed screen alone is not proof that a task succeeded.</p>
+        </div>
+        <div class="safety-row rv">
+          <span class="sym" aria-hidden="true">✳</span>
+          <div><strong>Data &amp; security</strong><p class="sub">See what the app and this site collect in the <a href="./privacy.html">privacy note</a>. Found a vulnerability? Report it privately via <a href="https://github.com/Panelv4/CRADEL/security/advisories/new">GitHub Security Advisories</a> — please keep security reports out of public issues.</p></div>
         </div>
       </div>
     </div>
@@ -956,11 +988,14 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
           <strong>Resources</strong>
           <a href="https://github.com/Panelv4/CRADEL">GitHub</a>
           <a href="https://github.com/Panelv4/CRADEL/releases">Releases</a>
+          <a href="https://github.com/Panelv4/CRADEL/blob/main/PhoneAgent/README.md">Setup guide</a>
           <a href="https://github.com/Panelv4/CRADEL/issues">Report an issue</a>
         </div>
         <div class="footer-col">
           <strong>Project</strong>
           <a href="#safety">Safety</a>
+          <a href="./privacy.html">Privacy</a>
+          <a href="https://github.com/Panelv4/CRADEL/security/advisories/new">Report a security issue</a>
           <a href="https://github.com/Panelv4/CRADEL/blob/main/PhoneAgent/LICENSE">License</a>
         </div>
       </div>

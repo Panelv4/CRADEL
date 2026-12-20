@@ -8,10 +8,9 @@
 <meta name="description" content="CRADEL live UI demo — an interactive browser preview of the open-source phone agent. Task actions are simulated; no device is controlled.">
 <title>CRADEL · Live UI demo</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><defs><radialGradient id='g' cx='35%25' cy='30%25' r='75%25'><stop offset='0' stop-color='%23d7e7ff'/><stop offset='.45' stop-color='%235b8cff'/><stop offset='1' stop-color='%231c2f75'/></radialGradient></defs><circle cx='16' cy='16' r='13' fill='url(%23g)'/></svg>">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:'Inter';font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/inter-latin.woff2) format('woff2')}
+@font-face{font-family:'Inter Tight';font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/inter-tight-latin.woff2) format('woff2')}
 :root{
   color-scheme:dark;
   --bg:#08090c; --bg-alt:#0b0c10; --card:#0f1117;
@@ -179,7 +178,7 @@ main{padding:56px 0 72px}
         </ul>
       </div>
 
-      <div class="warn"><b>Simulated only.</b> Task actions in this browser preview are simulated. No device is controlled, nothing leaves your browser, and speech features depend on your browser’s support.</div>
+      <div class="warn"><b>Simulated only.</b> Task actions in this browser preview are simulated. No device is controlled, nothing leaves your browser, and speech features depend on your browser’s support. This preview replies instantly — on real hardware each CRADEL step takes roughly 30–60 seconds with a local model, depending on your device and model size.</div>
     </div>
 
     <div class="device-wrap">
