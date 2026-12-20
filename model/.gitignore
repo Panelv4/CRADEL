@@ -1,0 +1,5 @@
+# Build artifacts and downloaded weights stay out of git.
+out/
+data/out/
+eval/predictions/
+__pycache__/

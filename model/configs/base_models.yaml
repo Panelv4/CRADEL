@@ -1,0 +1,39 @@
+# CRADEL base model registry (step 1)
+# Pinned ids for scripts/01_download_base_models.sh. REVISIONS: pin to a commit sha
+# before any real run (`huggingface-cli repo info <id>` → sha) — tags float, shas don't.
+# License: verify at the linked model card before redistribution.
+models:
+  cradel-vl-base:                       # CRADEL-VL base
+    variant: cradel-vl
+    hf_id: Qwen/Qwen3-VL-7B-Instruct
+    revision: main                      # PIN ME
+    params: 8B
+    modality: vl                        # text + screenshot frames
+    screen_format: tree_plus_image
+    license: see https://huggingface.co/Qwen/Qwen3-VL-7B-Instruct (Apache-2.0 family — verify)
+    hardware_note: QLoRA-4bit fits 1x 24GB; bf16 LoRA 1x 48GB
+    chat_template: qwen3-vl
+  cradel-oss-base:                      # CRADEL-OSS base
+    variant: cradel-oss
+    hf_id: openai/gpt-oss-120b
+    revision: main                      # PIN ME
+    params: 120B MoE (5.1B active)
+    modality: text
+    screen_format: tree                 # accessibility tree text only
+    license: see https://huggingface.co/openai/gpt-oss-120b (Apache-2.0 — verify)
+    hardware_note: QLoRA 1x 80GB (gradient checkpointing, flash-attn); see sft.yaml deepspeed note
+    chat_template: gpt-oss
+  cradel-ds-base:                       # CRADEL-DS comparison base
+    variant: cradel-ds
+    hf_id: deepseek-ai/DeepSeek-VL2-Small
+    revision: main                      # PIN ME
+    params: 16B MoE (2.8B active)
+    modality: vl
+    screen_format: tree_plus_image
+    license: see https://huggingface.co/deepseek-ai/DeepSeek-VL2-Small (verify)
+    hardware_note: QLoRA-4bit fits 1x 24-48GB
+    chat_template: deepseek-vl2
+
+# Comparison protocol (honesty): all variants train on the SAME CRADEL-Train
+# splits with the SAME recipe (configs/sft.yaml); only base model + chat template
+# differ. Report eval/compare.py numbers together, never cherry-picked per model.

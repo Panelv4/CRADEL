@@ -1,0 +1,43 @@
+# CRADEL SFT recipe (steps 3-5) — shared across all variants for honest comparison.
+# train/train.py --config configs/sft.yaml --variant cradel-vl|cradel-oss|cradel-ds
+training:
+  method: qlora
+  epochs: 3
+  learning_rate: 1.0e-4
+  lr_scheduler: cosine
+  warmup_ratio: 0.03
+  per_device_batch_size: 1
+  gradient_accumulation_steps: 16
+  max_seq_len: 8192           # prompt-contract screen blocks are large; truncate oldest HISTORY first
+  bf16: true
+  gradient_checkpointing: true
+  optim: paged_adamw_8bit
+  seed: 1337
+  eval_strategy: steps
+  eval_steps: 100
+  save_steps: 200
+  save_total_limit: 2
+lora:
+  r: 32
+  alpha: 64
+  dropout: 0.05
+  target_modules: all_linear   # attention + MLP projections
+quantization:
+  load_in_4bit: true
+  quant_type: nf4
+  double_quant: true
+  compute_dtype: bfloat16
+overrides:
+  cradel-oss:
+    lora: { r: 16, alpha: 32 }
+    per_device_batch_size: 1
+    gradient_accumulation_steps: 32
+    # 120B MoE: run under accelerate with ZeRO-3 or use the native MXFP4 path;
+    #   accelerate launch --config_file configs/accelerate_zero3.yaml train/train.py ...
+  cradel-ds:
+    gradient_accumulation_steps: 32
+notes:
+  - Assistant targets are EXACTLY one action JSON object (shared/contract outputRule) —
+    no markdown fencing, no prose. Reward-style formatting noise is not added.
+  - Screens that fail privacy scrubbing never reach training (data pipeline fail-closed).
+  - The model is not a safety boundary: policy checks + approvals stay in the runtime.
