@@ -392,13 +392,12 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
 @keyframes twinkle{0%,100%{opacity:0;transform:scale(.6)}50%{opacity:.9;transform:scale(1)}}
 
 /* orbiting mini windows (tight orbits around the orb) */
-.orbit-a{position:absolute;left:50%;top:50%;width:0;height:0;rotate:var(--a0,0deg)}
+.orbit-a{position:absolute;left:50%;top:50%;width:0;height:0;transform:rotate(var(--a0,0deg))}
 .orbit-b{animation:orbSp var(--dur,50s) linear infinite}
-.orbit-c{animation:orbSpR var(--dur,50s) linear infinite}
-.orbit-d{rotate:calc(-1 * var(--a0,0deg))}
-@keyframes orbSp{from{rotate:0deg}to{rotate:360deg}}
-@keyframes orbSpR{from{rotate:0deg}to{rotate:-360deg}}
+@keyframes orbSp{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 .fw-wrap{position:absolute;left:0;top:0;width:0;height:0;margin-left:calc(var(--w,80px) / -2);margin-top:calc(var(--w,80px) * -0.36);transform:translate(calc(var(--r,84px) + var(--mx,0) * var(--depth,1) * 5px),calc(var(--my,0) * var(--depth,1) * 4px));transition:transform .35s ease-out;z-index:3}
+.fw-rot{transform:rotate(calc(-1 * var(--a0,0deg)));animation:orbSpR var(--dur,50s) linear infinite}
+@keyframes orbSpR{from{transform:rotate(calc(-1 * var(--a0,0deg)))}to{transform:rotate(calc(-1 * var(--a0,0deg) - 360deg))}}
 .fw{width:var(--w,80px);background:#12151d;border:1px solid rgba(255,255,255,.13);border-radius:8px;overflow:hidden;box-shadow:0 12px 26px -10px rgba(0,0,0,.75);animation:floatY var(--fd,8s) ease-in-out infinite var(--del,0s),fwIn .8s ease both var(--del,0s)}
 @keyframes floatY{0%,100%{transform:translateY(0) rotate(var(--tilt,0deg))}50%{transform:translateY(-4px) rotate(calc(var(--tilt,0deg) + .8deg))}}
 @keyframes fwIn{from{opacity:0}to{opacity:1}}
@@ -472,7 +471,7 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   .rv{opacity:1;transform:none;transition:none}
-  .float-chip,.orb-big .core,.orb-big .ring,.orb-big .sat,.marquee-track,.flow-arrow,.cta .blob,.mini .scanline,.mini .m-ring,.mini .m-cur,.mini .m-rip,.mini .m-chip,.fw,.orbit-b,.orbit-c,.orb-hero .core,.orb-hero .halo,.orb-hero .neb,.orb-hero .ring-a,.orb-hero .ring,.orb-hero .sheen,.orb-hero .sparkles i{animation:none!important}
+  .float-chip,.orb-big .core,.orb-big .ring,.orb-big .sat,.marquee-track,.flow-arrow,.cta .blob,.mini .scanline,.mini .m-ring,.mini .m-cur,.mini .m-rip,.mini .m-chip,.fw,.orbit-b,.fw-rot,.orb-hero .core,.orb-hero .halo,.orb-hero .neb,.orb-hero .ring-a,.orb-hero .ring,.orb-hero .sheen,.orb-hero .sparkles i{animation:none!important}
   .wave i{animation:none!important}
   .v-item,.ph-chip,.suggest{opacity:1;transform:none;transition:none}
   .annot-draw{stroke-dashoffset:0;transition:none}
@@ -526,18 +525,16 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
           <div class="sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
         </a>
 
-        <div class="orbit-a" style="--a0:0deg">
-          <div class="orbit-b" style="--dur:38s">
-            <div class="orbit-c" style="--dur:38s">
-              <div class="orbit-d" style="--a0:0deg">
-                <div class="fw-wrap" data-depth="0.8" style="--r:90px">
-                  <div class="fw" style="--w:80px;--tilt:3deg;--fd:8s;--del:.15s">
-                    <div class="fw-bar"><span class="fw-dot" style="background:#ff5f57"></span><span class="fw-dot" style="background:#febc2e"></span><span class="fw-dot" style="background:#28c840"></span><span class="fw-title">Today</span></div>
-                    <div class="fw-body">
-                      <div class="fr"><span class="b"></span><span class="bar" style="max-width:62%"></span><span class="t">task</span></div>
-                      <div class="fr"><span class="t" style="width:13px">9:30</span><span class="bar"></span></div>
-                      <div class="fr"><span class="t" style="width:13px">11:00</span><span class="bar" style="max-width:66%"></span></div>
-                    </div>
+        <div class="orbit-a" style="--a0:0deg;--dur:38s">
+          <div class="orbit-b">
+            <div class="fw-wrap" data-depth="0.8" style="--r:90px">
+              <div class="fw-rot">
+                <div class="fw" style="--w:80px;--tilt:3deg;--fd:8s;--del:.15s">
+                  <div class="fw-bar"><span class="fw-dot" style="background:#ff5f57"></span><span class="fw-dot" style="background:#febc2e"></span><span class="fw-dot" style="background:#28c840"></span><span class="fw-title">Today</span></div>
+                  <div class="fw-body">
+                    <div class="fr"><span class="b"></span><span class="bar" style="max-width:62%"></span><span class="t">task</span></div>
+                    <div class="fr"><span class="t" style="width:13px">9:30</span><span class="bar"></span></div>
+                    <div class="fr"><span class="t" style="width:13px">11:00</span><span class="bar" style="max-width:66%"></span></div>
                   </div>
                 </div>
               </div>
@@ -545,16 +542,14 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
           </div>
         </div>
 
-        <div class="orbit-a" style="--a0:62deg">
-          <div class="orbit-b" style="--dur:32s">
-            <div class="orbit-c" style="--dur:32s">
-              <div class="orbit-d" style="--a0:62deg">
-                <div class="fw-wrap" data-depth="0.7" style="--r:76px">
-                  <div class="fw" style="--w:66px;--tilt:-2deg;--fd:7.5s;--del:.3s">
-                    <div class="fw-bar"><span class="fw-dot" style="background:#ff5f57"></span><span class="fw-dot" style="background:#febc2e"></span><span class="fw-dot" style="background:#28c840"></span><span class="fw-title">Model</span></div>
-                    <div class="fw-body" style="flex-direction:row;flex-wrap:wrap">
-                      <span class="mchip on">llama.cpp</span><span class="mchip">Gemini</span><span class="mchip">OpenAI</span>
-                    </div>
+        <div class="orbit-a" style="--a0:62deg;--dur:32s">
+          <div class="orbit-b">
+            <div class="fw-wrap" data-depth="0.7" style="--r:76px">
+              <div class="fw-rot">
+                <div class="fw" style="--w:66px;--tilt:-2deg;--fd:7.5s;--del:.3s">
+                  <div class="fw-bar"><span class="fw-dot" style="background:#ff5f57"></span><span class="fw-dot" style="background:#febc2e"></span><span class="fw-dot" style="background:#28c840"></span><span class="fw-title">Model</span></div>
+                  <div class="fw-body" style="flex-direction:row;flex-wrap:wrap">
+                    <span class="mchip on">llama.cpp</span><span class="mchip">Gemini</span><span class="mchip">OpenAI</span>
                   </div>
                 </div>
               </div>
@@ -562,14 +557,31 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
           </div>
         </div>
 
-        <div class="orbit-a" style="--a0:118deg">
-          <div class="orbit-b" style="--dur:44s">
-            <div class="orbit-c" style="--dur:44s">
-              <div class="orbit-d" style="--a0:118deg">
-                <div class="fw-wrap" data-depth="0.9" style="--r:96px">
-                  <div class="fw green" style="--w:72px;--tilt:-3deg;--fd:8.8s;--del:.5s">
-                    <div class="fw-bar"><span class="fw-dot" style="background:#ff5f57"></span><span class="fw-dot" style="background:#febc2e"></span><span class="fw-dot" style="background:#28c840"></span><span class="fw-title">Week plan</span></div>
-                    <div class="fw-body"><div class="grid"><span class="cell"></span><span class="cell"></span><span class="cell on"></span><span class="cell"></span><span class="cell"></span><span class="cell on"></span><span class="cell"></span><span class="cell"></span></div></div>
+        <div class="orbit-a" style="--a0:118deg;--dur:44s">
+          <div class="orbit-b">
+            <div class="fw-wrap" data-depth="0.9" style="--r:96px">
+              <div class="fw-rot">
+                <div class="fw green" style="--w:72px;--tilt:-3deg;--fd:8.8s;--del:.5s">
+                  <div class="fw-bar"><span class="fw-dot" style="background:#ff5f57"></span><span class="fw-dot" style="background:#febc2e"></span><span class="fw-dot" style="background:#28c840"></span><span class="fw-title">Week plan</span></div>
+                  <div class="fw-body"><div class="grid"><span class="cell"></span><span class="cell"></span><span class="cell on"></span><span class="cell"></span><span class="cell"></span><span class="cell on"></span><span class="cell"></span><span class="cell"></span></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="orbit-a" style="--a0:180deg;--dur:36s">
+          <div class="orbit-b">
+            <div class="fw-wrap" data-depth="1.25" style="--r:86px">
+              <div class="fw-rot">
+                <div class="fw green" style="--w:88px;--tilt:2deg;--fd:9.2s;--del:.1s">
+                  <div class="fw-bar"><span class="fw-dot" style="background:#ff5f57"></span><span class="fw-dot" style="background:#febc2e"></span><span class="fw-dot" style="background:#28c840"></span><span class="fw-title">Settings</span></div>
+                  <div class="fw-body" style="position:relative">
+                    <div class="fr"><span class="bar" style="max-width:38%"></span><span class="tgl"></span></div>
+                    <div class="fr"><span class="bar" style="max-width:55%"></span></div>
+                    <svg class="fw-annot" viewBox="0 0 112 36" aria-hidden="true"><path d="M14 9 Q 5 16, 15 23 Q 44 30, 80 24 Q 100 19, 93 10 Q 86 3, 57 5 Q 28 6, 14 9" fill="none" stroke="#8fb0ff" stroke-width="1.4" stroke-linecap="round" opacity=".85"/></svg>
+                    <svg class="fw-cur" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1 L1 9.6 L3.7 7.3 L5.5 11 L7 10.2 L5.2 6.8 L8.6 6.5 Z" fill="#eef4ff" stroke="#2743b8" stroke-width=".7"/></svg>
+                    <span class="mchip on" style="position:absolute;left:5px;bottom:4px">tap “Dark”</span>
                   </div>
                 </div>
               </div>
@@ -577,58 +589,33 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
           </div>
         </div>
 
-        <div class="orbit-a" style="--a0:180deg">
-          <div class="orbit-b" style="--dur:36s">
-            <div class="orbit-c" style="--dur:36s">
-              <div class="orbit-d" style="--a0:180deg">
-                <div class="fw-wrap" data-depth="1.25" style="--r:86px">
-                  <div class="fw green" style="--w:88px;--tilt:2deg;--fd:9.2s;--del:.1s">
-                    <div class="fw-bar"><span class="fw-dot" style="background:#ff5f57"></span><span class="fw-dot" style="background:#febc2e"></span><span class="fw-dot" style="background:#28c840"></span><span class="fw-title">Settings</span></div>
-                    <div class="fw-body" style="position:relative">
-                      <div class="fr"><span class="bar" style="max-width:38%"></span><span class="tgl"></span></div>
-                      <div class="fr"><span class="bar" style="max-width:55%"></span></div>
-                      <svg class="fw-annot" viewBox="0 0 112 36" aria-hidden="true"><path d="M14 9 Q 5 16, 15 23 Q 44 30, 80 24 Q 100 19, 93 10 Q 86 3, 57 5 Q 28 6, 14 9" fill="none" stroke="#8fb0ff" stroke-width="1.4" stroke-linecap="round" opacity=".85"/></svg>
-                      <svg class="fw-cur" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1 L1 9.6 L3.7 7.3 L5.5 11 L7 10.2 L5.2 6.8 L8.6 6.5 Z" fill="#eef4ff" stroke="#2743b8" stroke-width=".7"/></svg>
-                      <span class="mchip on" style="position:absolute;left:5px;bottom:4px">tap “Dark”</span>
-                    </div>
+        <div class="orbit-a" style="--a0:238deg;--dur:42s">
+          <div class="orbit-b">
+            <div class="fw-wrap" data-depth="1.1" style="--r:80px">
+              <div class="fw-rot">
+                <div class="fw" style="--w:70px;--tilt:-4deg;--fd:9.5s;--del:.35s">
+                  <div class="fw-bar"><span class="fw-dot" style="background:#ff5f57"></span><span class="fw-dot" style="background:#febc2e"></span><span class="fw-dot" style="background:#28c840"></span><span class="fw-title">Assistant</span></div>
+                  <div class="fw-chat">
+                    <div class="cb u">Open Settings…</div>
+                    <div class="cb a">On it — checking the screen…</div>
                   </div>
+                  <div class="fw-inp"><span>Message CRADEL</span><i aria-hidden="true">↑</i></div>
                 </div>
               </div>
             </div>
           </div>
         </div>
 
-        <div class="orbit-a" style="--a0:238deg">
-          <div class="orbit-b" style="--dur:42s">
-            <div class="orbit-c" style="--dur:42s">
-              <div class="orbit-d" style="--a0:238deg">
-                <div class="fw-wrap" data-depth="1.1" style="--r:80px">
-                  <div class="fw" style="--w:70px;--tilt:-4deg;--fd:9.5s;--del:.35s">
-                    <div class="fw-bar"><span class="fw-dot" style="background:#ff5f57"></span><span class="fw-dot" style="background:#febc2e"></span><span class="fw-dot" style="background:#28c840"></span><span class="fw-title">Assistant</span></div>
-                    <div class="fw-chat">
-                      <div class="cb u">Open Settings…</div>
-                      <div class="cb a">On it — checking the screen…</div>
-                    </div>
-                    <div class="fw-inp"><span>Message CRADEL</span><i aria-hidden="true">↑</i></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="orbit-a" style="--a0:298deg">
-          <div class="orbit-b" style="--dur:30s">
-            <div class="orbit-c" style="--dur:30s">
-              <div class="orbit-d" style="--a0:298deg">
-                <div class="fw-wrap" data-depth="0.6" style="--r:88px">
-                  <div class="fw" style="--w:74px;--tilt:2deg;--fd:10s;--del:.6s">
-                    <div class="fw-bar"><span class="fw-dot" style="background:#ff5f57"></span><span class="fw-dot" style="background:#febc2e"></span><span class="fw-dot" style="background:#28c840"></span><span class="fw-title">Session log</span></div>
-                    <div class="fw-body">
-                      <div class="dot-row"><i style="background:#febc2e"></i>Observed · Today</div>
-                      <div class="dot-row"><i style="background:#4ade80"></i>Checked tasks</div>
-                      <div class="dot-row"><i style="background:#8fb0ff"></i>Suggested plan</div>
-                    </div>
+        <div class="orbit-a" style="--a0:298deg;--dur:30s">
+          <div class="orbit-b">
+            <div class="fw-wrap" data-depth="0.6" style="--r:88px">
+              <div class="fw-rot">
+                <div class="fw" style="--w:74px;--tilt:2deg;--fd:10s;--del:.6s">
+                  <div class="fw-bar"><span class="fw-dot" style="background:#ff5f57"></span><span class="fw-dot" style="background:#febc2e"></span><span class="fw-dot" style="background:#28c840"></span><span class="fw-title">Session log</span></div>
+                  <div class="fw-body">
+                    <div class="dot-row"><i style="background:#febc2e"></i>Observed · Today</div>
+                    <div class="dot-row"><i style="background:#4ade80"></i>Checked tasks</div>
+                    <div class="dot-row"><i style="background:#8fb0ff"></i>Suggested plan</div>
                   </div>
                 </div>
               </div>
