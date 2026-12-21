@@ -1,0 +1,51 @@
+{
+  "status": "trained",
+  "honest_labels": {
+    "data": "SYNTHETIC mock-teacher distillation data \u2014 not real-teacher data",
+    "model": "CRADEL-INT-student-cpu-v0.1: GPT-2-architecture 6L/256d (5391872 params) trained FROM SCRATCH on CPU \u2014 not the registry Qwen student; not real-world performance",
+    "eval_basis": "held-out synthetic val/test splits only"
+  },
+  "run_name": "cpu-20261221-052543",
+  "config": {
+    "vocab_size": 2048,
+    "n_layer": 6,
+    "n_embd": 256,
+    "n_head": 4,
+    "max_seq_len": 1024,
+    "batch_size": 2,
+    "grad_accum": 2,
+    "lr": 0.0003,
+    "weight_decay": 0.1,
+    "warmup_steps": 20,
+    "max_steps": 60,
+    "eval_every": 10,
+    "patience": 6,
+    "grad_clip": 1.0,
+    "seed": 1337,
+    "max_new_tokens": 96
+  },
+  "records": {
+    "train": 1016,
+    "val": 40,
+    "test": 34
+  },
+  "truncated_left": {
+    "train": 0,
+    "val": 0,
+    "test": 0
+  },
+  "params": 5391872,
+  "steps_run": 60,
+  "resumed_from_step": 50,
+  "best_val_loss": 4.1222,
+  "best_step": 60,
+  "early_stopped": false,
+  "final_train_loss": 3.7001,
+  "mean_step_s": 0.551,
+  "elapsed_s": 11.6,
+  "device": "cpu",
+  "tokenizer": "model/factory/out/phase3/pilot-50/tokenizer",
+  "weights": "model/factory/out/phase3/pilot-50/weights",
+  "metrics_path": "model/factory/out/phase3/pilot-50/metrics.jsonl",
+  "finished_at": "2026-12-21T05:25:43Z"
+}

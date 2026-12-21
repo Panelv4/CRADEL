@@ -1,0 +1,29 @@
+{
+  "real_teacher_inference": "BLOCKED",
+  "credentials_used": "none",
+  "network_note": "sandbox egress allowlist covers github.com/api.github.com/registry.npmjs.org/pypi.org/files.pythonhosted.org only \u2014 every inference API host is unreachable at TLS (curl rc=35, HTTP 000)",
+  "attempts": [
+    {
+      "provider": "openai-compatible",
+      "base_url": "https://api.openai.com/v1",
+      "reachable": false,
+      "failure_kind": "network",
+      "detail": "exhausted 2 attempts"
+    },
+    {
+      "provider": "hf-inference",
+      "base_url": "https://api-inference.endpoints.huggingface.cloud/v1",
+      "reachable": false,
+      "failure_kind": "network",
+      "detail": "exhausted 2 attempts"
+    },
+    {
+      "provider": "github-models",
+      "base_url": "https://models.github.ai/inference",
+      "reachable": false,
+      "failure_kind": "network",
+      "detail": "exhausted 2 attempts"
+    }
+  ],
+  "generated_at": "2026-12-21T05:30:01Z"
+}

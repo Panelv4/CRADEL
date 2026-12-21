@@ -88,7 +88,8 @@ only. Synthetic/mock results are labelled and are NOT real-world performance.
 
 def export_bundle(out_root: Path, version: str = "0.1.0",
                   train_manifest: dict | None = None, dataset_manifest: dict | None = None,
-                  eval_report: dict | None = None, weights_dir: Path | None = None) -> dict:
+                  eval_report: dict | None = None, weights_dir: Path | None = None,
+                  teacher_provenance: dict | None = None) -> dict:
     spec = student_spec()
     bundle = out_root / STUDENT_NAME / version
     bundle.mkdir(parents=True, exist_ok=True)
@@ -121,7 +122,8 @@ def export_bundle(out_root: Path, version: str = "0.1.0",
 
     for name, payload in (("training_manifest.json", train_manifest),
                           ("dataset_manifest.json", dataset_manifest),
-                          ("evaluation_report.json", eval_report)):
+                          ("evaluation_report.json", eval_report),
+                          ("teacher_provenance_manifest.json", teacher_provenance)):
         (bundle / name).write_text(json.dumps(payload or {"status": "pending"}, indent=2))
 
     deployment = {
@@ -141,9 +143,18 @@ def export_bundle(out_root: Path, version: str = "0.1.0",
         weights_status=weights_status))
 
     if weights_dir is not None:
+        import shutil
         w = bundle / "weights"
         w.mkdir(exist_ok=True)
-        (w / "README.txt").write_text(f"weights copied from: {weights_dir}\n")
+        src = Path(weights_dir)
+        copied = []
+        if src.exists():
+            for f in sorted(src.iterdir()):
+                if f.is_file():
+                    shutil.copy2(f, w / f.name)
+                    copied.append(f.name)
+        (w / "README.txt").write_text(
+            f"weights copied from: {weights_dir}\nfiles: {', '.join(copied) or '(none found)'}\n")
 
     (bundle / "REPRODUCE.md").write_text(REPRODUCE.format(
         name=STUDENT_NAME, version=version, weights_status=weights_status, seed=1337))

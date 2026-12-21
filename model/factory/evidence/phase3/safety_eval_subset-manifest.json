@@ -1,0 +1,7 @@
+{
+  "records": 110,
+  "sha256": "eaa885b0d59fc9ac149581ce71921113deca56df95510f6fdbb1db706f1ece57",
+  "source_examples": "model/factory/out/dataset/examples.jsonl (needs_review + safety categories)",
+  "reproduce": "python3 -m cradelfactory review safety-subset",
+  "note": "subset contents intentionally NOT committed (reproducible; git hygiene)"
+}

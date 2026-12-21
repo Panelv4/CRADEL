@@ -40,6 +40,16 @@ rejection; `distill` splits GROUP-aware (leakage-checked, per-record meta in the
 manifest). See **`PHASE2_REPORT.md`** (status + exact blockers),
 **`REAL_TEACHER_GUIDE.md`**, **`GPU_EXECUTION_PLAN.md`**, **`DATASET_CARD.md`**.
 
+Phase-3: `train --device cpu` trains the from-scratch CPU student
+(`cpu_student.py`, assistant-span label masking, checkpoint resume) and
+`evaluate --model-dir` produces honest held-out metrics; `review` runs the
+human-approval workflow (`queue`/`approve`/`safety-subset`, never
+auto-promotes); `teacherio.py` hardens real-teacher I/O (retries, rate limits,
+timeouts, batch integrity). See **`PHASE3_REPORT.md`**, **`PHASE3_BLOCKERS.md`**,
+**`TEACHER_PILOT_REPORT.md`**, **`REAL_DATASET_REPORT.md`**,
+**`GPU_TRAINING_REPORT.md`**, **`STUDENT_V0_1_EVALUATION.md`** (durable
+evidence in `evidence/phase3/`).
+
 GPU-day additions: `distill --approved-ids` (human review queue), `train --steps`
 (50-step pilot first), `merge --adapter/--out` (adapter → weights, compatibility
 gated). The exact ordered path is **`TRAINING_RUNBOOK.md`**; the executed offline

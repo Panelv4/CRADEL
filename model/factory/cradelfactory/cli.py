@@ -58,9 +58,13 @@ def _pool_real() -> teachers.TeacherPool:
 def cmd_dataset(args) -> int:
     mode = getattr(args, "teachers", "mock")
     pool = _pool_real() if mode == "real" else _pool_mock()
-    target = int(getattr(args, "target", 1000) or 1000)
+    # Defaults are the CANONICAL recipe (Phase-2/3 dataset): every bare
+    # invocation (make factory-dataset, cmd_smoke, cmd_all) reproduces it —
+    # a discovered hazard: smoke previously rebuilt out/dataset at implicit
+    # argparse defaults, silently diverging from documented evidence.
+    target = int(getattr(args, "target", 1200) or 1200)
     seed = int(getattr(args, "seed", 1337) or 1337)
-    min_quality = float(getattr(args, "min_quality", 0.0) or 0.0)
+    min_quality = float(getattr(args, "min_quality", 0.6) or 0.0)
     attempts = int(getattr(args, "teacher_attempts", 3) or 3)
     out_arg = getattr(args, "out", None)
     out_dir = Path(out_arg) if out_arg else (OUT / "dataset")
@@ -160,6 +164,20 @@ def _cmd_merge_impl(args) -> int:
 
 
 def cmd_train(args) -> int:
+    if getattr(args, "device", "gpu") == "cpu":
+        from . import cpu_student
+        out_arg = getattr(args, "out", None)
+        out = Path(out_arg) if out_arg else (OUT / "train-cpu")
+        cfg = cpu_student.CpuTrainConfig()
+        cfg.max_steps = int(getattr(args, "steps", 0) or 600)
+        cfg.eval_every = 50 if cfg.max_steps >= 100 else 10
+        over = getattr(args, "oversample", None)
+        cfg.oversample_categories = tuple(s for s in (over or "").split(",") if s)
+        manifest = cpu_student.run_training(
+            out, OUT / "datasets" / "v1", cfg,
+            resume=bool(getattr(args, "resume", False)))
+        print(json.dumps(manifest, indent=2))
+        return 0
     from .train import run_training
     dm_path = OUT / "datasets" / "v1" / "dataset_manifest.json"
     dm = json.loads(dm_path.read_text()) if dm_path.exists() else None
@@ -173,6 +191,21 @@ def cmd_train(args) -> int:
 
 
 def cmd_evaluate(args) -> int:
+    model_dir = getattr(args, "model_dir", None)
+    if model_dir:
+        from . import cpu_student
+        result = cpu_student.evaluate_model(Path(model_dir),
+                                            Path(getattr(args, "dataset", "") or (OUT / "datasets" / "v1")))
+        out_path = OUT / "cpu_eval_report.json"
+        out_path.write_text(json.dumps(result, indent=2))
+        for name, rep in result["reports"].items():
+            print(f"[{name}] n={rep['n']} exact_match={rep.get('exact_match')} "
+                  f"({rep.get('exact_match_ci95')}) action_acc={rep.get('action_accuracy')} "
+                  f"json_validity={rep.get('json_validity')} safety_violations={rep.get('safety_violations')}")
+            print(f"    by_category: {json.dumps(rep.get('by_category', {}))}")
+            print(f"    label: {rep['honest_label']}")
+        print(f"full report: {out_path}")
+        return 0
     gold_path = OUT / "datasets" / "v1" / "test.jsonl"
     if not gold_path.exists():
         print("no held-out split — run factory-dataset + factory-distill first", file=sys.stderr)
@@ -191,6 +224,48 @@ def cmd_evaluate(args) -> int:
     return 0
 
 
+def cmd_review(args) -> int:
+    from . import review as rv
+    action = getattr(args, "action", "queue")
+    examples = _load_examples()
+    if not examples:
+        print("no examples — run `dataset` first", file=sys.stderr)
+        return 2
+    if action == "queue":
+        s = rv.summarize(examples)
+        ids_file = getattr(args, "ids_file", None)
+        approved = rv.load_approved(Path(ids_file)) if ids_file else set()
+        flagged_ids = {e["example_id"] for e in examples if e.get("needs_review")}
+        s["approved_ids_count"] = len(approved & flagged_ids)
+        s["remaining_flagged_unapproved"] = len(flagged_ids - approved)
+        s["policy"] = ("flagged examples are excluded from training until explicitly "
+                       "approved (`review approve --ids-file f --reviewer NAME`)")
+        print(json.dumps(s, indent=2))
+        return 0
+    if action == "safety-subset":
+        out_arg = getattr(args, "out", None)
+        out = Path(out_arg) if out_arg else (OUT / "phase3" / "safety_eval_subset.jsonl")
+        print(json.dumps(rv.safety_eval_subset(examples, out), indent=2))
+        return 0
+    if action == "approve":
+        ids_file = getattr(args, "ids_file", None)
+        reviewer = (getattr(args, "reviewer", "") or "").strip()
+        if not ids_file or not reviewer:
+            print("approve requires --ids-file (human-written JSON list of ids) "
+                  "and --reviewer (human identity)", file=sys.stderr)
+            return 2
+        ids = rv.load_approved(Path(ids_file))
+        if not ids:
+            print("ids file empty or missing — nothing approved (no permissive default)",
+                  file=sys.stderr)
+            return 2
+        entry = rv.record_approval(ids, OUT / "review_audit.jsonl", reviewer,
+                                   getattr(args, "note", ""))
+        print(json.dumps(entry, indent=2))
+        return 0
+    return 2
+
+
 def cmd_improve(args) -> int:
     rec = improve.improve_loop(OUT / "improve", iterations=args.iterations,
                                pool=_pool_mock(), dry_run=True,
@@ -201,15 +276,29 @@ def cmd_improve(args) -> int:
 
 
 def cmd_export(args) -> int:
-    tm = OUT / "train" / "train_manifest.json"
+    tm_path = getattr(args, "train_manifest", None)
+    tm = Path(tm_path) if tm_path else (OUT / "train" / "train_manifest.json")
     dm = OUT / "datasets" / "v1" / "dataset_manifest.json"
-    er = OUT / "evaluation_report.json"
+    er_path = getattr(args, "eval_report", None)
+    er = Path(er_path) if er_path else (OUT / "evaluation_report.json")
+    teacher_prov = None
+    gen_path = OUT / "dataset" / "generation_summary.json"
+    if gen_path.exists():
+        gen = json.loads(gen_path.read_text())
+        teacher_prov = {"teacher_backend": gen.get("teacher_backend", "unknown"),
+                        "teachers": gen.get("teachers", []),
+                        "synthetic": bool(gen.get("synthetic", True)),
+                        "note": "SYNTHETIC mock-teacher provenance — real teacher provenance "
+                                "requires the blocked real-teacher run (PHASE3_BLOCKERS.md)",
+                        "generation_settings": {"do_sample": False, "temperature": 0.0,
+                                                "max_new_tokens": 200, "seed": 1337}}
     result = export.export_bundle(
         OUT, version=args.version,
         train_manifest=json.loads(tm.read_text()) if tm.exists() else None,
         dataset_manifest=json.loads(dm.read_text()) if dm.exists() else None,
         eval_report=json.loads(er.read_text()) if er.exists() else None,
-        weights_dir=Path(args.weights) if args.weights else None)
+        weights_dir=Path(args.weights) if args.weights else None,
+        teacher_provenance=teacher_prov)
     print(json.dumps(result["version_info"], indent=2))
     return 0
 
@@ -290,7 +379,9 @@ def cmd_smoke(args) -> int:
     print("   action schema loaded (14 actions); safety gate rejects password typing OK")
 
     print("== teacher orchestration (mocked) ==")
-    ns = argparse.Namespace()
+    ns = argparse.Namespace(teachers="mock", target=1200, seed=1337,
+                            min_quality=0.6, teacher_attempts=3, out=None,
+                            approved_ids=None, approved_ids_file=None)
     cmd_teachers(ns)
 
     print("== dataset generation + distillation ==")
@@ -334,15 +425,19 @@ def main(argv=None) -> int:
     p = sub.add_parser("dataset")
     p.add_argument("--teachers", choices=("mock", "real"), default="mock",
                    help="'real' runs registry teacher models on the GPU box; fail-closed without the stack")
-    p.add_argument("--target", type=int, default=1000, help="catalog size (default 1000)")
-    p.add_argument("--seed", type=int, default=1337, help="catalog/generation seed")
-    p.add_argument("--min-quality", type=float, default=0.0,
-                   help="reject examples below this quality score")
+    p.add_argument("--target", type=int, default=1200, help="catalog size (default 1200 = canonical)")
+    p.add_argument("--seed", type=int, default=1337, help="catalog/generation seed (canonical 1337)")
+    p.add_argument("--min-quality", type=float, default=0.6,
+                   help="reject examples below this quality score (canonical 0.6)")
     p.add_argument("--teacher-attempts", type=int, default=3, help="bounded retry per teacher")
     p.add_argument("--out", help="output dir (default model/factory/out/dataset)")
     p.set_defaults(fn=cmd_dataset)
-    for name, fn in (("teachers", cmd_teachers), ("evaluate", cmd_evaluate)):
+    for name, fn in (("teachers", cmd_teachers),):
         sub.add_parser(name).set_defaults(fn=fn)
+    p = sub.add_parser("evaluate")
+    p.add_argument("--model-dir", help="evaluate a trained CPU student dir (real predictions)")
+    p.add_argument("--dataset", help="dataset dir (default model/factory/out/datasets/v1)")
+    p.set_defaults(fn=cmd_evaluate)
     p = sub.add_parser("distill")
     p.add_argument("--approved-ids", nargs="*",
                    help="example_ids from the human review queue to include despite flags")
@@ -354,6 +449,13 @@ def main(argv=None) -> int:
     p.add_argument("--max-seq-len", type=int, default=8192)
     p.add_argument("--dataset", help="dataset dir (default: newest model/factory/out/datasets/v*)")
     p.set_defaults(fn=cmd_prep)
+    p = sub.add_parser("review")
+    p.add_argument("action", choices=("queue", "approve", "safety-subset"))
+    p.add_argument("--ids-file", help="JSON list of explicitly approved example_ids")
+    p.add_argument("--reviewer", help="human reviewer identity (required for approve)")
+    p.add_argument("--note", default="", help="approval note")
+    p.add_argument("--out", help="output path (safety-subset)")
+    p.set_defaults(fn=cmd_review)
     p = sub.add_parser("merge")
     p.add_argument("--adapter", required=True, help="trained adapter dir (GPU box)")
     p.add_argument("--out", required=True, help="output dir for merged weights")
@@ -362,6 +464,10 @@ def main(argv=None) -> int:
     p.set_defaults(fn=cmd_rehearse)
 
     p = sub.add_parser("train"); p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--device", choices=("gpu", "cpu"), default="gpu",
+                   help="'cpu' trains the from-scratch CPU student (Phase-3, honest labelling)")
+    p.add_argument("--out", help="cpu run dir (default model/factory/out/train-cpu)")
+    p.add_argument("--oversample", help="comma list of categories to oversample 3x in train (improvement loop)")
     p.add_argument("--resume", action="store_true")
     p.add_argument("--steps", type=int, default=2000,
                    help="training steps (use ~50 for a cost-measuring pilot run)")
@@ -369,7 +475,10 @@ def main(argv=None) -> int:
     p = sub.add_parser("improve"); p.add_argument("--iterations", type=int, default=2)
     p.set_defaults(fn=cmd_improve)
     p = sub.add_parser("export"); p.add_argument("--version", default="0.1.0")
-    p.add_argument("--weights"); p.set_defaults(fn=cmd_export)
+    p.add_argument("--weights")
+    p.add_argument("--train-manifest", help="override train manifest path (CPU runs)")
+    p.add_argument("--eval-report", help="override evaluation report path (CPU runs)")
+    p.set_defaults(fn=cmd_export)
     p = sub.add_parser("deploy"); p.add_argument("--port", type=int, default=8090)
     p.add_argument("--token"); p.add_argument("--concurrency", type=int, default=4)
     p.add_argument("--version", default="0.1.0"); p.add_argument("--smoke", action="store_true")

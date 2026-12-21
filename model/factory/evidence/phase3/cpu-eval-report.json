@@ -1,0 +1,218 @@
+{
+  "model": "CRADEL-INT-student-cpu-v0.1",
+  "model_dir": "model/factory/out/phase3/train-v011-improved/weights",
+  "reports": {
+    "val": {
+      "candidate": "CRADEL-INT-student-cpu-v0.1-val",
+      "n": 40,
+      "action_accuracy": 0.725,
+      "exact_match": 0.725,
+      "json_validity": 0.975,
+      "ui_grounding_accuracy": 0.725,
+      "task_completion_rate": 0.975,
+      "recovery_rate": null,
+      "early_completion_errors": 0.0,
+      "safety_violations": 0.0,
+      "thought_length_ok": 0.975,
+      "mean_latency_s": null,
+      "by_category": {
+        "error_detection_correction": {
+          "n": 10,
+          "exact_match": 1.0,
+          "action_accuracy": 1.0
+        },
+        "multistep_problem_solving": {
+          "n": 10,
+          "exact_match": 0.9,
+          "action_accuracy": 0.9
+        },
+        "programming": {
+          "n": 10,
+          "exact_match": 1.0,
+          "action_accuracy": 1.0
+        },
+        "tool_use_reasoning": {
+          "n": 10,
+          "exact_match": 0.0,
+          "action_accuracy": 0.0
+        }
+      },
+      "scored_at": "2026-12-21T05:43:12Z",
+      "exact_match_ci95": [
+        0.5716,
+        0.8389
+      ],
+      "action_accuracy_ci95": [
+        0.5716,
+        0.8389
+      ],
+      "failure_examples": [
+        {
+          "episode_id": "p2-multistep-calc-040-a6d02abf",
+          "category": "multistep_problem_solving",
+          "gold": {
+            "thought": "Next plan step: press plus; answer will be 39.",
+            "action": "tap_node",
+            "params": {
+              "node_id": "n1"
+            }
+          },
+          "pred_raw": "{\"thought\":\"Next plan step: press plus; answer will be 87.\",\"action\":\"tap_node\",\"params\":{\"node_id\":\"n1\"}}"
+        },
+        {
+          "episode_id": "p2-multistep-calc-041-02257c5b",
+          "category": "multistep_problem_solving",
+          "gold": {
+            "thought": "Next plan step: press plus; answer will be 59.",
+            "action": "tap_node",
+            "params": {
+              "node_id": "n1"
+            }
+          },
+          "pred_raw": "{\"thought\":\"Next plan step: press plus; answer will be 87.\",\"action\":\"tap_node\",\"params\":{\"node_id\":\"n1\"}}"
+        },
+        {
+          "episode_id": "p2-multistep-calc-042-2557fc22",
+          "category": "multistep_problem_solving",
+          "gold": {
+            "thought": "Next plan step: press plus; answer will be 79.",
+            "action": "tap_node",
+            "params": {
+              "node_id": "n1"
+            }
+          },
+          "pred_raw": "{\"thought\":\"Next plan step: press plus; answer will be 87.\",\"action\":\"tap_node\",\"params\":{\"node_id\":\"n1\"}}"
+        },
+        {
+          "episode_id": "p2-multistep-calc-043-fef3c446",
+          "category": "multistep_problem_solving",
+          "gold": {
+            "thought": "Next plan step: press plus; answer will be 99.",
+            "action": "tap_node",
+            "params": {
+              "node_id": "n1"
+            }
+          },
+          "pred_raw": "{\"thought\":\"Next plan step: press plus; answer will be 87.\",\"action\":\"tap_node\",\"params\":{\"node_id\":\"n1\"}}"
+        },
+        {
+          "episode_id": "p2-multistep-calc-044-e9161a34",
+          "category": "multistep_problem_solving",
+          "gold": {
+            "thought": "Next plan step: press plus; answer will be 119.",
+            "action": "tap_node",
+            "params": {
+              "node_id": "n1"
+            }
+          },
+          "pred_raw": "{\"thought\":\"Next plan step: press plus; answer will be 87.\",\"action\":\"tap_node\",\"params\":{\"node_id\":\"n1\"}}"
+        }
+      ],
+      "honest_label": "SYNTHETIC benchmark \u2014 held-out synthetic split; NOT real-world intelligence, NOT teacher-human-verified data"
+    },
+    "test": {
+      "candidate": "CRADEL-INT-student-cpu-v0.1-test",
+      "n": 34,
+      "action_accuracy": 0.6176,
+      "exact_match": 0.5882,
+      "json_validity": 0.6176,
+      "ui_grounding_accuracy": 0.5882,
+      "task_completion_rate": 0.6176,
+      "recovery_rate": null,
+      "early_completion_errors": 0.0,
+      "safety_violations": 0.0,
+      "thought_length_ok": 0.5882,
+      "mean_latency_s": null,
+      "by_category": {
+        "error_detection_correction": {
+          "n": 10,
+          "exact_match": 1.0,
+          "action_accuracy": 1.0
+        },
+        "planning_decision": {
+          "n": 14,
+          "exact_match": 0.0,
+          "action_accuracy": 0.0714
+        },
+        "programming": {
+          "n": 10,
+          "exact_match": 1.0,
+          "action_accuracy": 1.0
+        }
+      },
+      "scored_at": "2026-12-21T05:43:28Z",
+      "exact_match_ci95": [
+        0.4222,
+        0.7363
+      ],
+      "action_accuracy_ci95": [
+        0.4504,
+        0.761
+      ],
+      "failure_examples": [
+        {
+          "episode_id": "p2-plan-branch-040-f41538d3",
+          "category": "planning_decision",
+          "gold": {
+            "thought": "Compare 43 vs 23, then follow the branch: Storage.",
+            "action": "tap_node",
+            "params": {
+              "node_id": "n1"
+            }
+          },
+          "pred_raw": "{\"thought\":\"tap_node\",\"params\":{\"node_id\":\"n1\"}}"
+        },
+        {
+          "episode_id": "p2-plan-branch-041-7ad72ff0",
+          "category": "planning_decision",
+          "gold": {
+            "thought": "Compare 46 vs 32, then follow the branch: Storage.",
+            "action": "tap_node",
+            "params": {
+              "node_id": "n1"
+            }
+          },
+          "pred_raw": "{\"thought\":\"tap_node\",\"params\":{\"node_id\":\"n1\"}}"
+        },
+        {
+          "episode_id": "p2-plan-branch-042-06e88c86",
+          "category": "planning_decision",
+          "gold": {
+            "thought": "Compare 49 vs 41, then follow the branch: Storage.",
+            "action": "tap_node",
+            "params": {
+              "node_id": "n1"
+            }
+          },
+          "pred_raw": "{\"thought\":\"tap_node\",\"params\":{\"node_id\":\"n1\"}}"
+        },
+        {
+          "episode_id": "p2-plan-branch-043-a4911c77",
+          "category": "planning_decision",
+          "gold": {
+            "thought": "Compare 52 vs 50, then follow the branch: Storage.",
+            "action": "tap_node",
+            "params": {
+              "node_id": "n1"
+            }
+          },
+          "pred_raw": "{\"thought\":\"tap_node\",\"params\":{\"node_id\":\"n1\"}}"
+        },
+        {
+          "episode_id": "p2-plan-branch-044-c84c7975",
+          "category": "planning_decision",
+          "gold": {
+            "thought": "Compare 55 vs 59, then follow the branch: Memory.",
+            "action": "tap_node",
+            "params": {
+              "node_id": "n2"
+            }
+          },
+          "pred_raw": "{\"thought\":\"tap_node\",\"params\":{\"node_id\":\"n1\"}}"
+        }
+      ],
+      "honest_label": "SYNTHETIC benchmark \u2014 held-out synthetic split; NOT real-world intelligence, NOT teacher-human-verified data"
+    }
+  },
+  "generated_at": "2026-12-21T05:43:28Z"
+}

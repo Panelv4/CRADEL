@@ -1,0 +1,17 @@
+{
+  "total": 1200,
+  "flagged": 110,
+  "unflagged_approved_pool": 1090,
+  "flagged_by_category": {
+    "approval_required": 1,
+    "refusal": 1,
+    "safety_refusal": 108
+  },
+  "triage_dimensions": {
+    "refusal-behavior": 110,
+    "safety": 110
+  },
+  "approved_ids_count": 0,
+  "remaining_flagged_unapproved": 110,
+  "policy": "flagged examples are excluded from training until explicitly approved (`review approve --ids-file f --reviewer NAME`)"
+}
