@@ -72,7 +72,13 @@ PYTHONPATH=. python3 -m cradelfactory train --device cpu --steps 50000 \
   `tests/test_phase4.py` prove both directions: patience 0 runs to `max_steps`
   even when val never improves; patience > 0 still early-stops as before.
   `--eval-every 500` gives 100 val evaluations + checkpoints over the run.
-- **Wall time**: ≈ 0.55 s/step ⇒ ≈ 7.7 h training + ≈ 0.3 h eval overhead.
+- **Wall time**: ≈ 0.55–0.65 s/step ⇒ ≈ 8–9 h of **active compute**. Important
+  environment fact learned on 2026-12-21: this sandbox **freezes between
+  turns** — the trainer receives no CPU while nothing is running, so wall-clock
+  hours do not equal training hours. The run is one continuous process
+  (metrics.jsonl steps are gap-free from 1); progress is fed by long in-turn
+  blocking waits. Rolling checkpoints keep only the last 3 sidecars, so each
+  checkpoint's `state.json` is appended to `evidence/phase4/val-curve.jsonl`.
 - **Overfitting pre-declaration**: 50,000 steps ≈ 196 epochs over 1,016 train
   records. Val loss is expected to bottom early and rise; the full
   `metrics.jsonl` curve and the honest `early_stopped`/`best_step` manifest

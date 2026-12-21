@@ -1,0 +1,3 @@
+{"step": 9000, "val_loss": 0.0484, "best_val_loss": 0.0484, "train_loss": 0.024}
+{"step": 9500, "val_loss": 0.0467, "best_val_loss": 0.0467, "train_loss": 0.005}
+{"step": 10000, "val_loss": 0.0422, "best_val_loss": 0.0422, "train_loss": 0.0029}
