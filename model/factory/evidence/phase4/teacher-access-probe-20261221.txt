@@ -1,0 +1,88 @@
+CRADEL teacher-access probe — 2026-12-21 (branch arena/160938f5-cradel @ fad780f)
+All commands executed from the repo root. Machine: 2 vCPU Xeon, 3.8 GB RAM, 20 GB volume, no GPU.
+
+=== P0. network allowlist probe (connect-test only, HEAD/exit codes) ===
+  https://github.com -> curl rc=0 http=200
+  https://codeload.github.com -> curl rc=0 http=301
+  https://pypi.org -> curl rc=0 http=200
+  https://huggingface.co -> curl rc=35 http=curl: (35) OpenSSL SSL_connect: SSL_ERROR_SYSCALL in connection to huggingface.co:443 
+000
+  https://hf.co -> curl rc=35 http=curl: (35) OpenSSL SSL_connect: SSL_ERROR_SYSCALL in connection to hf.co:443 
+000
+  https://api.openai.com -> curl rc=35 http=curl: (35) OpenSSL SSL_connect: SSL_ERROR_SYSCALL in connection to api.openai.com:443 
+000
+  https://api.together.xyz -> curl rc=35 http=curl: (35) OpenSSL SSL_connect: SSL_ERROR_SYSCALL in connection to api.together.xyz:443 
+000
+  https://api-inference.endpoints.huggingface.cloud -> curl rc=35 http=curl: (35) OpenSSL SSL_connect: SSL_ERROR_SYSCALL in connection to api-inference.endpoints.huggingface.cloud:443 
+000
+
+=== P1. directed step 1a: curl -LsSf https://hf.co/cli/install.sh | bash ===
+$ curl -LsSf https://hf.co/cli/install.sh -o /tmp/hf-install.sh
+curl: (35) OpenSSL SSL_connect: SSL_ERROR_SYSCALL in connection to hf.co:443 
+  rc=35 (installer NOT downloaded; NOT piped to bash)
+
+=== P2. directed step 1b: pip install -U huggingface_hub ===
+Name: huggingface_hub
+Version: 2.8.0
+-rwxr-xr-x 1 user user 221 Dec 21 06:38 /home/user/.local/bin/hf
+
+=== P3. directed step 2: hf download openai/gpt-oss-120b (standard format) ===
+$ ~/.local/bin/hf download openai/gpt-oss-120b --exclude 'original/*' 'metal/*' --local-dir ./gpt-oss-120b
+Retrying in 8s [Retry 5/5].
+'TLS/SSL connection has been closed (EOF) (_ssl.c:992)' thrown while requesting HEAD https://huggingface.co/openai/gpt-oss-120b/resolve/main/metal/%2A
+[1m[31mError: Local entry not found. TLS/SSL connection has been closed (EOF) (_ssl.c:992)[0m
+[90mHint: set HF_DEBUG=1 as environment variable for full traceback.[0m
+  (5 retries, TLS/SSL EOF on every request to huggingface.co; nothing downloaded)
+/dev/root        21G  9.7G   11G  49% /
+  gpt-oss-120b standard safetensors ~65 GB vs 20 GB volume total -> cannot fit even if network opened
+
+=== P4. configured registry models vs this hardware ===
+  teacher-a: Qwen/Qwen3-VL-30B-A3B-Instruct | download 60.0 GB | vram {'bf16': 68.0, '4bit_qloRA': 22.0} | precisions ['bf16', 'fp8']
+  teacher-b: openai/gpt-oss-120b | download 63.0 GB | vram {'mxfp4': 72.0, '4bit_qloRA': 80.0} | precisions ['mxfp4', 'bf16']
+  teacher-c: deepseek-ai/DeepSeek-VL2-Small | download 32.0 GB | vram {'bf16': 38.0, '4bit_qloRA': 12.0} | precisions ['bf16', 'fp8']
+  student: Qwen/Qwen3-VL-8B-Instruct | download 17.0 GB | vram {'bf16': 21.0, '4bit_qloRA': 9.0} | precisions ['bf16', 'fp8']
+  host RAM 3.8 GB -> no configured model can load; smallest download 17 GB
+
+=== P5. GitHub LFS alternative (Lagrange-Labs/deep-prove: TinyLlama-1.1B-Chat-v1.0, gpt2 Q8, gemma-3-270m-it) ===
+$ curl -X POST https://github.com/Lagrange-Labs/deep-prove.git/info/lfs/objects/batch (anonymous)
+{
+  "message": "Resource not accessible by integration",
+  "documentation_url": "https://support.github.com/contact",
+  "status": "403"
+  (same 403 with the configured GitHub integration token)
+$ curl codeload tarball (does it embed LFS blobs?)
+  tarball size: 10004541 bytes -> LFS content NOT embedded (pointers only)
+
+=== P6. non-LFS weights committed to GitHub (code search) ===
+  apple-aiml-research/ml-interactive-data-augmentation :: models/wiki_model.safetensors
+  jkobject/geneformer :: model.safetensors
+  wangyingdong/m3e-base :: model.safetensors
+  amazon-science/LC-PLM :: model.safetensors
+  intsig-textin/acge_text_embedding :: model.safetensors
+  jkobject/geneformer :: Geneformer-V1-10M/model.safetensors
+  SuleynanAuir/OMNI-Multimodal-Intelligent-OneRec-Based-System :: qwen/model.safetensors
+  jkobject/geneformer :: Geneformer-V2-104M/model.safetensors
+  checked candidates (contents API): owasp-dep-scan tiny-llama fixture = 4-byte stub 'GGUF';
+  OneRec qwen/model.safetensors = 59-byte stub 'please download the model from hugging face platform';
+  m3e-base/geneformer = LFS pointers or non-generative models; ChatGPTBook/ESP32 dirs = config+tokenizer only.
+
+=== P7. pypi-bundled generative LM weights ===
+ERROR: No matching distribution found for gpt-oss
+  (no generative-LM weight bundles exist on pypi; checked gpt-oss, textgenrnn, gpt-2-simple, chatterbot, minGPT, picoGPT, gpt4all)
+
+=== P8. user's connected Google Drive ===
+  search_files 'name contains gguf|safetensors|pytorch_model|weights' -> 0 files
+  search_files 'name contains .bin|model|ckpt|teacher' -> 0 files
+
+=== P9. directed step 3 verify/run packages ===
+Name: accelerate
+Version: 1.16.0
+  transformers 5.27.1 | tokenizers 0.23.3 | torch 2.16.0+cu132
+
+=== CONCLUSION ===
+Real teacher inference is impossible in this sandbox: every model host is TLS-blocked,
+no licensed model weights exist on the allowlisted hosts, and none of the configured
+registry models fits the 20 GB disk / 3.8 GB RAM / no-GPU machine. The >=50k-step run
+proceeds on SYNTHETIC-labelled data (explicitly labelled everywhere; never presented
+as teacher-generated). Use scripts/fetch_teacher_weights.sh on a networked machine.
+END OF PROBE — 2026-12-21

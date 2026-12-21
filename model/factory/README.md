@@ -50,6 +50,14 @@ timeouts, batch integrity). See **`PHASE3_REPORT.md`**, **`PHASE3_BLOCKERS.md`**
 **`GPU_TRAINING_REPORT.md`**, **`STUDENT_V0_1_EVALUATION.md`** (durable
 evidence in `evidence/phase3/`).
 
+Phase-4: the mandated >=50k-step run (`train --device cpu --steps 50000
+--patience 0`; `patience <= 0` disables early stopping so a step floor can
+never be cut short — `tests/test_phase4.py`) and the teacher-weight acquisition
+attempt. Teacher weights/data are **blocked in this sandbox** (exhaustive
+evidence in `evidence/phase4/`); see **`PHASE4_REPORT.md`**, the per-model HF
+procedure in **`TEACHER_WEIGHTS_SETUP.md`**, and the fail-closed fetcher
+**`scripts/fetch_teacher_weights.sh`**.
+
 GPU-day additions: `distill --approved-ids` (human review queue), `train --steps`
 (50-step pilot first), `merge --adapter/--out` (adapter → weights, compatibility
 gated). The exact ordered path is **`TRAINING_RUNBOOK.md`**; the executed offline

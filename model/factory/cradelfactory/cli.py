@@ -171,6 +171,12 @@ def cmd_train(args) -> int:
         cfg = cpu_student.CpuTrainConfig()
         cfg.max_steps = int(getattr(args, "steps", 0) or 600)
         cfg.eval_every = 50 if cfg.max_steps >= 100 else 10
+        ev = getattr(args, "eval_every", None)
+        if ev:
+            cfg.eval_every = int(ev)
+        pat = getattr(args, "patience", None)
+        if pat is not None:
+            cfg.patience = int(pat)   # 0 (or negative) = early stopping disabled
         over = getattr(args, "oversample", None)
         cfg.oversample_categories = tuple(s for s in (over or "").split(",") if s)
         manifest = cpu_student.run_training(
@@ -468,6 +474,8 @@ def main(argv=None) -> int:
                    help="'cpu' trains the from-scratch CPU student (Phase-3, honest labelling)")
     p.add_argument("--out", help="cpu run dir (default model/factory/out/train-cpu)")
     p.add_argument("--oversample", help="comma list of categories to oversample 3x in train (improvement loop)")
+    p.add_argument("--eval-every", type=int, default=None, help="eval+checkpoint interval in steps (default 50, or 10 for smoke runs)")
+    p.add_argument("--patience", type=int, default=None, help="evals without val improvement before early stop; 0 disables early stopping (required for >=50k-step runs)")
     p.add_argument("--resume", action="store_true")
     p.add_argument("--steps", type=int, default=2000,
                    help="training steps (use ~50 for a cost-measuring pilot run)")
