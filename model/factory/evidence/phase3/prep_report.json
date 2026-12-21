@@ -1,0 +1,23 @@
+{
+  "records": 1090,
+  "max_seq_len": 8192,
+  "length_method": "approximate-chars-4",
+  "max_observed_tokens": 657,
+  "mean_observed_tokens": 481.52844036697246,
+  "overlong": [],
+  "overlong_count": 0,
+  "label_check_failed": [],
+  "label_check_failed_count": 0,
+  "ok": true,
+  "dataset": "/home/user/CRADEL/model/factory/out/datasets/v1",
+  "batch_shape": {
+    "ok": true,
+    "records": 1090,
+    "batch_size": 2,
+    "max_seq_len": 8192,
+    "full_batches": 545,
+    "last_batch_records": 0,
+    "padding_policy": "dynamic-to-longest-in-batch, truncated at max_seq_len",
+    "label_policy": "system+user positions masked to -100; assistant span trained"
+  }
+}

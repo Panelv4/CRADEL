@@ -11,8 +11,8 @@ factory-check:      ## verify registry identifiers + resource report
 	$(PY) -m cradelfactory check
 factory-download:   ## download teacher + student weights (GPU box; resumable, verified)
 	$(PY) -m cradelfactory download
-factory-dataset:    ## teacher knowledge generation -> validated examples
-	$(PY) -m cradelfactory dataset
+factory-dataset:    ## teacher knowledge generation -> validated examples (canonical recipe)
+	$(PY) -m cradelfactory dataset --teachers mock --target 1200 --seed 1337 --min-quality 0.6
 factory-teachers:   ## one-shot teacher orchestration demo (mocked offline)
 	$(PY) -m cradelfactory teachers
 factory-prep:       ## preprocessing verification (seq-len, label masking, tokenizer compat)

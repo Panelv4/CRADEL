@@ -1,0 +1,15 @@
+{
+  "harness": "mock (SYNTHETIC \u2014 teacher-quality evidence requires real teachers)",
+  "real_teacher_pilot_status": "BLOCKED \u2014 see teacher-pilot-real-BLOCKED.json",
+  "n_scenarios": 40,
+  "structural_valid_actions": 40,
+  "invalid_or_none": 0,
+  "duplicate_actions": 0,
+  "flagged_for_review": 0,
+  "latency_mean_s": 0.0001,
+  "latency_p95_s": 0.0003,
+  "total_s": 0.01,
+  "inference_cost_usd": 0.0,
+  "cost_note": "local mock \u2014 $0 by construction",
+  "generated_at": "2026-12-21T05:29:54Z"
+}

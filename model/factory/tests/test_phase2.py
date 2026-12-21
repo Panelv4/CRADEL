@@ -14,6 +14,7 @@ fail-closed behaviour, and regression tests for issues discovered in Phase 2:
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import shutil
@@ -392,10 +393,51 @@ class TestExportValidation(unittest.TestCase):
 
 class TestRealTeacherFailClosed(unittest.TestCase):
     def test_real_pool_never_silently_substitutes_mocks(self):
-        # without the GPU stack, `--teachers real` must hard-fail (exit 2)
-        with self.assertRaises(SystemExit) as cm:
-            cli._pool_real()
-        self.assertEqual(cm.exception.code, 2)
+        # invariant in BOTH environment states: `--teachers real` either
+        # hard-fails without the training stack (exit 2) or returns REAL
+        # transformers-backed teachers - it NEVER returns mock teachers.
+        import importlib
+        saved = {m: sys.modules.get(m) for m in ("torch", "transformers")}
+        try:
+            sys.modules["torch"] = None        # force ImportError on `import torch`
+            sys.modules["transformers"] = None
+            with self.assertRaises(SystemExit) as cm:
+                cli._pool_real()
+            self.assertEqual(cm.exception.code, 2)
+        finally:
+            for m, mod in saved.items():
+                if mod is None:
+                    sys.modules.pop(m, None)
+                else:
+                    sys.modules[m] = mod
+        try:
+            importlib.import_module("torch")
+            importlib.import_module("transformers")
+            pool = cli._pool_real()            # stack present -> REAL teachers only
+            for t in pool.teachers:
+                self.assertEqual(t.backend, "transformers")
+                self.assertNotEqual(type(t).__name__, "MockTeacher")
+        except ImportError:
+            pass                               # no stack -> exit-2 path above is the proof
+class TestCanonicalRecipeDefaults(unittest.TestCase):
+    """Regression (Phase-3 ground truth): bare `dataset` invocations (smoke,
+    make factory-dataset, empty-Namespace callers) must reproduce the canonical
+    recipe — smoke previously rebuilt out/dataset at implicit defaults (1000 /
+    min_quality 0.0), silently diverging from documented evidence."""
+
+    def test_bare_invocation_reproduces_canonical_recipe(self):
+        out = OUT / "defaults"
+        if out.exists():
+            shutil.rmtree(out)
+        rc = cli.cmd_dataset(argparse.Namespace(teachers="mock", out=str(out)))
+        self.assertEqual(rc, 0)
+        s = json.loads((out / "generation_summary.json").read_text())
+        self.assertEqual(s["catalog"]["target"], 1200)
+        self.assertEqual(s["catalog"]["seed"], 1337)
+        self.assertEqual(s["min_quality"], 0.6)
+        self.assertEqual(s["generated"], 1200)
+        self.assertEqual(s["needs_review"], 110)   # 108 safety + 2 base flags
+        self.assertEqual(s["rejected"], 0)
 
 
 if __name__ == "__main__":
