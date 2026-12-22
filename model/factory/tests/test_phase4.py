@@ -12,6 +12,7 @@ Run:  PYTHONPATH=model/factory python3 -m unittest discover -s tests -t .
 """
 from __future__ import annotations
 
+import json
 import shutil
 import sys
 import unittest
@@ -23,7 +24,7 @@ sys.path.insert(0, str(FACTORY_ROOT))
 sys.path.insert(0, str(FACTORY_ROOT / "tests"))
 
 from cradelfactory import cpu_student  # noqa: E402
-from cradelfactory import cli  # noqa: E402
+from cradelfactory import cli, export  # noqa: E402
 from test_phase3 import _tiny_dataset  # noqa: E402
 
 OUT = FACTORY_ROOT / "out" / "test-phase4"
@@ -76,6 +77,43 @@ class TestStepFloorGuards(unittest.TestCase):
             self.assertIn("SYNTHETIC", labels["data"])
             self.assertIn("FROM SCRATCH", labels["model"])
             self.assertIn("synthetic", labels["eval_basis"])
+
+
+class TestExportIdentityHonesty(unittest.TestCase):
+    """Exported bundle identity fields must describe the ACTUAL weights, never
+    silently claim the registry student's identity (issue found 2026-12-21)."""
+
+    def test_manifest_identity_wins_over_registry(self):
+        d = OUT / "export-identity"
+        if d.exists():
+            shutil.rmtree(d)
+        tm = {"honest_labels": {"model": "GPT-2-architecture 6L/256d (5,391,872 params) "
+                                        "trained FROM SCRATCH on CPU"}}
+        res = export.export_bundle(d, version="0.0.1-test", train_manifest=tm,
+                                   weights_dir=None)
+        vi = res["version_info"]
+        self.assertEqual(vi["identity_status"], "verified-from-training-manifest")
+        self.assertIn("FROM SCRATCH", vi["architecture"])
+        self.assertNotIn("Qwen3-VL 8B", vi["architecture"])
+        self.assertEqual(vi["base_model"], "none — trained from scratch")
+        self.assertIn("registry_target", vi)
+        card = (Path(res["bundle"]) / "MODEL_CARD.md").read_text()
+        self.assertIn("FROM SCRATCH", card)
+        self.assertIn("NOT the registry student", card)
+        cfg = json.loads((Path(res["bundle"]) / "model_config.json").read_text())
+        self.assertNotEqual(cfg["model_type"], "qwen3_vl_for_causal_lm")
+        self.assertFalse(cfg["multimodal"]["image"])
+
+    def test_no_manifest_is_marked_unverified_not_qwen(self):
+        d = OUT / "export-identity2"
+        if d.exists():
+            shutil.rmtree(d)
+        res = export.export_bundle(d, version="0.0.2-test")
+        vi = res["version_info"]
+        self.assertEqual(vi["identity_status"], "REGISTRY-TARGET-DESCRIPTION-UNVERIFIED")
+        card = (Path(res["bundle"]) / "MODEL_CARD.md").read_text()
+        self.assertIn("Identity caution", card)
+        self.assertIn("NOT verified", card)
 
 
 class TestCliWiring(unittest.TestCase):

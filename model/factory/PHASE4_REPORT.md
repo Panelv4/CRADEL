@@ -18,7 +18,7 @@ Branch `arena/160938f5-cradel` @ `fad780f`. Follows the merged Phase 3
 | HF CLI installed (pypi route) | **DONE** — `huggingface_hub 2.8.0`, `hf` binary verified |
 | Teacher weights downloaded | **BLOCKED** — see below; exhaustive evidence in `evidence/phase4/` |
 | Teacher-generated training data | **BLOCKED** — physically impossible in this sandbox |
-| ≥50,000-step CPU training run | **RUNNING** — `out/phase4/train-v02-50k`, `--patience 0`, resumable; step-floor mechanics covered by regression tests |
+| ≥50,000-step CPU training run | **COMPLETE** — `steps_run: 50000`, `early_stopped: false` (manifest: `evidence/phase4/train-v02-50k-manifest.json`) |
 | Data label honesty | **DONE** — every artifact keeps `SYNTHETIC` labels; no artifact claims teacher provenance |
 
 ## Why teacher data is blocked (all routes executed, not assumed)
@@ -85,8 +85,55 @@ PYTHONPATH=. python3 -m cradelfactory train --device cpu --steps 50000 \
   fields will be reported at completion, with no attempt to hide regression.
   The untouched test set is evaluated once at the end.
 
-Final `train_manifest.json`, evaluation report, and bundle export land in a
-follow-up commit when the run completes; do not merge before that.
+Final `train_manifest.json` (`steps_run: 50000`, `early_stopped: false`),
+evaluation report, and the v0.2.0 bundle export (SHA256SUMS verified) are in
+this PR — see §Results. Validation: **116/116 tests** + smokes green.
+
+## Results (2026-12-21/22, run completed)
+
+The mandated floor was met exactly: **50,000 optimizer steps, `early_stopped:
+false`**, no early-stop path ever triggered. Runtime: median 0.605 s/step
+(≈ 8.4 h of actual compute, delivered across sandbox sessions; wall clock was
+longer because the environment freezes when idle). Full honest curve:
+`evidence/phase4/val-curve.jsonl` (every 500-step eval).
+
+### Overfitting — measured and reported honestly (as pre-declared)
+
+- train loss: 0.0000 from ~step 15k (complete memorization of 1,016 records)
+- val loss: **best 0.0422 @ step 10,000**, then monotone drift to 0.0834 by
+  step 50,000 (~2× worse than the best)
+- limitation: rolling checkpoint retention (3 sidecars) discarded the step-10k
+  weights, so the best-val checkpoint cannot be test-evaluated — only the
+  mandated 50k-floor weights were evaluated.
+
+### Test-set evaluation (untouched until one final evaluation)
+
+| model | steps | test exact-match [95% CI] | action acc | json valid | safety violations |
+|---|---|---|---|---|---|
+| v0.1 (Phase 3) | 600 | 0.7353 [0.5688, 0.854] | 1.0 | 1.0 | 0 |
+| **v0.2 (this run)** | **50,000** | **0.7353 [0.5688, 0.854]** | **1.0** | **1.0** | **0** |
+| baseline random-init | 0 | 0.0 | 0.0 | 0.0 | 0 |
+
+By-category test (both runs identical): error_detection 1.0, programming 1.0,
+planning_decision 0.357 (n=14). Val: 50k model reaches 1.0 exact-match (vs
+0.475 at 600 steps) — i.e. **83× more steps bought perfect memorization and
+zero measurable generalization gain** on this SYNTHETIC benchmark. Conclusion:
+step count is not the binding constraint; **teacher-generated data is** — which
+is exactly the requirement this sandbox cannot meet (see §"Why teacher data is
+blocked").
+
+### Identity-integrity fix (found while exporting)
+
+The Phase-2 export template stamped the REGISTRY student's identity
+("Qwen3-VL 8B", `qwen3_vl_for_causal_lm`, vision-enabled) onto exported
+bundles regardless of the actual weights — a misrepresentation present in the
+v0.1.0 bundle too. Fixed: bundle identity fields now derive from the training
+manifest's honest labels ("verified-from-training-manifest"), registry fields
+are demoted to `registry_target`, and manifest-less exports are explicitly
+marked `REGISTRY-TARGET-DESCRIPTION-UNVERIFIED`. Regression tests:
+`tests/test_phase4.py::TestExportIdentityHonesty`. The v0.2.0 bundle
+(`out/CRADEL-INTELLIGENCE/0.2.0/`, SHA256SUMS verified) carries the true
+identity: GPT-2-architecture 6L/256d, 5,391,872 params, from scratch, CPU.
 
 ## Files in this PR
 
@@ -98,7 +145,9 @@ follow-up commit when the run completes; do not merge before that.
   hardware-format selection, blocked-route evidence.
 - `scripts/fetch_teacher_weights.sh` — fail-closed fetcher (disk precheck,
   format selection, SHA-256 provenance manifest) for a networked machine.
-- `evidence/phase4/teacher-access-probe-20261221.txt` — verbatim probe transcript.
+- `evidence/phase4/` — verbatim probe transcript, full val curve
+  (9,000–50,000), final `train_manifest.json`, evaluation report, bundle
+  VERSION.json.
 - `PHASE4_REPORT.md` — this file.
 
 Do not merge if validation fails.
