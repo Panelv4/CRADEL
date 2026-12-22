@@ -51,7 +51,8 @@ class CpuTrainConfig:
     warmup_steps: int = 20
     max_steps: int = 600
     eval_every: int = 50
-    patience: int = 6          # evals without improvement before early stop
+    patience: int = 6          # evals without improvement before early stop;
+                               # <= 0 DISABLES early stopping (e.g. mission-minimum runs)
     grad_clip: float = 1.0
     seed: int = 1337
     max_new_tokens: int = 96
@@ -300,9 +301,9 @@ def run_training(out_dir: Path, data_dir: Path, cfg: CpuTrainConfig | None = Non
                                         "seed": cfg.seed, "model": MODEL_NAME})
                 torch.save({"model": model.state_dict(), "optimizer": opt.state_dict(),
                             "step": step}, side / "tensors.pt")
-                if bad_evals >= cfg.patience:
+                if cfg.patience > 0 and bad_evals >= cfg.patience:
                     break
-        if bad_evals >= cfg.patience:
+        if cfg.patience > 0 and bad_evals >= cfg.patience:
             break
 
     weights_dir = out_dir / "weights"

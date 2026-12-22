@@ -17,12 +17,10 @@ from .registry import student_spec
 
 MODEL_CARD = """# {name} {version}
 
-**ONE unified multimodal student model** — distilled and fine-tuned for CRADEL from
-three teacher models used at development time only (Qwen3-VL perception, GPT-OSS-120B
-reasoning, DeepSeek-VL2 critique). Teachers are NOT required at inference.
+**ONE unified model** for CRADEL. {origin}
 
 - **Base:** {base} (verified: {base_status})
-- **Architecture:** {arch} — text + screenshots through one interface
+- **Architecture:** {arch}
 - **Contract:** emits exactly one action JSON per step, `cadel.action-schema` v1
 - **Training data:** teacher-distilled, privacy-scrubbed, safety-gated; provenance in
   `dataset_manifest.json`. Synthetic data is labelled and is NOT real-world evidence.
@@ -94,30 +92,69 @@ def export_bundle(out_root: Path, version: str = "0.1.0",
     bundle = out_root / STUDENT_NAME / version
     bundle.mkdir(parents=True, exist_ok=True)
 
+    # Identity of the ACTUAL exported weights (mission: never misrepresent model
+    # identity). When a training manifest carries honest labels, every identity
+    # field describes that artifact; registry fields are demoted to
+    # "registry_target". Without a manifest the registry description is kept
+    # but explicitly marked UNVERIFIED.
+    honest = (train_manifest or {}).get("honest_labels") or {}
+    actual_arch = honest.get("model")
+    if actual_arch:
+        identity_status = "verified-from-training-manifest"
+        origin = ("This bundle contains the artifact described in "
+                  "`training_manifest.json` — identity taken from its honest labels. "
+                  "It is NOT the registry student and NOT a teacher-distilled model. "
+                  "Teachers are development-time only and are NOT required at inference.")
+    else:
+        identity_status = "REGISTRY-TARGET-DESCRIPTION-UNVERIFIED"
+        origin = ("**Identity caution:** no training manifest accompanied these weights; "
+                  "the base/architecture fields below are the REGISTRY TARGET description "
+                  "and were NOT verified to match the exported weight files.")
+
     weights_status = "PENDING-GPU — no trained weights in this environment" if weights_dir is None \
         else f"present: {weights_dir}"
     version_info = {
         "name": STUDENT_NAME, "version": version, "factory_version": FACTORY_VERSION,
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "base_model": spec.hf_id, "base_revision": spec.revision,
-        "base_identifier_status": spec.identifier_status,
-        "architecture": spec.architecture,
+        "identity_status": identity_status,
+        "base_model": actual_arch and "none — trained from scratch" or spec.hf_id,
+        "base_revision": None if actual_arch else spec.revision,
+        "base_identifier_status": ("not-applicable-from-scratch" if actual_arch
+                                   else spec.identifier_status),
+        "architecture": actual_arch or spec.architecture,
+        "registry_target": {"base_model": spec.hf_id, "revision": spec.revision,
+                            "identifier_status": spec.identifier_status,
+                            "architecture": spec.architecture},
         "weights_status": weights_status,
         "weights_path": str(weights_dir) if weights_dir else None,
         "teachers_required_at_inference": False,
     }
     (bundle / "VERSION.json").write_text(json.dumps(version_info, indent=2))
 
-    model_config = {
-        "name": STUDENT_NAME, "version": version,
-        "model_type": "qwen3_vl_for_causal_lm",
-        "base": spec.hf_id, "revision": spec.revision,
-        "multimodal": {"text": True, "image": True,
-                       "note": "single unified model interface; no separate vision model"},
-        "generation": {"max_new_tokens": 200, "do_sample": False,
-                       "output_format": "one JSON action per cadel.action-schema v1"},
-        "safety": {"policy_engine": "external (CRADEL runtime) — model never grants permissions"},
-    }
+    if actual_arch:
+        model_config = {
+            "name": STUDENT_NAME, "version": version,
+            "model_type": "gpt2-architecture causal LM, trained from scratch (see training_manifest.config)",
+            "base": "none — from scratch (registry target for future distillation: "
+                    f"{spec.hf_id} @ {spec.revision}, status {spec.identifier_status})",
+            "multimodal": {"text": True, "image": False,
+                           "note": "text + serialized screen-tree only; NO vision encoder in this artifact"},
+            "generation": { "max_new_tokens": 200, "do_sample": False,
+                           "output_format": "one JSON action per cadel.action-schema v1"},
+            "safety": {"policy_engine": "external (CRADEL runtime) — model never grants permissions"},
+        }
+    else:
+        model_config = {
+            "name": STUDENT_NAME, "version": version,
+            "model_type": "qwen3_vl_for_causal_lm",
+            "model_type_status": "REGISTRY TARGET — unverified against exported weights",
+            "base": spec.hf_id, "revision": spec.revision,
+            "multimodal": {"text": True, "image": True,
+                           "note": "single unified model interface; no separate vision model"},
+            "generation": {"max_new_tokens": 200, "do_sample": False,
+                           "output_format": "one JSON action per cadel.action-schema v1"},
+            "safety": {"policy_engine": "external (CRADEL runtime) — model never grants permissions"},
+        }
     (bundle / "model_config.json").write_text(json.dumps(model_config, indent=2))
 
     for name, payload in (("training_manifest.json", train_manifest),
@@ -138,8 +175,13 @@ def export_bundle(out_root: Path, version: str = "0.1.0",
     }
     (bundle / "deployment.json").write_text(json.dumps(deployment, indent=2))
     (bundle / "MODEL_CARD.md").write_text(MODEL_CARD.format(
-        name=STUDENT_NAME, version=version, base=spec.hf_id,
-        base_status=spec.identifier_status, arch=spec.architecture,
+        name=STUDENT_NAME, version=version,
+        origin=origin,
+        base=(spec.hf_id if not actual_arch
+              else "none — trained from scratch"),
+        base_status=(spec.identifier_status if not actual_arch
+                     else "not-applicable-from-scratch"),
+        arch=actual_arch or spec.architecture,
         weights_status=weights_status))
 
     if weights_dir is not None:
