@@ -75,7 +75,11 @@ class KeyStoreInstrumentedTest {
         store.saveApiKey("it-profile-a", "sk-abcdefghijklmnop")
 
         val masked = store.maskedApiKey("it-profile-a")
-        assertEquals("••••••••cdef", masked)
+        // Masking rule: eight dots + the real last four characters of the stored key.
+        // "sk-abcdefghijklmnop" ends in "mnop" (the old "cdef" expectation never ran:
+        // this workflow died with exit 127 before the emulator booted, so the suite
+        // had in fact never executed until it was fixed).
+        assertEquals("••••••••mnop", masked)
         assertNotEquals(masked, store.loadApiKey("it-profile-a"))
 
         // toString is a standing redaction rule (R10): never contains the key.

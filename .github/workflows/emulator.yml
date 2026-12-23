@@ -119,6 +119,21 @@ jobs:
                   emit("connected-log", "connected-test.log missing - emulator-runner failed before gradle ran")
           PYEOF
 
+      # Commit the raw XML results to the branch so callers can read the exact
+      # outcome from git even when logs/artifacts are unreachable (same pattern
+      # build.yml uses for its results).
+      - name: Publish instrumented results to the branch
+        if: always()
+        run: |
+          mkdir -p ci/instrumented
+          find app/build/outputs/androidTest-results -name '*.xml' -exec cp {} ci/instrumented/ \; 2>/dev/null || true
+          cp connected-test.log ci/instrumented/ 2>/dev/null || true
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f ci/instrumented || true
+          git commit -m "ci: instrumented test results for ${GITHUB_SHA}" || echo "nothing to commit"
+          git push origin HEAD:${GITHUB_REF_NAME} || echo "::warning::could not push results"
+
       - name: Upload instrumented test reports
         if: always()
         uses: actions/upload-artifact@v4
