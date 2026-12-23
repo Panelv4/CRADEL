@@ -285,11 +285,13 @@ object PromptBuilder {
     private val CLOCK_LABEL = Regex(""""\d{1,2}:\d{2}(?:\s?[APap][Mm])?"""")
 
     /**
-     * Prompt-only view of the tree: no bounds or indentation, no unlabelled static
-     * nodes or clocks. Over budget, static text goes first (oldest first) so the
-     * controls survive. Policy and verification still see the full tree.
+     * Prompt-only view of an over-budget tree (one that fits is sent as is): no bounds
+     * or indentation, no unlabelled static nodes or clocks. If still too long, static
+     * text goes first (oldest first) so the controls survive. Policy and verification
+     * always see the full tree.
      */
     fun compactTree(tree: String, maxChars: Int = MAX_SCREEN_CHARS): String {
+        if (tree.length <= maxChars) return tree
         val lines = tree.lines().mapNotNull { raw ->
             val line = BOUNDS.replace(raw.trim(), "")
             val interactive = FLAGS.containsMatchIn(line)
@@ -301,10 +303,14 @@ object PromptBuilder {
             }
         }
         if (lines.isEmpty()) return tree
-        var excess = lines.sumOf { it.first.length + 1 } - maxChars
-        return lines.filter { (line, interactive) ->
-            (interactive || excess <= 0).also { kept -> if (!kept) excess -= line.length + 1 }
-        }.joinToString("\n") { it.first }
+        val size = lines.sumOf { it.first.length + 1 }
+        if (size <= maxChars) return lines.joinToString("\n") { it.first }
+        val marker = "... [truncated]"
+        var excess = size + marker.length - maxChars
+        val kept = lines.filter { (line, interactive) ->
+            (interactive || excess <= 0).also { keep -> if (!keep) excess -= line.length + 1 }
+        }
+        return (kept.map { it.first } + marker).joinToString("\n")
     }
 
     private val BOUNDS = Regex(""" ?\[-?\d+,-?\d+]\[-?\d+,-?\d+]""")
