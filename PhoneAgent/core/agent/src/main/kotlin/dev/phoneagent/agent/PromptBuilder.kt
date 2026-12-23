@@ -183,11 +183,16 @@ object PromptBuilder {
         // carries layout) and non-interactive lines (the marks table covers the tappable
         // ones). Falls back to the full tree when nothing looks interactive.
         val screenCap = minOf(screenBudgetChars, MAX_SCREEN_CHARS)
-        val treeSection = TokenBudget.truncateToChars(
-            if (observation.hasImage) compactVisionTree(treeSource)
-            else compactTree(treeSource, screenCap),
-            screenCap
-        )
+        val (compacted, budgetTrimmed) = if (observation.hasImage) {
+            compactVisionTree(treeSource) to false
+        } else {
+            compactTreeChecked(treeSource, screenCap)
+        }
+        // Budget-based trimming must stay disclosed to the model (invariant: truncation
+        // is disclosed — regression: compactTree can drop lines silently). Noise-dropping
+        // in the compact view is by design and is never reported as truncation.
+        val disclosed = if (budgetTrimmed) compacted + "\n... [truncated]" else compacted
+        val treeSection = TokenBudget.truncateToChars(disclosed, screenCap)
 
         val historySection = if (history.isEmpty()) {
             "(this is the first step)"
@@ -289,7 +294,15 @@ object PromptBuilder {
      * nodes or clocks. Over budget, static text goes first (oldest first) so the
      * controls survive. Policy and verification still see the full tree.
      */
-    fun compactTree(tree: String, maxChars: Int = MAX_SCREEN_CHARS): String {
+    fun compactTree(tree: String, maxChars: Int = MAX_SCREEN_CHARS): String =
+        compactTreeChecked(tree, maxChars).first
+
+    /**
+     * Compact view plus whether the BUDGET dropped lines. Noise-dropping (unlabelled
+     * statics, clocks, bounds, resource ids) is by design and never counts as
+     * truncation; only budget-based drops must be disclosed to the model.
+     */
+    fun compactTreeChecked(tree: String, maxChars: Int = MAX_SCREEN_CHARS): Pair<String, Boolean> {
         val lines = tree.lines().mapNotNull { raw ->
             val line = BOUNDS.replace(raw.trim(), "")
             val interactive = FLAGS.containsMatchIn(line)
@@ -300,11 +313,18 @@ object PromptBuilder {
                 else -> line to interactive
             }
         }
-        if (lines.isEmpty()) return tree
+        if (lines.isEmpty()) return tree to false
         var excess = lines.sumOf { it.first.length + 1 } - maxChars
-        return lines.filter { (line, interactive) ->
-            (interactive || excess <= 0).also { kept -> if (!kept) excess -= line.length + 1 }
-        }.joinToString("\n") { it.first }
+        var droppedForBudget = false
+        val kept = lines.filter { (line, interactive) ->
+            val keep = interactive || excess <= 0
+            if (!keep) {
+                excess -= line.length + 1
+                droppedForBudget = true
+            }
+            keep
+        }
+        return kept.joinToString("\n") { it.first } to droppedForBudget
     }
 
     private val BOUNDS = Regex(""" ?\[-?\d+,-?\d+]\[-?\d+,-?\d+]""")

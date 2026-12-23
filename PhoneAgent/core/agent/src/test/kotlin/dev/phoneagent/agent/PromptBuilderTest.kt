@@ -138,10 +138,16 @@ class PromptBuilderTest {
     }
 
     @Test
-    fun `text prompts keep bounds and every line`() {
+    fun `text prompts keep node ids and labels but drop bounds`() {
         val prompt = PromptBuilder.userPrompt("tap ok", obs(image = false))
-        assertTrue(prompt.user.contains("[10,10]"))
-        assertTrue(prompt.user.contains("n2 TextView"))
+        // 91ae6d8 made the compact tree the text-prompt view too: bounds are stripped
+        // (actions address nodes by id) while ids, labels and flags survive. The full
+        // tree with bounds remains available to policy and verification.
+        assertFalse("bounds are resolved by node id, not coordinates", prompt.user.contains("[10,10]"))
+        assertTrue(prompt.user.contains("n1 Switch"))
+        assertTrue(prompt.user.contains("Wi-Fi"))
+        assertTrue("labelled static line is kept", prompt.user.contains("n2 TextView"))
+        assertTrue(prompt.user.contains("n3 Button"))
     }
 
     @Test
