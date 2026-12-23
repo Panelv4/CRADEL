@@ -86,9 +86,25 @@ jobs:
                       name = f"{case.get('classname')}.{case.get('name')}"
                       text = (bad.get("message") or (bad.text or "")).strip()
                       failures.append(f"{name}: {text[:400]}")
+          # Per-class summary (positive evidence of what actually ran).
+          for xml_file in results:
+              try:
+                  root = ET.parse(xml_file).getroot()
+              except Exception:
+                  continue
+              for suite in ([root] if root.tag == "testsuite" else root.iter("testsuite")):
+                  emit("instrumented-suite-summary",
+                       f"{suite.get('name')}: tests={suite.get('tests')} failures={suite.get('failures')} errors={suite.get('errors')} skipped={suite.get('skipped')}")
+          for xml_file in results:
+              try:
+                  root = ET.parse(xml_file).getroot()
+              except Exception:
+                  continue
+              for case in root.iter("testcase"):
+                  emit("instrumented-test-case", f"{case.get('classname')}.{case.get('name')}")
           if failures:
               for f in failures[:20]:
-                  emit("instrumented-test-failure", f)
+                  emit("instrumented-test-failure", f[:1200])
           else:
               # 2) no XML failures: the failure was before/during the run — surface
               # the tail of the captured gradle log instead.
