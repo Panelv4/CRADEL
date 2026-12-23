@@ -22,8 +22,9 @@ class AuditLogInstrumentedTest {
     private val context: Context
         get() = ApplicationProvider.getApplicationContext()
 
-    private fun entry(runId: String, step: Int = 1) = AuditLog.Entry(
-        timestamp = 1_700_000_000_000 + step,
+    private fun entry(runId: String, step: Int = 1, timestampMs: Long = 1_700_000_000_000 + step) =
+        AuditLog.Entry(
+        timestamp = timestampMs,
         runId = runId,
         step = step,
         packageName = "com.android.settings",
@@ -82,7 +83,11 @@ class AuditLogInstrumentedTest {
     @Test
     fun retentionPruneKeepsTodaysFile() = runBlocking {
         val log = AuditLog(context)
-        log.append(entry("it-run-keep", step = 1))
+        // The "keep" entry must really be from TODAY: audit files are named from the
+        // entry's own timestamp, and retention correctly deletes files whose entries
+        // are years old (the previous fixed 2023 timestamp was legitimately pruned —
+        // the app was right, the test premise was wrong).
+        log.append(entry("it-run-keep", step = 1, timestampMs = System.currentTimeMillis()))
 
         val deleted = log.pruneRetention(nowMs = System.currentTimeMillis())
         assertTrue("today's file is never age-pruned: $deleted", deleted.isEmpty())
