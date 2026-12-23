@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='UTF-8' ?>
-<testsuite name="dev.phoneagent.data.AuditLogInstrumentedTest" tests="11" failures="1" errors="0" skipped="0" time="1.054" timestamp="2026-12-23T19:17:19" hostname="localhost">
+<testsuite name="dev.phoneagent.data.AuditLogInstrumentedTest" tests="11" failures="0" errors="0" skipped="0" time="0.982" timestamp="2026-12-23T19:25:12" hostname="localhost">
   <properties>
     <property name="device" value="emulator-5554 - 11" />
     <property name="flavor" value="" />
@@ -7,28 +7,13 @@
   </properties>
   <testcase name="exportTextCarriesEveryLineAndIsPlainText" classname="dev.phoneagent.data.AuditLogInstrumentedTest" time="0.01" />
   <testcase name="appendThenReadBackTheExactEntry" classname="dev.phoneagent.data.AuditLogInstrumentedTest" time="0.001" />
-  <testcase name="retentionPruneKeepsTodaysFile" classname="dev.phoneagent.data.AuditLogInstrumentedTest" time="0.003">
-    <failure>java.lang.AssertionError: today's file is never age-pruned: [audit-2023-11-14.jsonl]
-at org.junit.Assert.fail(Assert.java:89)
-at org.junit.Assert.assertTrue(Assert.java:42)
-at dev.phoneagent.data.AuditLogInstrumentedTest$retentionPruneKeepsTodaysFile$1.invokeSuspend(AuditLogInstrumentedTest.kt:88)
-at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:33)
-at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:104)
-at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:277)
-at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
-at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
-at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
-at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:48)
-at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
-at dev.phoneagent.data.AuditLogInstrumentedTest.retentionPruneKeepsTodaysFile(AuditLogInstrumentedTest.kt:83)
-</failure>
-  </testcase>
-  <testcase name="perProfileIsolation" classname="dev.phoneagent.data.KeyStoreInstrumentedTest" time="0.032" />
-  <testcase name="roundTripSaveLoadClear" classname="dev.phoneagent.data.KeyStoreInstrumentedTest" time="0.026" />
-  <testcase name="maskedKeyNeverLeaksTheSecret" classname="dev.phoneagent.data.KeyStoreInstrumentedTest" time="0.025" />
-  <testcase name="busRoundTrip_deliversOnRealAndroid" classname="dev.phoneagent.hands.HandsOverlayInstrumentedTest" time="0.004" />
-  <testcase name="noPerformedAction_rendersAbsolutelyNothing" classname="dev.phoneagent.hands.HandsOverlayInstrumentedTest" time="0.078" />
-  <testcase name="idleEvent_clearsTheHands" classname="dev.phoneagent.hands.HandsOverlayInstrumentedTest" time="0.089" />
-  <testcase name="realTap_rendersHandsAtTheRealCoordinate" classname="dev.phoneagent.hands.HandsOverlayInstrumentedTest" time="0.001" />
+  <testcase name="retentionPruneKeepsTodaysFile" classname="dev.phoneagent.data.AuditLogInstrumentedTest" time="0.001" />
+  <testcase name="perProfileIsolation" classname="dev.phoneagent.data.KeyStoreInstrumentedTest" time="0.022" />
+  <testcase name="roundTripSaveLoadClear" classname="dev.phoneagent.data.KeyStoreInstrumentedTest" time="0.024" />
+  <testcase name="maskedKeyNeverLeaksTheSecret" classname="dev.phoneagent.data.KeyStoreInstrumentedTest" time="0.028" />
+  <testcase name="busRoundTrip_deliversOnRealAndroid" classname="dev.phoneagent.hands.HandsOverlayInstrumentedTest" time="0.001" />
+  <testcase name="noPerformedAction_rendersAbsolutelyNothing" classname="dev.phoneagent.hands.HandsOverlayInstrumentedTest" time="0.052" />
+  <testcase name="idleEvent_clearsTheHands" classname="dev.phoneagent.hands.HandsOverlayInstrumentedTest" time="0.05" />
+  <testcase name="realTap_rendersHandsAtTheRealCoordinate" classname="dev.phoneagent.hands.HandsOverlayInstrumentedTest" time="0.002" />
   <testcase name="cameraPermissionIsDeclaredInInstalledPackage" classname="dev.phoneagent.ui.CameraPermissionInstrumentedTest" time="0.001" />
 </testsuite>
