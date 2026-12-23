@@ -3,8 +3,15 @@ package dev.phoneagent.policy
 import dev.phoneagent.actions.Action
 import dev.phoneagent.agent.Observation
 import dev.phoneagent.service.GuardedActionRunner
+import dev.phoneagent.tools.NativeTool
+import dev.phoneagent.tools.ToolCodes
+import dev.phoneagent.tools.ToolRegistry
+import dev.phoneagent.tools.ToolResult
+import dev.phoneagent.tools.ToolRouter
+import dev.phoneagent.tools.ToolSpec
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -312,4 +319,157 @@ class GuardedActionRunnerTest {
         assertEquals("stale-screen", runner.lastPolicyDecision())
     }
 
+    // ---------------------------------------------------- Tier-1 tool layer
+
+    private class StubTool(
+        override val spec: ToolSpec,
+        private val preflightResult: ToolResult? = null,
+        private val result: ToolResult = ToolResult.Success(summary = "ok"),
+    ) : NativeTool {
+        var invoked = false
+        override suspend fun preflight(args: Map<String, Any?>): ToolResult? = preflightResult
+        override suspend fun invoke(args: Map<String, Any?>): ToolResult {
+            invoked = true
+            return result
+        }
+    }
+
+    private fun toolRunner(
+        gate: PolicyGate,
+        tool: NativeTool,
+        executed: MutableList<Action> = mutableListOf(),
+        observation: Observation? = obs(),
+    ): GuardedActionRunner {
+        val registry = ToolRegistry().register(tool)
+        val router = ToolRouter(registry, tier3 = { a -> executed.add(a); "tier3 ${a.name}" })
+        return GuardedActionRunner(
+            gate = gate,
+            approvals = ApprovalHandler.AllowAll,
+            execute = { action -> executed.add(action); "executed ${action.name}" },
+            currentObservation = { observation },
+            taskId = { "test-task" },
+            stopRequested = { stopFlag },
+            tools = router,
+        )
+    }
+
+    @Test
+    fun `tool preflight failure short-circuits before policy and approval`() = runTest {
+        var gateCalled = false
+        val gate = object : PolicyGate {
+            override fun checkScreen(observation: Observation) = ScreenDecision.Allow
+            override fun checkAction(action: Action, observation: Observation): ActionDecision {
+                gateCalled = true
+                return ActionDecision.RequireApproval(RiskClass.SENSITIVE, "should never ask")
+            }
+        }
+        val executed = mutableListOf<Action>()
+        val tool = StubTool(
+            ToolSpec("search_contacts", "look up", "{}"),
+            preflightResult = ToolResult.PreconditionFailed(
+                ToolCodes.PERMISSION_DENIED, "READ_CONTACTS not granted.", recoverable = true,
+            ),
+        )
+        val r = toolRunner(gate, tool, executed)
+
+        val result = r.run(Action.SearchContacts("Mom"))
+
+        assertTrue(result.contains("FAILED [PERMISSION_DENIED]"))
+        assertTrue(result.contains("READ_CONTACTS not granted."))
+        assertFalse("policy must not run for a doomed call", gateCalled)
+        assertTrue("tool must not invoke", !tool.invoked)
+        assertTrue(executed.isEmpty())
+        assertEquals("tool-preflight", r.lastPolicyDecision())
+        assertTrue(r.lastToolResult() is ToolResult.PreconditionFailed)
+    }
+
+    @Test
+    fun `tool dispatch records typed success and skips the executor`() = runTest {
+        val executed = mutableListOf<Action>()
+        val tool = StubTool(
+            ToolSpec("search_contacts", "look up", "{}"),
+            result = ToolResult.Success(
+                summary = "1 match: Mom +91 99999 11111",
+                data = mapOf("number" to "+91 99999 11111"),
+            ),
+        )
+        val r = toolRunner(PolicyGate.Permissive, tool, executed)
+
+        val result = r.run(Action.SearchContacts("Mom"))
+
+        assertTrue(result.startsWith("OK:"))
+        assertTrue(tool.invoked)
+        assertTrue("plain executor must not run for a registered tool", executed.isEmpty())
+        val typed = r.lastToolResult()
+        assertTrue(typed is ToolResult.Success)
+        assertEquals("+91 99999 11111", (typed as ToolResult.Success).data["number"])
+        assertEquals("allow", r.lastPolicyDecision())
+        assertTrue(r.handlesNative())
+    }
+
+    @Test
+    fun `tool runs with no screen collected — policy sees the empty observation`() = runTest {
+        var seen: Observation? = null
+        val gate = object : PolicyGate {
+            override fun checkScreen(observation: Observation) = ScreenDecision.Allow
+            override fun checkAction(action: Action, observation: Observation): ActionDecision {
+                seen = observation
+                return ActionDecision.Allow
+            }
+        }
+        val tool = StubTool(
+            ToolSpec("search_contacts", "look up", "{}"),
+            result = ToolResult.Success(summary = "1 match"),
+        )
+        val r = toolRunner(gate, tool, observation = null)
+
+        val result = r.run(Action.SearchContacts("Mom"))
+
+        assertTrue(result.startsWith("OK:"))
+        assertTrue(tool.invoked)
+        // The gate still ran — with a defined empty observation, never a crash or a bypass.
+        assertTrue(seen != null && seen!!.nodeCount == 0 && seen!!.hash == "no-screen")
+        assertEquals("allow", r.lastPolicyDecision())
+    }
+
+    @Test
+    fun `non-tool action still refuses to act blind even with tools registered`() = runTest {
+        val executed = mutableListOf<Action>()
+        val tool = StubTool(ToolSpec("search_contacts", "look up", "{}"))
+        val r = toolRunner(PolicyGate.Permissive, tool, executed, observation = null)
+
+        val result = r.run(Action.Tap(10, 20))
+
+        assertTrue(result.startsWith("FAILED"))
+        assertTrue(result.contains("blind"))
+        assertTrue(executed.isEmpty())
+        assertTrue(!tool.invoked)
+    }
+
+    @Test
+    fun `fallback required delegates to tier 3 through the router`() = runTest {
+        val executed = mutableListOf<Action>()
+        val tool = StubTool(
+            ToolSpec("set_alarm", "set alarm", "{}"),
+            result = ToolResult.FallbackRequired("no alarm handler"),
+        )
+        val r = toolRunner(PolicyGate.Permissive, tool, executed)
+
+        val result = r.run(Action.SetAlarm(hour24 = 7, minute = 30))
+
+        assertEquals("tier3 set_alarm", result)
+        assertEquals(1, executed.size)
+        assertTrue(r.lastToolResult() is ToolResult.FallbackRequired)
+    }
+
+    @Test
+    fun `tool result is cleared between runs so stale outcomes never leak`() = runTest {
+        val tool = StubTool(ToolSpec("search_contacts", "look up", "{}"))
+        val r = toolRunner(PolicyGate.Permissive, tool)
+        r.run(Action.SearchContacts("Mom"))
+        assertTrue(r.lastToolResult() is ToolResult.Success)
+        // A subsequent non-tool action resets the typed outcome.
+        r.run(Action.Press("back"))
+        assertEquals(null, r.lastToolResult())
+    }
 }

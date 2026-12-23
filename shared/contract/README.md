@@ -11,6 +11,7 @@ each artifact below records the exact shape they already implement.
 | File | Source of truth on Android | Consumers |
 |---|---|---|
 | `action-schema.json` | `actions/Action.kt` + `agent/PromptBuilder.kt` (ACTIONS block) + `actions/ActionParser.kt` | iOS `ActionParser`; future Android conformance test |
+| `native-tools.v1.json` | `core/agent/.../tools/` (ToolSpec/ToolRouter) + `app/.../tools/AndroidTools.kt` | Tier-1 tool layer: prompt TOOLS section, Ambiguous/PreconditionFailed/FallbackRequired vocabulary, tier routing |
 | `policy-vocabulary.json` **(v1 — superseded, preserved byte-identical)** | `policy/PolicyModels.kt` + `policy/PolicyEngine.kt` rule ids | historical reference only; see v2 |
 | `policy-vocabulary.v2.json` **(current)** | same, **verified against production source** (DEF-2 correction: 7 risk classes, Android ranks/tiers, permissionCategories, auditRiskVocabulary, per-platform ruleIds) | iOS `RiskClass`/`PolicyEngine` (`PolicyParityTests` reads this file); audit log consumers; spec: `../../DEF2_CONTRACT_V2_SPEC.md` |
 | `policy-parity-vectors.json` | both implementations' decision flows | **identical vectors** run by iOS `PolicyParityTests` and Android `PolicyParityVectorsTest` |

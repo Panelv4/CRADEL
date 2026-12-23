@@ -32,7 +32,7 @@ object ActionGrammar {
         aname  ::= ("\"tap\"" | "\"tap_node\"" | "\"swipe\"" | "\"scroll\"" | "\"type_text\"" |
                     "\"press\"" | "\"open_app\"" | "\"open_url\"" | "\"wait\"" | "\"ask_user\"" |
                     "\"done\"" | "\"fail\"" | "\"request_screenshot\"" | "\"set_alarm\"" |
-                    "\"create_event\"")
+                    "\"create_event\"" | "\"search_contacts\"" | "\"send_sms\"" | "\"send_whatsapp\"")
         obj    ::= "{" ws (pair (ws "," ws pair)*)? ws "}"
         pair   ::= str ws ":" ws val
         val    ::= str | num | obj | arr | "true" | "false" | "null"
@@ -89,7 +89,7 @@ object ActionJsonSchema {
     const val NAME: String = "phoneagent_action"
 
     val SCHEMA_JSON: String = """
-        {"type":"object","properties":{"thought":{"type":"string"},"action":{"type":"string","enum":["tap","tap_node","swipe","scroll","type_text","press","open_app","open_url","wait","ask_user","done","fail","request_screenshot","read_file","set_alarm","create_event"]},"params":{"type":"object","additionalProperties":true}},"required":["action","params"],"additionalProperties":false}
+        {"type":"object","properties":{"thought":{"type":"string"},"action":{"type":"string","enum":["tap","tap_node","swipe","scroll","type_text","press","open_app","open_url","wait","ask_user","done","fail","request_screenshot","read_file","set_alarm","create_event","search_contacts","send_sms","send_whatsapp"]},"params":{"type":"object","additionalProperties":true}},"required":["action","params"],"additionalProperties":false}
     """.trimIndent()
 
     fun responseFormat(): ResponseFormat = ResponseFormat(

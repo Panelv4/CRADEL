@@ -23,6 +23,9 @@
          reason. Only counts/status are ever saved — never names or content. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- T-1 send_sms: silent SmsManager send when granted; without it the tool
+         hands off to the SMS app with the message prefilled (user confirms). -->
+    <uses-permission android:name="android.permission.SEND_SMS" />
 
     <!-- Life tab Absorb: Downloads / Documents / DCIM *names* only. Not whole storage. -->
     <uses-permission

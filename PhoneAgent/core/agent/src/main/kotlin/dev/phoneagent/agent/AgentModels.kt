@@ -1,6 +1,7 @@
 package dev.phoneagent.agent
 
 import dev.phoneagent.actions.Action
+import dev.phoneagent.tools.ToolResult
 
 /**
  * One observation of the screen, reduced to what the loop and the prompt need.
@@ -62,6 +63,22 @@ fun interface ActionRunner {
      * plain test doubles stay one-method fakes.
      */
     fun lastApproval(): String? = null
+
+    /**
+     * Tier-1 tool layer: typed result of the most recent dispatch (Success,
+     * Ambiguous, PreconditionFailed, FallbackRequired), or null when the last
+     * action went through the plain executor. Default null so one-method fakes
+     * stay valid; the loop reads it to skip verification on Success or pause on
+     * Ambiguous.
+     */
+    fun lastToolResult(): ToolResult? = null
+
+    /**
+     * True when this runner can act without a collected screen (native tools
+     * registered). The loop then falls back to a synthetic tool-only observation
+     * instead of failing when the screen cannot be read. Default false.
+     */
+    fun handlesNative(): Boolean = false
 }
 
 /** Everything the loop needs from settings, snapshotted at run start. */
@@ -378,6 +395,9 @@ fun Action.signature(): String = when (this) {
     is Action.ReadFile -> "read_file:$path${query?.let { ":$it" } ?: ""}"
     is Action.SetAlarm -> "set_alarm:$hour24:$minute"
     is Action.CreateEvent -> "create_event:$hour24:$minute:$title"
+    is Action.SearchContacts -> "search_contacts:${query.take(20)}"
+    is Action.SendSms -> "send_sms:${recipient.take(20)}:${message.take(20)}"
+    is Action.SendWhatsApp -> "send_whatsapp:${recipient.take(20)}:${message.take(20)}"
 }
 
 /** Skydive-style on-screen line — what the user should see while we act. */
@@ -398,6 +418,9 @@ fun Action.overlayLine(): String = when (this) {
     is Action.ReadFile -> "Reading"
     is Action.SetAlarm -> "Alarm %02d:%02d".format(hour24, minute)
     is Action.CreateEvent -> title.ifBlank { "New event" }
+    is Action.SearchContacts -> "Looking up contact"
+    is Action.SendSms -> "Sending SMS"
+    is Action.SendWhatsApp -> "Opening WhatsApp"
 }
 
 /** Short human description of an action, for logs and the run view. */
@@ -418,4 +441,7 @@ fun Action.describe(): String = when (this) {
     is Action.ReadFile -> "read_file $path" + (query?.let { " ?$it" } ?: "")
     is Action.SetAlarm -> "set_alarm ${"%02d:%02d".format(hour24, minute)}"
     is Action.CreateEvent -> "create_event \"$title\" ${"%02d:%02d".format(hour24, minute)}"
+    is Action.SearchContacts -> "search_contacts \"${query.take(40)}\""
+    is Action.SendSms -> "send_sms to \"${recipient.take(40)}\": \"${message.take(60)}\""
+    is Action.SendWhatsApp -> "send_whatsapp to \"${recipient.take(40)}\": \"${message.take(60)}\""
 }

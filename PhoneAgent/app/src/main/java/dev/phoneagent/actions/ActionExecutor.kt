@@ -58,6 +58,12 @@ class ActionExecutor(
         is Action.ReadFile -> Result.Failed(
             "read_file is handled by the file-inspection path, not the accessibility executor."
         )
+        // Tier-1 tools: the native tool layer runs these through OS APIs/intents. If the
+        // router handed one to this executor the tool layer is not registered — fail
+        // honestly instead of attempting UI traversal for a non-UI action.
+        is Action.SearchContacts, is Action.SendSms, is Action.SendWhatsApp -> Result.Failed(
+            "${action.name} is handled by the native tool layer, not the accessibility executor."
+        )
         is Action.SetAlarm -> setAlarm(action)
         is Action.CreateEvent -> createEvent(action)
     }

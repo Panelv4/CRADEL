@@ -12,6 +12,8 @@ import dev.phoneagent.policy.ApprovalState
 import dev.phoneagent.policy.ClaimResult
 import dev.phoneagent.policy.PolicyGate
 import dev.phoneagent.policy.RiskClass
+import dev.phoneagent.tools.ToolResult
+import dev.phoneagent.tools.ToolRouter
 
 /**
  * The single choke point between the agent loop and the device.
@@ -54,6 +56,15 @@ class GuardedActionRunner(
     private val userControlRevision: () -> Long = { 0L },
     /** False rejects stale snapshots, both before policy and after an approval wait. */
     private val observationCurrent: (Observation) -> Boolean = { true },
+    /**
+     * Tier-1 native tool layer. Null = tools disabled (desktop / older tests);
+     * trailing default keeps every existing call site compiling unchanged.
+     * When set, registered tool actions are preflighted BEFORE policy, evaluated
+     * against an empty observation when no screen is available, and dispatched
+     * through the router instead of the plain executor. Policy and approval still
+     * wrap every side effect.
+     */
+    private val tools: ToolRouter? = null,
 ) : ActionRunner {
 
     @Volatile
@@ -62,15 +73,24 @@ class GuardedActionRunner(
     @Volatile
     private var approvalLabel: String? = null
 
+    /** Typed result of the last dispatch — cleared at the entry of every run(). */
+    @Volatile
+    private var toolResult: ToolResult? = null
+
     override fun lastPolicyDecision(): String? = decisionLabel
 
     /** P1: audit evidence for Entry.approval — null unless an approval step happened. */
     override fun lastApproval(): String? = approvalLabel
 
+    override fun lastToolResult(): ToolResult? = toolResult
+
+    override fun handlesNative(): Boolean = tools?.hasTools() == true
+
     override suspend fun run(action: Action): String {
         val controlRevision = userControlRevision()
         // Only the approval path of THIS action may carry an approval label.
         approvalLabel = null
+        toolResult = null
         // P4: authorization expires with the task. A stale action after finish/cancel
         // is blocked before it can even look at the screen.
         if (!authorizationActive()) {
@@ -78,17 +98,41 @@ class GuardedActionRunner(
             return "BLOCKED: task authorization has expired (the task finished or was " +
                 "cancelled). No further actions are permitted; start a new task instead."
         }
-        val observation = currentObservation()
-            ?: run {
-                decisionLabel = "no-screen"
-                return "FAILED: no current screen snapshot; refusing to act blind."
-            }
 
-        if (!observationCurrent(observation)) {
+        // Tier-1 preflight BEFORE policy: a doomed native call (missing permission,
+        // blank args…) fails with its exact reason and never prompts the human.
+        val router = tools
+        val useTool = router != null && router.handles(action)
+        if (useTool && router != null) {
+            when (val pre = router.preflight(action)) {
+                is ToolResult.PreconditionFailed -> {
+                    decisionLabel = "tool-preflight"
+                    toolResult = pre
+                    return buildString {
+                        append("FAILED [${pre.code}]: ${pre.message}")
+                        if (pre.recoverable) append(" (fix the condition, then retry)")
+                    }
+                }
+                else -> Unit
+            }
+        }
+
+        val observation = currentObservation()
+        if (observation == null && !useTool) {
+            decisionLabel = "no-screen"
+            return "FAILED: no current screen snapshot; refusing to act blind."
+        }
+        // Tool actions may run with no screen collected: policy evaluates an empty
+        // observation (screen-gate rules have nothing to read — they are never
+        // weakened; they simply do not apply where there is no screen). UI actions
+        // keep the strict refusal above.
+        val policyObs = observation ?: NO_SCREEN_OBSERVATION
+
+        if (observation != null && !observationCurrent(observation)) {
             decisionLabel = "stale-screen"
             return "BLOCKED: screen changed since observation; re-observe and replan."
         }
-        val decision = gate.checkAction(action, observation)
+        val decision = gate.checkAction(action, policyObs)
         onDecision(action, decision)
         decisionLabel = when (decision) {
             is ActionDecision.Deny -> "deny"
@@ -107,7 +151,9 @@ class GuardedActionRunner(
                     return "CANCELLED by user"
                 }
                 // P1: bind the approval to this exact action + screen before asking.
-                val fingerprint = ActionFingerprint.of(action, observation.hash)
+                // With no screen collected (tool-only run) the empty observation's
+                // stable hash keeps the binding well-defined and single-use.
+                val fingerprint = ActionFingerprint.of(action, policyObs.hash)
                 val pending = authority.begin(taskId(), fingerprint, System.currentTimeMillis())
                 // Autopilot trust mode: the user pre-answered every approval prompt.
                 // The dialog is skipped, but the grant still goes through the ledger
@@ -168,11 +214,20 @@ class GuardedActionRunner(
             decisionLabel = "auth-expired"
             return "BLOCKED: task authorization expired before dispatch."
         }
-        if (!observationCurrent(observation)) {
+        if (observation != null && !observationCurrent(observation)) {
             decisionLabel = "stale-screen"
             return "BLOCKED: screen changed before dispatch; re-observe and replan."
         }
-        val result = execute(action)
+        // Dispatch: Tier-1 registered tools go through the router (policy/approval
+        // already wrapped them above); everything else keeps the plain executor.
+        val result = if (useTool && router != null) {
+            router.dispatch(action)
+        } else {
+            execute(action)
+        }
+        if (useTool && router != null) {
+            toolResult = router.lastResult
+        }
 
         if (stopRequested()) {
             decisionLabel = "cancelled"
@@ -198,8 +253,31 @@ class GuardedActionRunner(
         is Action.ReadFile -> "read " + action.path + (action.query?.let { " ?$it" } ?: "")
         is Action.SetAlarm -> "set alarm ${action.hour24}:${action.minute}"
         is Action.CreateEvent -> "create event \"${action.title.take(40)}\""
+        // Side-effect confirmations bind the RESOLVED parameters (recipient +
+        // message body), never a generic tap description.
+        is Action.SearchContacts -> "look up contact \"${action.query.take(40)}\""
+        is Action.SendSms ->
+            "send SMS to \"${action.recipient.take(40)}\": \"${action.message.take(120)}\""
+        is Action.SendWhatsApp ->
+            "send WhatsApp to \"${action.recipient.take(40)}\": \"${action.message.take(120)}\""
     }
 
     /** Risk shown to the user when the dialog opens; used for the heads-up notification text. */
     fun riskOf(risk: RiskClass): String = risk.label
+
+    private companion object {
+        /**
+         * Stand-in observation for policy when a Tier-1 tool runs with no screen
+         * collected (tool-only runs without Accessibility). Empty tree, stable
+         * hash — screen-gate rules read nothing from it and are never weakened.
+         */
+        val NO_SCREEN_OBSERVATION = Observation(
+            packageName = null,
+            activityName = null,
+            treeText = "",
+            hash = "no-screen",
+            nodeCount = 0,
+            truncated = false,
+        )
+    }
 }

@@ -20,7 +20,11 @@ data class PermissionState(
     val accessibility: Boolean,
     val notifications: Boolean,
     val overlay: Boolean,
-    val batteryExempt: Boolean
+    val batteryExempt: Boolean,
+    /** T-1: READ_CONTACTS — checked, never requested here (ProfileSetup owns asks). */
+    val contacts: Boolean = false,
+    /** T-1: SEND_SMS — checked; without it send_sms hands off to the SMS app. */
+    val sms: Boolean = false,
 ) {
     /** Accessibility is the only hard requirement to observe and act. */
     val coreReady: Boolean get() = accessibility
@@ -124,8 +128,20 @@ object PermissionChecks {
         accessibility = accessibilityEnabled(context),
         notifications = notificationsGranted(context),
         overlay = overlayGranted(context),
-        batteryExempt = batteryExempt(context)
+        batteryExempt = batteryExempt(context),
+        contacts = contactsGranted(context),
+        sms = smsGranted(context)
     )
+
+    /** T-1: READ_CONTACTS — checked only; ProfileSetup owns the request flow. */
+    fun contactsGranted(context: Context): Boolean =
+        context.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    /** T-1: SEND_SMS — checked only; send_sms degrades to an SMS-app handoff without it. */
+    fun smsGranted(context: Context): Boolean =
+        context.checkSelfPermission(android.Manifest.permission.SEND_SMS) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
 
     // --- P3: honest per-permission state ------------------------------------------------------
 

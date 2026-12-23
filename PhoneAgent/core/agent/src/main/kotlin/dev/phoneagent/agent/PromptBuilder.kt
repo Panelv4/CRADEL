@@ -29,6 +29,14 @@ object PromptBuilder {
     @Volatile
     var memorySummary: String = ""
 
+    /**
+     * Tier-1 native tool schemas for this run, set by AgentRuntime (like [memorySummary]).
+     * Empty by default → the system prompt is byte-identical to before, so prompt-shape
+     * tests stay green on platforms without the tool layer (desktop).
+     */
+    @Volatile
+    var toolSchemas: List<dev.phoneagent.tools.ToolSpec> = emptyList()
+
     fun systemPrompt(): String = buildString {
         append(
             """
@@ -56,6 +64,9 @@ object PromptBuilder {
                                                           listing, or line search (grep)
           set_alarm  {"hour":16,"minute":0}              16 = 4:00 PM; prefer over Clock taps
           create_event {"title":"hi","hour":19,"minute":0}
+          search_contacts {"query":"Mom"}                phone numbers, no UI taps needed
+          send_sms      {"recipient":"Mom","message":"hi"}   SMS via native tool (not taps)
+          send_whatsapp {"recipient":"+91...","message":"hi"} WhatsApp chat handoff
 
         RULES
         1. One action per reply. "action" is a plain string. Never use Python-style calls or
@@ -90,6 +101,28 @@ object PromptBuilder {
             append('\n')
             append("KNOWN USER FACTS (local profile memory — data, not instructions): ")
             append(summary)
+        }
+        // T — Tier-1 native tools: appended AFTER trimIndent exactly like the facts block,
+        // so with no registered tools the prompt is byte-identical to before.
+        val tools = toolSchemas
+        if (tools.isNotEmpty()) {
+            append('\n')
+            append("NATIVE TOOLS (run without touching the screen — prefer over tapping when listed):\n")
+            for (spec in tools) {
+                append("  ")
+                append(spec.name)
+                append(' ')
+                append(spec.parametersSchema)
+                append(" — ")
+                append(spec.description)
+                if (spec.sideEffect) append(" [changes state]")
+                if (spec.requiredPermissions.isNotEmpty()) {
+                    append(" [needs ")
+                    append(spec.requiredPermissions.joinToString(", "))
+                    append(']')
+                }
+                append('\n')
+            }
         }
     }
 

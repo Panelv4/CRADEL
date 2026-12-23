@@ -89,6 +89,7 @@ fun PhoneAgentRoot(
                 Tab.LOGS -> LogsScreen()
             }
             ApprovalDialogHost()
+            dev.phoneagent.ui.tools.ToolChooserHost()
             dev.phoneagent.ui.files.FileAccessDialogHost()
             dev.phoneagent.ui.devices.IncomingCollabHost()
         }

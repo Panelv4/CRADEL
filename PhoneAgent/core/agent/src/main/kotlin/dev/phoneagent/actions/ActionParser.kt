@@ -52,6 +52,7 @@ object ActionParser {
         "tap", "tap_node", "swipe", "scroll", "type_text", "press",
         "open_app", "open_url", "wait", "ask_user", "done", "fail",
         "request_screenshot", "read_file", "set_alarm", "create_event",
+        "search_contacts", "send_sms", "send_whatsapp",
     )
 
     fun parse(raw: String?): Result {
@@ -209,6 +210,31 @@ object ActionParser {
                     return Result.Error("create_event hour must be 0-23 and minute 0-59.", ErrorKind.INVALID_VALUE)
                 }
                 Action.CreateEvent(title = title, hour24 = hour, minute = minute)
+            }
+            "search_contacts" -> {
+                val query = params.str("query", "name", "contact", "q")
+                    ?: return Result.Error("search_contacts needs \"query\".", ErrorKind.MISSING_FIELD)
+                Action.SearchContacts(query = query)
+            }
+            "send_sms" -> {
+                val recipient = params.str("recipient", "to", "number", "phone", "contact")
+                    ?: return Result.Error("send_sms needs \"recipient\" (name or number).", ErrorKind.MISSING_FIELD)
+                val message = params.str("message", "text", "body")
+                    ?: return Result.Error("send_sms needs \"message\".", ErrorKind.MISSING_FIELD)
+                if (message.isBlank()) {
+                    return Result.Error("send_sms \"message\" must not be blank.", ErrorKind.INVALID_VALUE)
+                }
+                Action.SendSms(recipient = recipient, message = message)
+            }
+            "send_whatsapp" -> {
+                val recipient = params.str("recipient", "to", "number", "phone", "contact")
+                    ?: return Result.Error("send_whatsapp needs \"recipient\" (name or number).", ErrorKind.MISSING_FIELD)
+                val message = params.str("message", "text", "body")
+                    ?: return Result.Error("send_whatsapp needs \"message\".", ErrorKind.MISSING_FIELD)
+                if (message.isBlank()) {
+                    return Result.Error("send_whatsapp \"message\" must not be blank.", ErrorKind.INVALID_VALUE)
+                }
+                Action.SendWhatsApp(recipient = recipient, message = message)
             }
             else -> null
         }

@@ -122,15 +122,11 @@ fun TaskScreen() {
 
         Button(
             onClick = {
-                val state = PermissionChecks.readAll(context)
                 if (task.isBlank()) {
                     message = "Type a task first."
                     return@Button
                 }
-                if (!state.accessibility) {
-                    message = "Accessibility is not enabled yet — fix it on the Setup tab."
-                    return@Button
-                }
+                // T-1: no Accessibility hard-block — Tier-1 native tools run without it.
                 if (AgentRuntime.isRunning && !AgentRuntime.isIdleRun) {
                     message = "A run is already active. Stop it first."
                     return@Button

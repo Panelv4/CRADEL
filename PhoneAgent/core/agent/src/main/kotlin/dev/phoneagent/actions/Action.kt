@@ -106,6 +106,36 @@ sealed interface Action {
     ) : Action {
         override val name = "create_event"
     }
+
+    /**
+     * Look up phone numbers for a contact by name (Tier-1 ContentProvider query —
+     * no UI traversal). Single match → Success; several numbers → Ambiguous.
+     */
+    data class SearchContacts(val query: String) : Action {
+        override val name = "search_contacts"
+    }
+
+    /**
+     * Send an SMS to [recipient] (contact name or number) with [message].
+     * Tier-1: SEND_SMS permission → SmsManager, else ACTION_SENDTO handoff.
+     */
+    data class SendSms(
+        val recipient: String,
+        val message: String,
+    ) : Action {
+        override val name = "send_sms"
+    }
+
+    /**
+     * Open a WhatsApp chat with [recipient] (contact name or number), [message]
+     * prefilled. Tier-1 intent handoff — never claims a headless send.
+     */
+    data class SendWhatsApp(
+        val recipient: String,
+        val message: String,
+    ) : Action {
+        override val name = "send_whatsapp"
+    }
 }
 
 /** Bounds-checked text for a node's on-screen box. */

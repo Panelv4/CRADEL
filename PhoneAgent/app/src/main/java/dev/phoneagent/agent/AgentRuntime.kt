@@ -84,7 +84,11 @@ object AgentRuntime {
             dev.phoneagent.data.ProviderMigration.initialProfile(settings.baseUrl, settings.modelName),
     ): Boolean {
         if (isRunning) return false
-        val service = PhoneAgentAccessibilityService.instance ?: return false
+        val service = PhoneAgentAccessibilityService.instance
+        // T-1: an idle SURVEY run needs the screen — without the service it would
+        // spin, so AgentService's autopilot-pause (start()==false) still holds.
+        // A real task may run tool-only: Tier-1 native tools need no Accessibility.
+        if (idle && service == null) return false
 
         StopStore.reset()
         isIdleRun = idle
@@ -107,7 +111,7 @@ object AgentRuntime {
         var lastObservation: Observation? = null
 
         val metrics = context.resources.displayMetrics
-        val capturer = dev.phoneagent.observation.ScreenshotCapturer(service)
+        val capturer = service?.let { dev.phoneagent.observation.ScreenshotCapturer(it) }
 
         // Profile drives prompt size, output budget, temperature and timeout; an explicit
         // model-timeout setting overrides the profile's default.
@@ -120,7 +124,7 @@ object AgentRuntime {
 
         val observer = ScreenObserver {
             withContext(Dispatchers.Main) {
-                val builder = service.treeBuilder ?: return@withContext null
+                val builder = service?.treeBuilder ?: return@withContext null
                 SettleWatcher.awaitSettled()
                 // Capture before traversing; an event during the traversal or image
                 // capture invalidates the observation rather than blessing a mixed tree.
@@ -162,7 +166,9 @@ object AgentRuntime {
                             shotError = gate.reason
                         }
                         dev.phoneagent.observation.VisionGate.Decision.Attach -> {
-                            when (val shot = capturer.capture(
+                            // Non-null: the builder guard above returned when service was null.
+                            val cap = capturer ?: return@withContext null
+                            when (val shot = cap.capture(
                                 maxDimension = settings.imageMaxDimension,
                                 marks = snapshot.flat.nodes,
                                 drawMarks = settings.setOfMarks,
@@ -220,12 +226,18 @@ object AgentRuntime {
         }
 
         // Screen gate: a denied screen ends the run before the model ever sees it.
+        // T-1: screenRefused (false each observe, true only on Deny) feeds
+        // AgentLoopOptions.screenRefusal so a refused screen never degrades into
+        // tool-only mode; service-off leaves it false (tools may still run).
+        var screenRefused = false
         val gatedObserver = ScreenObserver {
+            screenRefused = false
             val snap = observer.observe()
             lastObservation = snap
             if (snap != null) {
                 when (val decision = policy.checkScreen(snap)) {
                     is ScreenDecision.Deny -> {
+                        screenRefused = true
                         audit.append(
                             AuditLog.Entry(
                                 timestamp = System.currentTimeMillis(),
@@ -279,18 +291,36 @@ object AgentRuntime {
 
         var pendingDecision: ActionDecision = ActionDecision.Allow
         var pendingExplain: String? = null
+        // T-1: Tier-1 native tools — registry + router in front of the loop. The
+        // SAME execute lambda is the router's Tier-3 fallback, so FallbackRequired
+        // and every non-tool action take the identical guarded path.
+        val registry = dev.phoneagent.tools.ToolRegistry().apply {
+            register(dev.phoneagent.tools.SearchContactsTool(appCtx))
+            register(dev.phoneagent.tools.SendSmsTool(appCtx))
+            register(dev.phoneagent.tools.SendWhatsAppTool(appCtx))
+            register(dev.phoneagent.tools.OpenAppTool(appCtx))
+            register(dev.phoneagent.tools.SetAlarmTool(appCtx))
+        }
+        val executeDevice: suspend (Action) -> String = { action ->
+            if (action is Action.ReadFile) {
+                // P4: inspection is read-only and runs off the accessibility path —
+                // direct app-dir reads, SAF for user-granted trees, accurate errors.
+                dev.phoneagent.service.FileAccessService.read(context.applicationContext, action)
+            } else {
+                executeOnDevice(service, action)
+            }
+        }
+        val router = dev.phoneagent.tools.ToolRouter(
+            registry = registry,
+            choose = { ambiguous -> dev.phoneagent.ui.tools.ToolChooser.choose(ambiguous) },
+            tier3 = executeDevice,
+        )
+        // Prompt's NATIVE TOOLS section mirrors the registry (omitted when empty).
+        PromptBuilder.toolSchemas = router.enabledSchemas()
         val runner = GuardedActionRunner(
             gate = policy,
             approvals = ApprovalBroker,
-            execute = { action ->
-                if (action is Action.ReadFile) {
-                    // P4: inspection is read-only and runs off the accessibility path —
-                    // direct app-dir reads, SAF for user-granted trees, accurate errors.
-                    dev.phoneagent.service.FileAccessService.read(context.applicationContext, action)
-                } else {
-                    executeOnDevice(service, action)
-                }
-            },
+            execute = executeDevice,
             currentObservation = { lastObservation },
             onDecision = { action, decision ->
                 pendingDecision = decision
@@ -312,6 +342,7 @@ object AgentRuntime {
                     PhoneAgentAccessibilityService.uiChanges.revisions.value.number == version
                 } ?: false)
             },
+            tools = router,
         )
 
         val loop = AgentLoop(
@@ -353,6 +384,9 @@ object AgentRuntime {
                     LiveHud.ensure(appCtx)
                     LiveHud.setAction(label)
                 },
+                // T-1: a REFUSED screen (denylist/secure window) must end the run,
+                // never fall back to tool-only. Read from the gated observer above.
+                screenRefusal = { screenRefused },
             )
         )
 
@@ -366,6 +400,7 @@ object AgentRuntime {
                 StopStore.stopEvents.collect { event ->
                     if (event > 0 && StopStore.isStopRequested()) {
                         ApprovalBroker.cancelAll()
+                        dev.phoneagent.ui.tools.ToolChooser.cancelAll()
                         stop()
                     }
                 }
@@ -482,10 +517,10 @@ object AgentRuntime {
     }
 
     private suspend fun executeOnDevice(
-        service: PhoneAgentAccessibilityService,
+        service: PhoneAgentAccessibilityService?,
         action: Action
     ): String = withContext(Dispatchers.Main) {
-        val executor: ActionExecutor = service.executor
+        val executor: ActionExecutor = service?.executor
             ?: return@withContext "FAILED: Accessibility service is not connected; action skipped."
         when (val result = executor.execute(action)) {
             is ActionExecutor.Result.Ok -> result.detail
@@ -501,6 +536,7 @@ object AgentRuntime {
         // observes the stop event, which would leave a stale dialog + ongoing
         // notification that no live request can ever answer.
         ApprovalBroker.cancelAll()
+        dev.phoneagent.ui.tools.ToolChooser.cancelAll()
         // P4: cancellation expires task authorization immediately — before the job's
         // finally runs, so no late iteration can slip through.
         dev.phoneagent.policy.TaskAuthorizationTracker.revoke()

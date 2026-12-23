@@ -141,6 +141,49 @@ class ActionParserTest {
     }
 
     @Test
+    fun `search_contacts parses query with aliases`() {
+        assertEquals(
+            Action.SearchContacts("Mom"),
+            ok("""{"action":"search_contacts","params":{"query":"Mom"}}""").action,
+        )
+        assertEquals(
+            Action.SearchContacts("Dad"),
+            ok("""{"action":"search_contacts","params":{"name":"Dad"}}""").action,
+        )
+        assertTrue(ActionParser.ACTION_NAMES.contains("search_contacts"))
+        assertTrue(err("""{"action":"search_contacts","params":{}}""").contains("query"))
+    }
+
+    @Test
+    fun `send_sms parses recipient and message`() {
+        val a = ok(
+            """{"action":"send_sms","params":{"recipient":"Mom","message":"on my way"}}""",
+        ).action as Action.SendSms
+        assertEquals("Mom", a.recipient)
+        assertEquals("on my way", a.message)
+        assertTrue(ActionParser.ACTION_NAMES.contains("send_sms"))
+        assertTrue(err("""{"action":"send_sms","params":{"recipient":"Mom"}}""").contains("message"))
+        assertTrue(err("""{"action":"send_sms","params":{"message":"hi"}}""").contains("recipient"))
+        // blank strings are treated as absent by the shared str() helper, so a
+        // blank message surfaces as the missing-"message" error, not INVALID_VALUE
+        assertTrue(
+            err("""{"action":"send_sms","params":{"recipient":"Mom","message":"   "}}""")
+                .contains("message"),
+        )
+    }
+
+    @Test
+    fun `send_whatsapp parses recipient and message`() {
+        val a = ok(
+            """{"action":"send_whatsapp","params":{"recipient":"+911234567890","message":"hi"}}""",
+        ).action as Action.SendWhatsApp
+        assertEquals("+911234567890", a.recipient)
+        assertEquals("hi", a.message)
+        assertTrue(ActionParser.ACTION_NAMES.contains("send_whatsapp"))
+        assertTrue(err("""{"action":"send_whatsapp","params":{"recipient":"x"}}""").contains("message"))
+    }
+
+    @Test
     fun `open_url rejects non-http schemes`() {
         assertTrue(err("""{"action":"open_url","params":{"url":"file:///etc/passwd"}}""")
             .contains("http(s)"))

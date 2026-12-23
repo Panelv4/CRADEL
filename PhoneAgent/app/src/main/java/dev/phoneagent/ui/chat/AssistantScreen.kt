@@ -238,8 +238,8 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
             val reply = when {
                 AgentRuntime.isRunning && !AgentRuntime.isIdleRun ->
                     "$ack Your current task is still running: “${AgentRuntime.state.value.task}”. I won't replace or interrupt it."
-                !PermissionChecks.readAll(context).accessibility ->
-                    "I understand the task, but Accessibility isn't enabled yet. Open Setup and enable the PhoneAgent service, then ask me again."
+                // T-1: no Accessibility hard-block here — Tier-1 native tools run
+                // without it. Overlay (the STOP control) is still required.
                 !PermissionChecks.overlayGranted(context) ->
                     "I understand the task, but the floating STOP control needs overlay permission. Grant it in Setup, then ask me again."
                 else -> {
@@ -423,7 +423,7 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                         // Autopilot's idle survey is preemptible: a real task takes over
                         // (AgentService stops the survey before starting the task).
                         AgentRuntime.isRunning && !AgentRuntime.isIdleRun -> "${route.ack} Your current task is still running: “${AgentRuntime.state.value.task}”. I won't replace or interrupt it."
-                        !PermissionChecks.readAll(context).accessibility -> "I understand the task, but Accessibility isn't enabled yet. Open Setup and enable the PhoneAgent service, then ask me again."
+                        // T-1: no Accessibility hard-block — Tier-1 native tools run without it.
                         !PermissionChecks.overlayGranted(context) -> "I understand the task, but the floating STOP control needs overlay permission. Grant it in Setup, then ask me again."
                         else -> {
                             AgentService.start(context, route.task.ifBlank { text })

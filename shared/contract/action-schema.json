@@ -33,6 +33,14 @@
     { "name": "observe_screen", "params": {}, "terminal": false, "platform": "ios",
       "note": "Requests a consent-based ScreenCaptureKit/ReplayKit frame for the next observation (iOS 27+ path; device validation required)." }
   ],
+  "androidExtensions": [
+    { "name": "search_contacts", "params": { "query": "string" }, "terminal": false, "platform": "android",
+      "note": "Tier-1 native tool (ContactsContract). Ambiguous matches → human chooser; ids are normalized numbers." },
+    { "name": "send_sms", "params": { "recipient": "string", "message": "string" }, "terminal": false, "platform": "android",
+      "note": "Tier-1 native tool. SEND_SMS granted → silent SmsManager send (no handedOff); else ACTION_SENDTO handoff (handedOff=true)." },
+    { "name": "send_whatsapp", "params": { "recipient": "string", "message": "string" }, "terminal": false, "platform": "android",
+      "note": "Tier-1 native tool. wa.me deep link with prefilled text (handedOff=true); never claims sent — user confirms in WhatsApp." }
+  ],
   "errorKinds": ["EMPTY", "TRUNCATED", "MALFORMED", "UNKNOWN", "MISSING_ACTION", "MISSING_FIELD", "UNSUPPORTED_ACTION", "INVALID_VALUE"],
   "retryRule": "Kind-aware minimal correction, attempt-tagged; never resend the identical request after the same failure."
 }

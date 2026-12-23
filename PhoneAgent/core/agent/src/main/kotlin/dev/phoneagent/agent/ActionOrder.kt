@@ -20,6 +20,10 @@ class ActionOrder(private val slots: TaskSlots) {
      * If non-null, the action must not execute. The reason is fed back to the model.
      */
     fun block(action: Action, treeText: String): String? {
+        // Tier-1 tool sends carry their own typed recipient + body — the pre-send UI
+        // ordering gates (select recipient → type body → body visible) do not apply.
+        // Policy approval binds the confirmation to those resolved parameters instead.
+        if (action is Action.SendSms || action is Action.SendWhatsApp) return null
         if (action is Action.TypeText && slots.time != null) {
             if (ClockTime.conflicts(slots.time, action.text)) {
                 return "Refusing to type \"${action.text}\": the task time is " +

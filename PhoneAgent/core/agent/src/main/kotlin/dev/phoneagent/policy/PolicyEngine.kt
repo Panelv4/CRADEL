@@ -163,8 +163,9 @@ class PolicyEngine(private val config: PolicyConfig) {
 
         // READ actions are app-independent: they do not touch the foreground app, so the
         // app's risk category never escalates a pure inspection (the screen gate still
-        // governs what is READ from the screen itself).
-        if (action !is Action.ReadFile) {
+        // governs what is READ from the screen itself). search_contacts is the same
+        // class: a ContentProvider query that never interacts with the foreground app.
+        if (action !is Action.ReadFile && action !is Action.SearchContacts) {
             if (category == AppClassification.Category.FINANCIAL_OR_SECRETS) {
                 escalate(
                     RiskClass.FINANCIAL,
@@ -358,6 +359,23 @@ class PolicyEngine(private val config: PolicyConfig) {
                 Unit
             }
 
+            is Action.SearchContacts -> {
+                // Tier-1 ContentProvider read: no screen interaction, so app-independent
+                // like read_file (denylist/password hard denials above still apply to
+                // the screen that would be captured).
+                Unit
+            }
+
+            is Action.SendSms, is Action.SendWhatsApp -> {
+                // Tier-1 message sends: policy binds the confirmation to the resolved
+                // recipient + body (describe()), not to a generic tap description.
+                escalate(
+                    RiskClass.SENSITIVE,
+                    "Sends a message to a recipient.",
+                    "send.tool",
+                )
+            }
+
             is Action.Swipe, is Action.Scroll, is Action.Wait,
             is Action.AskUser, is Action.Done, is Action.Fail,
             // P5-3: no device effect — BENIGN default stands; denylist/password
@@ -366,8 +384,13 @@ class PolicyEngine(private val config: PolicyConfig) {
         }
 
         // ---------------------------------------------------------------- decision (P2 tiers)
-        val ruleUsed = rule.ifBlank { if (action is Action.ReadFile) "read.allow" else "routine.allow" }
-        val categoryUsed = if (risk == RiskClass.BENIGN && action is Action.ReadFile) {
+        val ruleUsed = rule.ifBlank {
+            if (action is Action.ReadFile || action is Action.SearchContacts) "read.allow" else "routine.allow"
+        }
+        val categoryUsed = if (
+            risk == RiskClass.BENIGN &&
+            (action is Action.ReadFile || action is Action.SearchContacts)
+        ) {
             PermissionCategory.READ
         } else {
             PermissionCategory.of(risk)

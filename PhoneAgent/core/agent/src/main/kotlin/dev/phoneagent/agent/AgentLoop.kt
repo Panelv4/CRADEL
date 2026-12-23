@@ -10,6 +10,7 @@ import dev.phoneagent.observation.CoordinateMapper
 import dev.phoneagent.observation.NodeResolver
 import dev.phoneagent.policy.UntrustedContent
 import dev.phoneagent.recovery.ProviderRetryPolicy
+import dev.phoneagent.tools.ToolResult
 import kotlin.random.Random
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
@@ -88,6 +89,12 @@ class AgentLoop(
         // A provider retry is always a new observation and model plan, never a replay.
         var providerRetryAttempt = 0
         var recoveringProvider = false
+        // Tier-1 tool context: true only after a native tool fully handled a step
+        // (Success without handoff) — the next step then runs on a synthetic
+        // observation with zero observer calls (no UI tree, no screenshot).
+        // Cleared when a UI action is blocked in a synthetic step (re-observe next)
+        // or when a real observation happens again.
+        var nativeContext = false
 
         try {
             stepLoop@ while (stepIndex < config.maxSteps) {
@@ -101,36 +108,66 @@ class AgentLoop(
                 // ---- observe
                 update { it.copy(status = stepStatus(forceShortPrompt || forceReobserve)) }
                 val observeStarted = System.nanoTime()
-                var before = observer.observe()
-                    ?: return finish(RunOutcome.Failed("Could not read the screen (accessibility service not connected?)."))
-
-                before.screenshotError?.let { err ->
-                    update { it.copy(lastError = err) }
-                }
-
-                if (before.isEmpty) {
-                    return finish(
-                        RunOutcome.Failed(
-                            "The screen has no readable content. It may be a secure (FLAG_SECURE) screen, " +
-                                "a blank window, or the app is still loading. Handing control back to you."
-                        )
-                    )
-                }
-
-                // Recovery ladder T2: a fresh settle + snapshot before spending another
-                // request on a screen we keep failing against.
-                if (forceReobserve) {
-                    forceReobserve = false
-                    delay(options.extraSettleMs)
-                    before = observer.observe()
-                        ?: return finish(RunOutcome.Failed("Could not read the screen (accessibility service not connected?)."))
-                    if (before.isEmpty) {
-                        return finish(
-                            RunOutcome.Failed(
-                                "The screen has no readable content after re-observation. " +
-                                    "Handing control back to you."
+                var syntheticStep = false
+                var before: Observation
+                if (nativeContext && !forceReobserve) {
+                    // Tier-1 handled the previous step: skip collecting the UI tree and
+                    // screenshot entirely (the token/latency save the tool layer exists for).
+                    before = toolContextObservation()
+                    syntheticStep = true
+                } else {
+                    val observed = observer.observe()
+                    if (observed == null) {
+                        // Screen unavailable. Tier-1 tools may still run (tool-only mode);
+                        // a screen REFUSAL (denylist/secure window) must keep ending the run.
+                        if (runner.handlesNative() && !options.screenRefusal()) {
+                            before = toolContextObservation()
+                            syntheticStep = true
+                            // T2 asked for a re-observe; we tried and there is no screen.
+                            // Stop reporting RECOVERING — the synthetic context IS the state.
+                            forceReobserve = false
+                        } else {
+                            return finish(RunOutcome.Failed("Could not read the screen (accessibility service not connected?)."))
+                        }
+                    } else {
+                        before = observed
+                        // A real screen ends any tool-only context (incl. T2's forced re-observe).
+                        nativeContext = false
+                        before.screenshotError?.let { err ->
+                            update { it.copy(lastError = err) }
+                        }
+                        if (before.isEmpty) {
+                            return finish(
+                                RunOutcome.Failed(
+                                    "The screen has no readable content. It may be a secure (FLAG_SECURE) screen, " +
+                                        "a blank window, or the app is still loading. Handing control back to you."
+                                )
                             )
-                        )
+                        }
+                        // Recovery ladder T2: a fresh settle + snapshot before spending another
+                        // request on a screen we keep failing against.
+                        if (forceReobserve) {
+                            forceReobserve = false
+                            delay(options.extraSettleMs)
+                            val again = observer.observe()
+                            if (again == null) {
+                                if (runner.handlesNative() && !options.screenRefusal()) {
+                                    before = toolContextObservation()
+                                    syntheticStep = true
+                                } else {
+                                    return finish(RunOutcome.Failed("Could not read the screen (accessibility service not connected?)."))
+                                }
+                            } else if (again.isEmpty) {
+                                return finish(
+                                    RunOutcome.Failed(
+                                        "The screen has no readable content after re-observation. " +
+                                            "Handing control back to you."
+                                    )
+                                )
+                            } else {
+                                before = again
+                            }
+                        }
                     }
                 }
 
@@ -506,7 +543,16 @@ class AgentLoop(
                     action.overlayLine(),
                 )
                 update { it.copy(status = RunStatus.ACTING) }
-                val blocked = order.block(action, before.treeText)
+                // Tier-1 tool context: UI traversal has no screen to aim at — block it
+                // (reason fed back to the model) and force a fresh observation next step.
+                val uiTraversal = action is Action.Tap || action is Action.TapNode ||
+                    action is Action.Swipe || action is Action.Scroll || action is Action.TypeText
+                val syntheticUiBlock = syntheticStep && uiTraversal
+                val blocked = if (syntheticUiBlock) {
+                    "no screen was collected (native tool context); UI actions need a fresh observation"
+                } else {
+                    order.block(action, before.treeText)
+                }
                 if (blocked != null) lastError = blocked
                 val dispatchRevision = options.uiRevision()
                 val dispatchStarted = System.nanoTime()
@@ -528,6 +574,22 @@ class AgentLoop(
                     order.note(action, before.treeText)
                 }
 
+                // Tier-1 outcome — only meaningful when run() actually executed this step
+                // (blocked/dry-run never reach the router; a stale result must not leak in).
+                val toolResult: ToolResult? = if (blocked == null && !config.dryRun) {
+                    runner.lastToolResult()
+                } else {
+                    null
+                }
+                val toolSuccess = toolResult as? ToolResult.Success
+                // handedOff=true (SMS/WhatsApp/app handoff) means another app opened:
+                // the screen changed, so verification and the next observation still apply.
+                val tier1Success = toolSuccess != null && toolSuccess.data["handedOff"] != true
+                val ambiguous = toolResult as? ToolResult.Ambiguous
+                // Native context persists only on a fully-handled tool step; anything
+                // else (blocked, failed, handoff, plain executor) needs a real screen again.
+                nativeContext = tier1Success
+
                 // ---- verify
                 val verifyStarted = System.nanoTime()
                 var changed = false
@@ -535,7 +597,16 @@ class AgentLoop(
                 var changeDetail: String? = null
                 var afterHash = before.hash
                 var afterPackage: String? = null
-                if (!config.dryRun) {
+                // Tier-1 fully handled it (nothing on screen to observe), an ambiguous
+                // pause (nothing was executed), or a UI action blocked on a synthetic
+                // screen (the next step re-observes anyway).
+                val skipVerify = tier1Success || ambiguous != null || syntheticUiBlock
+                // A tier-1 success is real progress: T1's history-dropping hold must not
+                // outlive it (verify never runs on this path, so `changed` can't clear it).
+                if (tier1Success) forceShortPrompt = false
+                var verifyRan = false
+                if (!config.dryRun && !skipVerify) {
+                    verifyRan = true
                     val wait = options.delayAfter()
                     if (wait > 0) {
                         val eventWait = options.awaitUiChange
@@ -639,7 +710,7 @@ class AgentLoop(
                         put("observation", observeMs)
                         put("prompt", promptMs)
                         if (blocked == null && !config.dryRun) put("dispatch", dispatchMs)
-                        if (!config.dryRun) put("verification", verifyMs)
+                        if (verifyRan) put("verification", verifyMs)
                     },
                     requestHash = backend.lastRequestHash,
                     requestChars = backend.lastRequestChars,
@@ -656,8 +727,20 @@ class AgentLoop(
                     )
                 }
 
+                // Ambiguous tool result: pause with numbered candidates instead of
+                // letting the model guess — same waiting state as ask_user, and no
+                // second model call. (Android resolves via the tool-chooser dialog
+                // before this point; null/timeout lands here.)
+                if (ambiguous != null) {
+                    return finish(RunOutcome.NeedsInput(ambiguousQuestion(ambiguous)))
+                }
+
                 previousPackage = before.packageName
-                if (changed) unchangedStreak = 0 else unchangedStreak += 1
+                // Tier-1 and synthetic steps carry no screen-change signal (verify was
+                // skipped) — leave the dead-end detector alone for them.
+                if (!tier1Success && !syntheticStep) {
+                    if (changed) unchangedStreak = 0 else unchangedStreak += 1
+                }
                 stepIndex += 1
                 // P3: a screen that never changes is a dead end. The prompt note at
                 // >=2 steps is advisory; at the configured streak the run ends and
@@ -683,6 +766,31 @@ class AgentLoop(
         } catch (e: Exception) {
             return finish(RunOutcome.Failed("Unexpected error: ${e.message}"))
         }
+    }
+
+    /**
+     * Synthetic observation used when a step was driven entirely by Tier-1 tools:
+     * the loop needs a `before` snapshot for bookkeeping, but no screen was (or
+     * could be) collected. Constant hash — the LoopGuard ladder still catches
+     * repeated actions on it, and detectOscillation skips all-same windows.
+     */
+    private fun toolContextObservation() = Observation(
+        packageName = null,
+        activityName = null,
+        treeText = "(native tool context — screen not collected)",
+        hash = "native-ctx",
+        nodeCount = 1,
+        truncated = false,
+    )
+
+    /** `ask_user`-style question for an ambiguous tool result: numbered candidates. */
+    private fun ambiguousQuestion(ambiguous: ToolResult.Ambiguous): String = buildString {
+        append(ambiguous.prompt)
+        ambiguous.candidates.forEachIndexed { index, candidate ->
+            append("\n${index + 1}) ${candidate.displayLabel}")
+            candidate.secondaryDetail?.let { detail -> append(" — $detail") }
+        }
+        append("\nReply with the number of your choice.")
     }
 
     private fun appendStep(record: StepRecord) {
@@ -836,6 +944,14 @@ data class AgentLoopOptions(
     val awaitUiChange: (suspend (revision: Long, timeoutMs: Long) -> Boolean)? = null,
     /** Overlay: circle the node we are about to use. */
     val onHighlight: (nodeId: String, label: String) -> Unit = { _, _ -> },
+    /**
+     * True when the last observe() returned null because the screen gate REFUSED
+     * the screen (denylist / secure window), not because Accessibility is merely
+     * unavailable. A refusal must never fall back to tool-only mode — the
+     * banking/UPI denylist guardrail keeps ending the run. Injected so the loop
+     * stays free of Android imports; default false preserves old behaviour.
+     */
+    val screenRefusal: () -> Boolean = { false },
 ) {
     fun delayAfter(): Long = if (delayAfterActionMs >= 0) delayAfterActionMs else speed.delayAfterActionMs
     fun extraSettle(): Long = if (extraSettleMs >= 0) extraSettleMs else speed.extraSettleMs

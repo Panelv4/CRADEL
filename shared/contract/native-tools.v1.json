@@ -1,0 +1,86 @@
+{
+  "contract": "cadel.native-tools",
+  "version": 1,
+  "source": "PhoneAgent/core/agent/src/main/kotlin/dev/phoneagent/tools/ (ToolSpec, NativeTool, ToolRegistry, ToolRouter) + PhoneAgent/app/src/main/java/dev/phoneagent/tools/AndroidTools.kt",
+  "purpose": "Tier-1 native tool layer running in front of the Accessibility loop: typed tools with prompt-visible schemas, preflight before policy/approval, and the Ambiguous/PreconditionFailed/FallbackRequired result vocabulary.",
+  "promptSection": {
+    "heading": "NATIVE TOOLS (run without touching the screen — prefer over tapping when listed):",
+    "lineFormat": "  {name} {parametersSchema} — {description}[ [changes state]][ [needs {requiredPermissions.join}]]",
+    "omittedWhen": "no tools registered (prompt stays byte-identical to pre-tool builds)"
+  },
+  "tools": [
+    {
+      "name": "search_contacts",
+      "platform": "android",
+      "params": { "query": "string" },
+      "requiredParams": ["query"],
+      "requiredPermissions": ["READ_CONTACTS"],
+      "requiredCapabilities": [],
+      "sideEffect": false,
+      "preflight": "READ_CONTACTS granted, else PreconditionFailed(PERMISSION_DENIED, recoverable=true)",
+      "outcomes": "0 matches → INVALID_ARGUMENTS(recoverable=true); 1 → Success(name, number); >1 → Ambiguous(id=normalized number); selected_candidate_id → Success for that candidate"
+    },
+    {
+      "name": "send_sms",
+      "platform": "android",
+      "params": { "recipient": "string", "message": "string" },
+      "requiredParams": ["recipient", "message"],
+      "requiredPermissions": ["SEND_SMS", "READ_CONTACTS"],
+      "requiredCapabilities": [],
+      "sideEffect": true,
+      "preflight": "name-recipient requires READ_CONTACTS, else PERMISSION_DENIED(recoverable=true)",
+      "outcomes": "SEND_SMS granted → SmsManager (multipart >160) Success, silent (no handedOff); else ACTION_SENDTO smsto: prefilled Success(handedOff=true); ActivityNotFound → UNSUPPORTED_ACTION(recoverable=false); SecurityException → PERMISSION_DENIED(recoverable=true)"
+    },
+    {
+      "name": "send_whatsapp",
+      "platform": "android",
+      "params": { "recipient": "string", "message": "string" },
+      "requiredParams": ["recipient", "message"],
+      "requiredPermissions": ["READ_CONTACTS"],
+      "requiredCapabilities": ["whatsapp-installed"],
+      "sideEffect": true,
+      "preflight": "com.whatsapp or com.whatsapp.w4b installed, else APP_NOT_INSTALLED(recoverable=true); name-recipient requires READ_CONTACTS",
+      "outcomes": "https://wa.me/<digits>?text=<urlencoded> setPackage → Success(handedOff=true, never claims sent); ActivityNotFound → APP_NOT_INSTALLED(recoverable=false); NOT_LOGGED_IN is undetectable from outside the app and is never emitted"
+    },
+    {
+      "name": "open_app",
+      "platform": "android",
+      "params": { "app": "string" },
+      "requiredParams": ["app"],
+      "requiredPermissions": [],
+      "requiredCapabilities": [],
+      "sideEffect": true,
+      "preflight": null,
+      "outcomes": "AppLauncher resolve (exact-pkg → exact-label → unique startsWith → unique contains) Found → launch → Success(handedOff=true); >1 match → Ambiguous(id=label); NotFound → PreconditionFailed(APP_NOT_INSTALLED, recoverable=false) — NOT FallbackRequired, the a11y loop could not launch it either"
+    },
+    {
+      "name": "set_alarm",
+      "platform": "android",
+      "params": { "hour": "int", "minute": "int", "label": "string?" },
+      "requiredParams": ["hour", "minute"],
+      "requiredPermissions": [],
+      "requiredCapabilities": [],
+      "sideEffect": true,
+      "preflight": null,
+      "outcomes": "hour 0–23 / minute 0–59 else INVALID_ARGUMENTS(recoverable=false); resolveActivity(ACTION_SET_ALARM) null → FallbackRequired; EXTRA_SKIP_UI intent → Success('Alarm intent sent for HH:MM (not yet verified)', no handedOff); ActivityNotFound race → FallbackRequired; SecurityException → UNSUPPORTED_ACTION(recoverable=false)"
+    }
+  ],
+  "resultVocabulary": {
+    "Success": { "fields": ["data", "summary"], "handedOff": "data.handedOff=true means another app opened and verification must run; absent means in-process and verify is skipped" },
+    "Ambiguous": { "fields": ["prompt", "candidates"], "candidate": { "id": "stable id re-sent as selected_candidate_id", "displayLabel": "label shown to the human", "secondaryDetail": "secondary line (number/package), nullable" }, "flow": "ToolChooser dialog (in-app, primary) or numbered chat line (display-only fallback) → one bounded re-invoke with selected_candidate_id; no guess, no second model call" },
+    "PreconditionFailed": { "fields": ["code", "message", "recoverable"], "codes": ["PERMISSION_DENIED", "APP_NOT_INSTALLED", "NOT_LOGGED_IN", "UNSUPPORTED_ACTION", "INVALID_ARGUMENTS"], "flow": "preflight short-circuits BEFORE policy and approval; surfaced to the model as 'FAILED [code]: message (fix the condition, then retry)' when recoverable" },
+    "FallbackRequired": { "fields": ["reason"], "flow": "Tier-3 (existing Accessibility loop) executes the original action through the normal guarded path" }
+  },
+  "tierRouting": {
+    "tier1": "registered NativeTool (OS APIs / ContentProviders / Intents) — runs without Accessibility",
+    "tier2": "Tier2Connector stub (future platform connectors; returns null today)",
+    "tier3": "existing Accessibility loop via GuardedActionRunner.execute",
+    "order": "preflight → policy check → approval (fingerprint-bound) → stop/auth/stale guards → dispatch",
+    "toolOnlyMode": "accessibility off + no screen refusal → loop proceeds with synthetic native-tool context; a screen REFUSAL (denylist) still ends the run via AgentLoopOptions.screenRefusal"
+  },
+  "verifySemantics": {
+    "handedOffTrue": "another app opened → loop re-observes and verifies",
+    "handedOffAbsent": "in-process OS call → verify skipped, next step uses synthetic native context",
+    "summaryHonesty": "summaries never claim delivery or persistence the platform cannot prove ('handed to the carrier, not yet verified'; 'Alarm intent sent … (not yet verified)')"
+  }
+}
