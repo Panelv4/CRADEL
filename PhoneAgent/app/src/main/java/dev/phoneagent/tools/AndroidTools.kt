@@ -253,7 +253,7 @@ class SendSmsTool(private val context: Context) : NativeTool {
         val sms = SmsManager.getDefault()
         val parts = sms.divideMessage(message)
         if (parts.size > 1) {
-            sms.sendMultipartTextNumber(number, null, parts, null, null)
+            sms.sendMultipartTextMessage(number, null, parts, null, null)
         } else {
             sms.sendTextMessage(number, null, message, null, null)
         }
