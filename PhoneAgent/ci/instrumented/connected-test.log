@@ -1,8 +1,8 @@
 Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :core:agent:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
-> Task :app:preBuild UP-TO-DATE
 > Task :core:geometry:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
 > Task :app:preDebugBuild UP-TO-DATE
 > Task :core:agent:processResources NO-SOURCE
 > Task :app:generateDebugBuildConfig FROM-CACHE
@@ -15,8 +15,12 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:checkDebugAarMetadata
 > Task :app:mapDebugSourceSetPaths
 > Task :app:generateDebugResources FROM-CACHE
+> Task :core:agent:compileKotlin FROM-CACHE
+> Task :core:agent:compileJava NO-SOURCE
+> Task :core:agent:classes UP-TO-DATE
 > Task :app:mergeDebugResources FROM-CACHE
 > Task :app:packageDebugResources FROM-CACHE
+> Task :core:agent:jar
 > Task :app:parseDebugLocalResources FROM-CACHE
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug FROM-CACHE
@@ -24,8 +28,11 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:processDebugManifest FROM-CACHE
 > Task :app:processDebugManifestForPackage FROM-CACHE
 > Task :app:processDebugResources FROM-CACHE
+> Task :app:compileDebugKotlin FROM-CACHE
 > Task :app:javaPreCompileDebug FROM-CACHE
+> Task :app:compileDebugJavaWithJavac FROM-CACHE
 > Task :app:preDebugAndroidTestBuild SKIPPED
+> Task :app:bundleDebugClassesToCompileJar
 > Task :app:processDebugAndroidTestManifest
 > Task :app:generateDebugAndroidTestBuildConfig FROM-CACHE
 > Task :app:checkDebugAndroidTestAarMetadata
@@ -41,11 +48,22 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:mergeDebugAssets
 > Task :app:compressDebugAssets FROM-CACHE
 > Task :app:desugarDebugFileDependencies FROM-CACHE
+> Task :app:dexBuilderDebug FROM-CACHE
+> Task :app:mergeDebugGlobalSynthetics FROM-CACHE
+> Task :app:processDebugJavaRes
 > Task :app:mergeDebugStartupProfile
 > Task :app:mergeDebugJniLibFolders
 > Task :app:checkDebugDuplicateClasses
-> Task :app:validateSigningDebug
+> Task :app:mergeDebugNativeLibs
 > Task :app:mergeExtDexDebug FROM-CACHE
+> Task :app:mergeLibDexDebug FROM-CACHE
+> Task :app:mergeProjectDexDebug FROM-CACHE
+
+> Task :app:stripDebugDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libdatastore_shared_counter.so, libimage_processing_util_jni.so.
+
+> Task :app:mergeDebugJavaResource
+> Task :app:validateSigningDebug
 > Task :app:writeDebugAppMetadata
 > Task :app:writeDebugSigningConfigVersions
 > Task :app:mergeDebugAndroidTestShaders
@@ -55,70 +73,42 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:compressDebugAndroidTestAssets FROM-CACHE
 > Task :app:desugarDebugAndroidTestFileDependencies FROM-CACHE
 > Task :app:checkDebugAndroidTestDuplicateClasses
-> Task :app:mergeDebugAndroidTestJniLibFolders
 > Task :app:mergeExtDexDebugAndroidTest FROM-CACHE
-> Task :app:validateSigningDebugAndroidTest
-> Task :app:writeDebugAndroidTestSigningConfigVersions
-
-> Task :core:agent:compileKotlin
-w: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/main/kotlin/dev/phoneagent/actions/ActionParser.kt:398:67 Unchecked cast of 'kotlin.Any?' to 'kotlin.collections.Map<kotlin.String, kotlin.Any?>'.
-w: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/main/kotlin/dev/phoneagent/agent/AgentLoop.kt:312:46 Condition is always 'true'.
-w: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/main/kotlin/dev/phoneagent/service/GuardedActionRunner.kt:121:24 Condition is always 'true'.
-w: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/main/kotlin/dev/phoneagent/service/GuardedActionRunner.kt:241:37 Condition is always 'true'.
-w: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/core/agent/src/main/kotlin/dev/phoneagent/service/GuardedActionRunner.kt:247:24 Condition is always 'true'.
-
-> Task :core:agent:compileJava NO-SOURCE
-> Task :core:agent:classes UP-TO-DATE
-> Task :core:agent:jar
-> Task :app:mergeDebugNativeLibs
+> Task :app:mergeLibDexDebugAndroidTest FROM-CACHE
+> Task :app:mergeDebugAndroidTestJniLibFolders
 > Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
 > Task :app:stripDebugAndroidTestDebugSymbols NO-SOURCE
+> Task :app:validateSigningDebugAndroidTest
+> Task :app:writeDebugAndroidTestSigningConfigVersions
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
 
-> Task :app:stripDebugDebugSymbols
-Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libdatastore_shared_counter.so, libimage_processing_util_jni.so.
-
-> Task :app:mergeLibDexDebugAndroidTest FROM-CACHE
-> Task :app:mergeLibDexDebug
-
-> Task :app:compileDebugKotlin
-w: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/PhoneAgentRoot.kt:75:64 'val Icons.Outlined.List: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Outlined.List.
-w: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/chat/AssistantScreen.kt:672:39 'val Icons.Filled.VolumeUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.VolumeUp.
-w: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/companion/CompanionChrome.kt:176:34 'val Icons.Filled.KeyboardReturn: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.KeyboardReturn.
-w: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/stop/ApprovalBroker.kt:122:14 'fun setPriority(p0: Int): Notification.Builder!' is deprecated. Deprecated in Java.
-w: file:///home/runner/work/CRADEL/CRADEL/PhoneAgent/app/src/main/java/dev/phoneagent/ui/stop/ApprovalBroker.kt:122:39 'static field PRIORITY_HIGH: Int' is deprecated. Deprecated in Java.
-
-> Task :app:compileDebugJavaWithJavac
-> Task :app:bundleDebugClassesToCompileJar
-> Task :app:dexBuilderDebug
-> Task :app:mergeDebugGlobalSynthetics FROM-CACHE
-> Task :app:processDebugJavaRes
-> Task :app:mergeProjectDexDebug
 > Task :app:compileDebugAndroidTestKotlin
-> Task :app:mergeDebugJavaResource
+e: The daemon has terminated unexpectedly on startup attempt #1 with error code: 0. The daemon process output:
+    1. Kotlin compile daemon is ready
+
 > Task :app:compileDebugAndroidTestJavaWithJavac
 > Task :app:dexBuilderDebugAndroidTest
 > Task :app:mergeDebugAndroidTestGlobalSynthetics FROM-CACHE
 > Task :app:processDebugAndroidTestJavaRes
-> Task :app:mergeProjectDexDebugAndroidTest
 > Task :app:mergeDebugAndroidTestJavaResource
+> Task :app:mergeProjectDexDebugAndroidTest
 > Task :app:packageDebugAndroidTest
-> Task :app:packageDebug
-> Task :app:createDebugApkListingFileRedirect
 > Task :app:createDebugAndroidTestApkListingFileRedirect
 [EmulatorConsole]: Failed to start Emulator console for 5554
 
 > Task :app:connectedDebugAndroidTest
-Starting 9 tests on emulator-5554 - 11
+Starting 11 tests on emulator-5554 - 11
 
-dev.phoneagent.data.AuditLogInstrumentedTest > initializationError[emulator-5554 - 11] [31mFAILED [0m
-	java.lang.RuntimeException: Failed to instantiate test runner class androidx.test.internal.runner.junit4.AndroidJUnit4ClassRunner
-	
+dev.phoneagent.data.AuditLogInstrumentedTest > retentionPruneKeepsTodaysFile[emulator-5554 - 11] [31mFAILED [0m
+	java.lang.AssertionError: today's file is never age-pruned: [audit-2023-11-14.jsonl]
+	at org.junit.Assert.fail(Assert.java:89)
 Tests on emulator-5554 - 11 failed: There was 1 failure(s).
 
-Finished 9 tests on emulator-5554 - 11
+Finished 11 tests on emulator-5554 - 11
 
 > Task :app:connectedDebugAndroidTest FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1798052927905.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1798053395070.json
 
 FAILURE: Build failed with an exception.
 
@@ -171,7 +161,7 @@ Caused by: org.gradle.api.GradleException: There were failing tests. See the rep
 	at com.android.build.gradle.internal.tasks.NonIncrementalTask$taskAction$$inlined$recordTaskAction$1.invoke(BaseTask.kt:66)
 	at com.android.build.gradle.internal.tasks.Blocks.recordSpan(Blocks.java:51)
 	at com.android.build.gradle.internal.tasks.NonIncrementalTask.taskAction(NonIncrementalTask.kt:97)
-	at jdk.internal.reflect.GeneratedMethodAccessor85.invoke(Unknown Source)
+	at jdk.internal.reflect.GeneratedMethodAccessor79.invoke(Unknown Source)
 	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
 	at org.gradle.internal.reflect.JavaMethod.invoke(JavaMethod.java:125)
 	at org.gradle.api.internal.project.taskfactory.StandardTaskAction.doExecute(StandardTaskAction.java:58)
@@ -295,5 +285,5 @@ Caused by: org.gradle.api.GradleException: There were failing tests. See the rep
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
 
 
-BUILD FAILED in 1m 34s
-72 actionable tasks: 44 executed, 28 from cache
+BUILD FAILED in 50s
+72 actionable tasks: 38 executed, 34 from cache
