@@ -14,6 +14,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -94,7 +95,58 @@ def _redacted_log_entry(record: dict) -> dict:
     }
 
 
-def create_server(config: ServerConfig) -> ThreadingHTTPServer:
+_NODE_LINE = re.compile(r'^\s*(n\d+) (\S+)(?: "(.*)")?(.*)$')
+
+
+def parse_app_prompt(text: str) -> tuple[str, dict] | None:
+    """(task, screen) from the PhoneAgent user prompt, or None for a chat turn."""
+    task = re.search(r"^TASK: (.*)$", text, re.MULTILINE)
+    data = re.search(r"<<<SCREEN_DATA>>>\n(.*?)\n?<<<END_SCREEN_DATA>>>", text, re.DOTALL)
+    if not task or not data:
+        return None
+    package = re.search(r"^FOREGROUND: (\S+)", text, re.MULTILINE)
+    nodes = []
+    for line in data.group(1).splitlines():
+        m = _NODE_LINE.match(line)
+        if not m:
+            continue
+        node_id, role, label, rest = m.groups()
+        flags = set(re.split(r"[\s,]+", rest.strip()))
+        nodes.append({"id": node_id, "role": role, "text": label or "",
+                      "clickable": "tap" in flags, "editable": "edit" in flags})
+    return task.group(1).strip(), {"package": package.group(1) if package else "", "nodes": nodes}
+
+
+def chat_completion(backend, request: dict) -> tuple[dict, dict]:
+    """OpenAI /chat/completions shim so the app can use this server as a provider."""
+    users = [m for m in request.get("messages", []) if m.get("role") == "user"]
+    content = users[-1].get("content", "") if users else ""
+    image_b64 = None
+    if isinstance(content, list):
+        for part in content:
+            if part.get("type") == "image_url":
+                image_b64 = part.get("image_url", {}).get("url", "").partition("base64,")[2] or None
+        content = "\n".join(p.get("text", "") for p in content if p.get("type") == "text")
+    parsed = parse_app_prompt(content)
+    if parsed is None:
+        screen, result = {}, {}
+        reply = {"intent": "conversation", "task": "",
+                 "reply": "This CRADEL model only chooses phone actions; it cannot chat."}
+    else:
+        task, screen = parsed
+        result = backend.infer(task, screen, [], image_b64)
+        reply = result["action"]
+        if not result["contract_valid"]:
+            reply = {"thought": "Invalid model output.", "action": "fail",
+                     "params": {"reason": "CRADEL model returned an action outside the contract"}}
+    body = {"object": "chat.completion", "model": "CRADEL-INTELLIGENCE",
+            "choices": [{"index": 0, "finish_reason": "stop",
+                         "message": {"role": "assistant", "content": json.dumps(reply)}}]}
+    return body, {"task": parsed[0] if parsed else "", "screen": screen,
+                  "result": result, "image_b64": image_b64}
+
+
+def create_server(config: ServerConfig, port: int = 0) -> ThreadingHTTPServer:
     semaphore = threading.Semaphore(config.concurrency)
     state = {"started": time.time(), "requests": 0}
 
@@ -135,13 +187,25 @@ def create_server(config: ServerConfig) -> ThreadingHTTPServer:
         def do_POST(self):
             if not self._authed():
                 return self._send(401, {"error": "unauthorized"})
-            if self.path not in ("/v1/action", "/v1/action/stream"):
+            if self.path not in ("/v1/action", "/v1/action/stream", "/v1/chat/completions"):
                 return self._send(404, {"error": "not found"})
             if not semaphore.acquire(blocking=False):
                 return self._send(503, {"error": "at capacity", "retry_after_s": 2})
             try:
                 length = int(self.headers.get("Content-Length", 0))
                 req = json.loads(self.rfile.read(length) or b"{}")
+                if self.path == "/v1/chat/completions":
+                    if req.get("stream"):
+                        # The app falls back to a non-streaming request on 400.
+                        return self._send(400, {"error": "streaming is not supported"})
+                    t0 = time.time()
+                    body, record = chat_completion(config.backend, req)
+                    state["requests"] += 1
+                    if config.log_path:
+                        record["latency_s"] = round(time.time() - t0, 3)
+                        with open(config.log_path, "a") as f:
+                            f.write(json.dumps(_redacted_log_entry(record)) + "\n")
+                    return self._send(200, body)
                 task = req.get("task", "")
                 screen = req.get("screen", {})
                 history = req.get("history", [])
@@ -176,12 +240,11 @@ def create_server(config: ServerConfig) -> ThreadingHTTPServer:
             finally:
                 semaphore.release()
 
-    return ThreadingHTTPServer(("0.0.0.0", 0), Handler)
+    return ThreadingHTTPServer(("0.0.0.0", port), Handler)
 
 
 def run_server(config: ServerConfig, port: int = 8090) -> None:
-    httpd = create_server(config)
-    httpd.server_address = ("0.0.0.0", port)
+    httpd = create_server(config, port)
     print(f"CRADEL-INTELLIGENCE serving on :{port} (version {config.model_version}, "
           f"backend {config.backend.name}, teachers NOT required)")
     httpd.serve_forever()

@@ -1,9 +1,14 @@
 package dev.phoneagent.actions
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
+import androidx.core.content.ContextCompat
+import dev.phoneagent.tools.LookupCache
+import kotlin.concurrent.thread
 
 /**
  * Resolves "Settings", "settings", "chrome", "com.android.settings" to a launchable package.
@@ -16,10 +21,12 @@ class AppLauncher(private val context: Context) {
 
     data class AppEntry(val packageName: String, val label: String)
 
-    private var cache: List<AppEntry>? = null
-
     fun installedApps(): List<AppEntry> {
-        cache?.let { return it }
+        watchPackages(context.applicationContext)
+        return cache.get().orEmpty()
+    }
+
+    private fun queryInstalledApps(): List<AppEntry> {
         val pm = context.packageManager
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val resolved = pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
@@ -28,7 +35,6 @@ class AppLauncher(private val context: Context) {
             val label = info.loadLabel(pm).toString()
             AppEntry(pkg, label)
         }.distinctBy { it.packageName }.sortedBy { it.label.lowercase() }
-        cache = entries
         return entries
     }
 
@@ -84,4 +90,37 @@ class AppLauncher(private val context: Context) {
     }
 
     fun openSettings(): Boolean = launch("com.android.settings")
+
+    /** One app list per process, invalidated by package install/remove/change. */
+    private companion object {
+        @Volatile
+        var appContext: Context? = null
+        var watching = false
+
+        val cache = LookupCache<List<AppEntry>> {
+            appContext?.let { AppLauncher(it).queryInstalledApps() }?.takeIf { it.isNotEmpty() }
+        }
+
+        @Synchronized
+        fun watchPackages(app: Context) {
+            appContext = app
+            if (watching) return
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_PACKAGE_ADDED)
+                addAction(Intent.ACTION_PACKAGE_REMOVED)
+                addAction(Intent.ACTION_PACKAGE_CHANGED)
+                addAction(Intent.ACTION_PACKAGE_REPLACED)
+                addDataScheme("package")
+            }
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    cache.invalidate()
+                    thread(name = "app-cache") { runCatching { cache.get() } }
+                }
+            }
+            watching = runCatching {
+                ContextCompat.registerReceiver(app, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            }.isSuccess
+        }
+    }
 }

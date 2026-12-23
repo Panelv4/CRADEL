@@ -6,6 +6,13 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import android.net.Uri
 import android.provider.ContactsContract
 import android.telephony.SmsManager
@@ -25,7 +32,7 @@ import dev.phoneagent.actions.AppLauncher
  */
 
 /** One lookup row: display name, raw number, canonical form (Ambiguous candidate id). */
-private data class ContactMatch(val name: String, val rawNumber: String, val normalized: String)
+internal data class ContactMatch(val name: String, val rawNumber: String, val normalized: String)
 
 /** Canonical phone form: digits, leading `+` preserved — used as candidate ids. */
 private fun normalizeNumber(raw: String): String {
@@ -54,29 +61,94 @@ private const val CHOICE_LIMIT = 8
  */
 private fun lookupContacts(context: Context, query: String): List<ContactMatch> {
     val byNumber = LinkedHashMap<String, ContactMatch>()
-    val uri = ContactsContract.CommonDataKinds.Phone.CONTENT_URI
+    for (row in NativeLookups.contacts(context)) {
+        if (!row.name.contains(query, ignoreCase = true) &&
+            !row.rawNumber.contains(query, ignoreCase = true)
+        ) {
+            continue
+        }
+        if (row.normalized !in byNumber) byNumber[row.normalized] = row
+    }
+    return byNumber.values.sortedBy { it.name.lowercase() }
+}
+
+/** Every phone row, or null when the provider cannot be read (never cached). */
+private fun queryAllContacts(context: Context): List<ContactMatch>? {
     val projection = arrayOf(
         ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
         ContactsContract.CommonDataKinds.Phone.NUMBER,
     )
-    val selection = buildString {
-        append(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME).append(" LIKE ? OR ")
-        append(ContactsContract.CommonDataKinds.Phone.NUMBER).append(" LIKE ?")
-    }
-    val selectionArgs = arrayOf("%$query%", "%$query%")
-    context.contentResolver.query(uri, projection, selection, selectionArgs, null)?.use { cursor ->
+    val uri = ContactsContract.CommonDataKinds.Phone.CONTENT_URI
+    return context.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
         val nameIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
         val numberIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
-        if (nameIndex < 0 || numberIndex < 0) return emptyList()
+        if (nameIndex < 0 || numberIndex < 0) return null
+        val rows = ArrayList<ContactMatch>(cursor.count)
         while (cursor.moveToNext()) {
             val name = cursor.getString(nameIndex) ?: continue
             val raw = cursor.getString(numberIndex) ?: continue
             val normalized = normalizeNumber(raw)
-            if (normalized.isEmpty() || normalized in byNumber) continue
-            byNumber[normalized] = ContactMatch(name, raw, normalized)
+            if (normalized.isNotEmpty()) rows.add(ContactMatch(name, raw, normalized))
+        }
+        rows
+    }
+}
+
+/**
+ * Process-wide contacts snapshot. A ContentObserver invalidates it and reloads in
+ * the background. Without a registered observer nothing is cached, so a changed
+ * number is never served stale; permission is re-checked on every read.
+ */
+internal object NativeLookups {
+    private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    @Volatile
+    private var appContext: Context? = null
+
+    @Volatile
+    private var observing = false
+
+    private val cache = LookupCache { appContext?.let(::queryAllContacts) }
+
+    private fun contactsSnapshot(context: Context): List<ContactMatch>? {
+        val app = context.applicationContext
+        appContext = app
+        if (!app.hasPermission(Manifest.permission.READ_CONTACTS)) {
+            cache.invalidate()
+            return null
+        }
+        if (!observe(app)) return runCatching { queryAllContacts(app) }.getOrNull()
+        return cache.get()
+    }
+
+    fun contacts(context: Context): List<ContactMatch> = contactsSnapshot(context).orEmpty()
+
+    @Synchronized
+    private fun observe(app: Context): Boolean {
+        if (observing) return true
+        observing = runCatching {
+            app.contentResolver.registerContentObserver(
+                ContactsContract.AUTHORITY_URI,
+                true,
+                object : ContentObserver(Handler(Looper.getMainLooper())) {
+                    override fun onChange(selfChange: Boolean) {
+                        cache.invalidate()
+                        warm(app)
+                    }
+                },
+            )
+        }.isSuccess
+        return observing
+    }
+
+    /** Populate both lookup caches off the main thread. */
+    fun warm(context: Context) {
+        val app = context.applicationContext
+        io.launch {
+            runCatching { AppLauncher(app).installedApps() }
+            runCatching { contactsSnapshot(app) }
         }
     }
-    return byNumber.values.sortedBy { it.name.lowercase() }
 }
 
 /** Ambiguous result over contact matches; notes truncation when the list is capped. */

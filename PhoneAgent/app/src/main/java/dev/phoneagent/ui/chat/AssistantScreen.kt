@@ -332,7 +332,10 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                     localOnly = effective.localOnly,
                     grammar = null,
                     schemaEnabled = false,
-                    toolCallsEnabled = false
+                    toolCallsEnabled = false,
+                    reasoningEffort = dev.phoneagent.llm.resolveReasoningEffort(
+                        effective.reasoningEffort, effective.modelName,
+                    ),
                 )
                 val activeTask = run.task.takeIf { run.isActive }
                 val systemPrompt = """

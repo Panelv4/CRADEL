@@ -37,6 +37,7 @@ class PhoneAgentAccessibilityService : AccessibilityService() {
         launcher = AppLauncher(this)
         executor = ActionExecutor(this, treeBuilder!!, launcher!!)
         Exposure.uiChanges.invalidate()
+        Exposure.windowChanges.invalidate()
         Exposure.boundInstance = this
         Exposure.connectedFlow.value = true
     }
@@ -48,6 +49,14 @@ class PhoneAgentAccessibilityService : AccessibilityService() {
             ActivityTracker.onWindowChanged(e.className?.toString())
         }
         Exposure.uiChanges.invalidate()
+        // Pacing wakes only on window changes of OTHER apps: our own HUD/orb redraws
+        // must not look like the target app reacting to an action.
+        if ((e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+                e.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) &&
+            e.packageName?.toString() != packageName
+        ) {
+            Exposure.windowChanges.invalidate()
+        }
         Exposure.eventCountFlow.value += 1
         Exposure.lastEventAtFlow.value = System.currentTimeMillis()
     }
@@ -82,6 +91,7 @@ class PhoneAgentAccessibilityService : AccessibilityService() {
         var boundInstance: PhoneAgentAccessibilityService? = null
 
         val uiChanges = UiChangeSignal()
+        val windowChanges = UiChangeSignal()
         val connectedFlow = MutableStateFlow(false)
         val currentPackageFlow = MutableStateFlow<String?>(null)
         val eventCountFlow = MutableStateFlow(0)
@@ -94,6 +104,9 @@ class PhoneAgentAccessibilityService : AccessibilityService() {
 
         /** Conflated event revisions; a hint only, not a replacement for a fresh tree. */
         val uiChanges: UiChangeSignal get() = Exposure.uiChanges
+
+        /** Window state/content changes from other apps; drives post-action waits. */
+        val windowChanges: UiChangeSignal get() = Exposure.windowChanges
 
         val connected: StateFlow<Boolean> = Exposure.connectedFlow.asStateFlow()
         val currentPackage: StateFlow<String?> = Exposure.currentPackageFlow.asStateFlow()

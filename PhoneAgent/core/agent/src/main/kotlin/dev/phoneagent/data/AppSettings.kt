@@ -64,6 +64,8 @@ data class AppSettings(
      * docs/BENCHMARKS.md before enabling; enablement is a separate decision.
      */
     val toolCallsExperiment: Boolean = false,
+    /** "" = auto ("low" for gpt-oss), "off", "low", "medium" or "high". */
+    val reasoningEffort: String = "",
     /**
      * P6-1 (G1): which backend family runs inference. Default keeps the Termux
      * sidecar path; ON_DEVICE honestly refuses to start a run (runRefusal()).

@@ -81,7 +81,9 @@ data class ChatCompletionRequest(
      * P2-5 experiment (default-OFF flag): function tools for the native tool-calls rung.
      * Null is omitted entirely, so default requests stay byte-identical.
      */
-    val tools: List<ToolDef>? = null
+    val tools: List<ToolDef>? = null,
+    /** Reasoning models only ("low" / "medium" / "high"); null is omitted. */
+    @SerialName("reasoning_effort") val reasoningEffort: String? = null,
 )
 
 /** OpenAI `response_format` object as llama-server documents it for /chat/completions. */

@@ -11,7 +11,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
-import dev.phoneagent.MainActivity
+import dev.phoneagent.ui.voice.OrbVoiceActivity
 import dev.phoneagent.R
 
 /**
@@ -26,9 +26,10 @@ class FloatingOrbService : Service() {
     override fun onCreate() {
         super.onCreate()
         createChannel()
-        val talkIntent = Intent(this, MainActivity::class.java)
+        // Never MainActivity: talking must not pull the user out of their current app.
+        val talkIntent = Intent(this, OrbVoiceActivity::class.java)
             .setAction(ACTION_TALK)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val talkPendingIntent = PendingIntent.getActivity(
             this,
             REQUEST_TALK,
@@ -75,8 +76,8 @@ class FloatingOrbService : Service() {
         val open = PendingIntent.getActivity(
             this,
             REQUEST_TALK,
-            Intent(this, MainActivity::class.java).setAction(ACTION_TALK)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            Intent(this, OrbVoiceActivity::class.java).setAction(ACTION_TALK)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val disable = PendingIntent.getService(

@@ -29,5 +29,7 @@ class PhoneAgentApp : Application() {
         instance = this
         // Lets the approval broker post heads-up notifications without context plumbing.
         dev.phoneagent.ui.stop.AppContextHolder.context = applicationContext
+        // Pre-load the app list and contacts so the first native command pays no query.
+        dev.phoneagent.tools.NativeLookups.warm(this)
     }
 }

@@ -44,6 +44,8 @@ class UiTreeBuilder(private val service: PhoneAgentAccessibilityService) {
         val index = HashMap<String, AccessibilityNodeInfo>()
         var counter = 0
         var passwordSeen = false
+        val screen = service.getSystemService(android.view.WindowManager::class.java)
+            .maximumWindowMetrics.bounds
 
         fun build(node: AccessibilityNodeInfo, depth: Int): UiNode? {
             if (depth > MAX_DEPTH || counter >= MAX_NODES_HARD) return null
@@ -57,7 +59,11 @@ class UiTreeBuilder(private val service: PhoneAgentAccessibilityService) {
 
             node.getBoundsInScreen(tmpRect)
             val bounds = Rect2(tmpRect.left, tmpRect.top, tmpRect.right, tmpRect.bottom)
-            val isVisible = node.isVisibleToUser && !bounds.isEmpty
+            // Off-screen nodes cannot receive a gesture, so they are not addressable.
+            val isVisible = node.isVisibleToUser && !bounds.isEmpty &&
+                Rect.intersects(tmpRect, screen)
+            // An invisible leaf contributes nothing (password check is already done).
+            if (!isVisible && node.childCount == 0) return null
 
             // Hidden nodes still get walked (their children may be visible), but only
             // visible+bounded nodes are addressable, because a gesture needs a point.
@@ -111,7 +117,9 @@ class UiTreeBuilder(private val service: PhoneAgentAccessibilityService) {
         }
 
         // Prefer the root that belongs to the focused window, else the first with content.
-        val ordered = roots.sortedByDescending { it.packageName?.toString() == focusedPackage() }
+        // Looked up once: rootInActiveWindow is an IPC call.
+        val focused = focusedPackage()
+        val ordered = roots.sortedByDescending { it.packageName?.toString() == focused }
         val syntheticChildren = ArrayList<UiNode>(ordered.size)
         for (root in ordered) {
             build(root, 0)?.let { syntheticChildren.add(it) }

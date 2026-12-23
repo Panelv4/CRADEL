@@ -53,6 +53,13 @@ object ProviderTemplates {
             kind = ProviderProfile.Kind.CLOUD,
             hint = "Gemini 3.1 Flash-Lite via Google's native API; set the key after adding.",
         ),
+        Template(
+            label = "CRADEL (self-hosted)",
+            baseUrl = "http://127.0.0.1:8090/v1",
+            modelName = "CRADEL-INTELLIGENCE",
+            kind = ProviderProfile.Kind.LOCAL,
+            hint = "Experimental: needs the model/factory server and your own trained weights.",
+        ),
     )
 }
 

@@ -13,6 +13,8 @@ import dev.phoneagent.observation.UiTreeBuilder
 import dev.phoneagent.shizuku.ShizukuPolicy
 import dev.phoneagent.shizuku.ShizukuSupport
 import kotlinx.coroutines.delay
+import dev.phoneagent.observation.awaitUiUpdate
+import dev.phoneagent.service.PhoneAgentAccessibilityService
 
 /**
  * Turns an [Action] into a device side effect and reports what happened.
@@ -151,8 +153,12 @@ class ActionExecutor(
         val gesture = ScrollGeometry.scrollToGesture(a.direction, cx, cy, span)
         var allOk = true
         repeat(a.amount) {
+            val revision = PhoneAgentAccessibilityService.windowChanges.revisions.value.number
             if (!gestures.swipe(gesture.x1, gesture.y1, gesture.x2, gesture.y2, 260)) allOk = false
-            delay(120)
+            // Next repeat as soon as the list reports it moved, at most 120 ms.
+            awaitUiUpdate(revision, 120) { r, t ->
+                PhoneAgentAccessibilityService.windowChanges.awaitAfter(r, t)
+            }
         }
         return if (allOk) Result.Ok("scrolled screen ${a.direction} x${a.amount} by drag gesture")
         else Result.Failed("Swipe gesture for scrolling was rejected.")

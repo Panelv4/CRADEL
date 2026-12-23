@@ -17,6 +17,8 @@ fun createBackend(
     schemaEnabled: Boolean = true,
     toolCallsEnabled: Boolean = false,
     readTimeoutMs: Long = 180_000,
+    /** OpenAI-compatible only; see [resolveReasoningEffort]. */
+    reasoningEffort: String? = null,
 ): LlmBackend = when (protocol) {
     ProviderProtocol.OPENAI_COMPAT -> OpenAiCompatBackend(
         baseUrl = baseUrl,
@@ -27,6 +29,7 @@ fun createBackend(
         schemaEnabled = schemaEnabled,
         toolCallsEnabled = toolCallsEnabled,
         readTimeoutMs = readTimeoutMs,
+        reasoningEffort = reasoningEffort,
     )
 
     // GBNF is llama.cpp-specific with no Gemini equivalent — dropped here rather than
@@ -41,3 +44,14 @@ fun createBackend(
         readTimeoutMs = readTimeoutMs,
     )
 }
+
+/**
+ * The optional provider flag: "low" / "medium" / "high" are sent as-is, "off" sends
+ * nothing, and blank (default) sends "low" only to gpt-oss reasoning models.
+ */
+fun resolveReasoningEffort(setting: String, modelName: String): String? =
+    when (val value = setting.trim().lowercase()) {
+        "low", "medium", "high" -> value
+        "" -> "low".takeIf { "gpt-oss" in modelName.lowercase() }
+        else -> null
+    }

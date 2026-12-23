@@ -51,7 +51,8 @@ data class VisionChatRequest(
     val grammar: String? = null,
     @SerialName("response_format") val responseFormat: ResponseFormat? = null,
     /** P2-5 experiment: same tools[] as the text path (default omitted). */
-    val tools: List<ToolDef>? = null
+    val tools: List<ToolDef>? = null,
+    @SerialName("reasoning_effort") val reasoningEffort: String? = null,
 )
 
 object VisionJson {
