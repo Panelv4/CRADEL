@@ -36,11 +36,19 @@ class AuditLogInstrumentedTest {
         approval = null,
     )
 
+    // JUnit requires @Before/@After methods to be void. The expression-body form
+    // (`= runBlocking { ... }`) leaks clear()'s non-Unit return type into the method
+    // signature, which invalidated the whole class ("Method wipe() should be void")
+    // the first time this suite ever actually ran on the emulator.
     @Before
-    fun wipe() = runBlocking { AuditLog(context).clear() }
+    fun wipe() {
+        runBlocking { AuditLog(context).clear() }
+    }
 
     @After
-    fun cleanup() = runBlocking { AuditLog(context).clear() }
+    fun cleanup() {
+        runBlocking { AuditLog(context).clear() }
+    }
 
     @Test
     fun appendThenReadBackTheExactEntry() = runBlocking {
