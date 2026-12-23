@@ -56,7 +56,52 @@ jobs:
           # this input the script ran at the repo root where ./gradlew does not
           # exist, and every dispatch died with exit 127 before any test ran.
           working-directory: PhoneAgent
-          script: ./gradlew --stacktrace connectedDebugAndroidTest
+          script: set -o pipefail; ./gradlew --stacktrace connectedDebugAndroidTest 2>&1 | tee connected-test.log
+
+      # Surface failures as step annotations (readable via the checks API even when
+      # the artifact CDN and raw logs are unreachable from the caller's network).
+      - name: Surface instrumented failure summary
+        if: failure()
+        run: |
+          python3 - <<'PYEOF'
+          from pathlib import Path
+          import re
+          import xml.etree.ElementTree as ET
+
+          def emit(title, message):
+              safe = message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              print(f"::error title={title}::{safe}")
+
+          # 1) failed test cases from the connected-test XML results, when they exist.
+          results = list(Path("app/build/outputs/androidTest-results").rglob("*.xml"))
+          failures = []
+          for xml_file in results:
+              try:
+                root = ET.parse(xml_file).getroot()
+              except Exception as exc:
+                  emit("xml-parse", f"{xml_file}: {exc}")
+                  continue
+              for case in root.iter("testcase"):
+                  for bad in list(case.iter("failure")) + list(case.iter("error")):
+                      name = f"{case.get('classname')}.{case.get('name')}"
+                      text = (bad.get("message") or (bad.text or "")).strip()
+                      failures.append(f"{name}: {text[:400]}")
+          if failures:
+              for f in failures[:20]:
+                  emit("instrumented-test-failure", f)
+          else:
+              # 2) no XML failures: the failure was before/during the run — surface
+              # the tail of the captured gradle log instead.
+              log = Path("connected-test.log")
+              lines = log.read_text(errors="replace").splitlines() if log.exists() else []
+              interesting = [l for l in lines if re.search(
+                  r"(^e: |FAILURE|What went wrong|Execution failed|error|FAILED|Exception|panic|Killed|ABI)",
+                  l, re.IGNORECASE)]
+              for l in (interesting[-25:] if interesting else lines[-25:]):
+                  emit("connected-log", l[:400])
+              if not lines:
+                  emit("connected-log", "connected-test.log missing - emulator-runner failed before gradle ran")
+          PYEOF
 
       - name: Upload instrumented test reports
         if: always()
