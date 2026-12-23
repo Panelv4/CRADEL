@@ -1269,7 +1269,7 @@ class AgentLoopTest {
             options = AgentLoopOptions(delayAfterActionMs = 0))
         val result = loop.run()
         assertTrue(result is RunOutcome.Failed)
-        assertTrue((result as RunOutcome.Failed).reason.contains("reconciliation"))
+        assertTrue((result as RunOutcome.Failed).reason.startsWith("Rate limit reached (HTTP 429)"))
         assertEquals(3, backend.calls)
         assertEquals(2, runner.actions.size)
     }
