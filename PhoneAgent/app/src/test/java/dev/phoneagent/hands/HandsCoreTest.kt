@@ -254,11 +254,23 @@ class HandsCoreTest {
 
     @Test
     fun `hand size is miniature and scales with display density and element size`() {
-        val bounds = ScreenRect(0, 1000, 400, 1120) // 120px-tall element
-        val atOne = HandPoseEngine.handSizePx(1f, bounds)
-        val atTwo = HandPoseEngine.handSizePx(2f, bounds)
+        // Without bounds the miniature hand is a fixed dp size: linear in density.
+        val atOne = HandPoseEngine.handSizePx(1f, null)
+        val atTwo = HandPoseEngine.handSizePx(2f, null)
         assertEquals("size scales with density", atOne * 2f, atTwo, 0.01f)
-        // Clamped: never oversized relative to the base size.
+
+        // With bounds it is relative to the real element, clamped around the base size.
+        val bounds = ScreenRect(0, 1000, 400, 1120) // 120px-tall element
+        val relative = HandPoseEngine.handSizePx(1f, bounds)
+        val base1 = HandPoseEngine.BASE_HAND_DP
+        assertTrue("clamped around base: $relative", relative in (base1 * 0.6f - 0.01f)..(base1 * 1.3f + 0.01f))
+
+        // A larger real element gets a larger (still miniature) hand than a tiny one.
+        val small = HandPoseEngine.handSizePx(2f, ScreenRect(0, 0, 200, 80))
+        val large = HandPoseEngine.handSizePx(2f, ScreenRect(0, 0, 200, 200))
+        assertTrue("adaptive to the element: $small vs $large", large > small)
+
+        // Clamped: never oversized, never cursor-sized.
         val huge = HandPoseEngine.handSizePx(2f, ScreenRect(0, 0, 500, 2000))
         val base = HandPoseEngine.BASE_HAND_DP * 2f
         assertTrue("never oversized: $huge vs base $base", huge <= base * 1.3f + 0.01f)
