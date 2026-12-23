@@ -321,6 +321,7 @@ class HandOverlayView(context: Context) : View(context) {
         // Warm, natural skin palette (works over pitch black and over light apps).
         val COLOR_SKIN_LIGHT = 0xFFF3CDAF.toInt()
         val COLOR_SKIN = 0xFFE6B48F.toInt()
+        val COLOR_SKIN_SHADE = 0xFFD9A07C.toInt()
         val COLOR_SKIN_DEEP = 0xFFC98F6B.toInt()
         val COLOR_OUTLINE = 0x99664A32.toInt()
         val COLOR_CREASE = 0x8C9A6A4A.toInt()
