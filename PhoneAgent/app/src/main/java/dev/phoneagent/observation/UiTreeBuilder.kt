@@ -120,10 +120,11 @@ class UiTreeBuilder(private val service: PhoneAgentAccessibilityService) {
         // Looked up once: rootInActiveWindow is an IPC call.
         val focused = focusedPackage()
         val ordered = roots.sortedByDescending { it.packageName?.toString() == focused }
-        val syntheticChildren = ArrayList<UiNode>(ordered.size)
-        for (root in ordered) {
-            build(root, 0)?.let { syntheticChildren.add(it) }
-        }
+        // Every window is walked (password detection stays global); only then is
+        // status-bar / overlay noise dropped from what the model and policy read.
+        val syntheticChildren = UiNoiseFilter.filterRoots(
+            ordered.mapNotNull { build(it, 0) }, service.packageName, focused,
+        )
 
         val synthetic = if (syntheticChildren.size == 1) {
             syntheticChildren.first()

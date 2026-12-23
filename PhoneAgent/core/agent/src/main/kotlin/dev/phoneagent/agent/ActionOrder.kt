@@ -16,6 +16,15 @@ class ActionOrder(private val slots: TaskSlots) {
     var bodyVisible: Boolean = false
         private set
 
+    private var prefilled = false
+
+    /** A native send tool placed recipient and body in the chat; nothing is left to type. */
+    fun markPrefilled() {
+        prefilled = true
+        recipientSelected = true
+        bodyTyped = true
+    }
+
     /**
      * If non-null, the action must not execute. The reason is fed back to the model.
      */
@@ -30,7 +39,7 @@ class ActionOrder(private val slots: TaskSlots) {
                     "${slots.time.display12()} (${slots.time.display24()}), not 04:00."
             }
         }
-        if (slots.kind != TaskSlots.Kind.MESSAGE) return null
+        if (prefilled || slots.kind != TaskSlots.Kind.MESSAGE) return null
         if (!looksLikeSend(action, treeText)) return null
         val who = slots.recipient
         val body = slots.body

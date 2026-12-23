@@ -112,7 +112,16 @@ class AgentLoop(
                 // ---- observe
                 update { it.copy(status = stepStatus(forceShortPrompt || forceReobserve)) }
                 val hotStarted = System.nanoTime()
-                val hot = if (stepIndex == 0 && !recoveringProvider) NativeHotPath.commit(slots) else null
+                // A plain "message X" is one native call: ask for it with no UI tree at
+                // all, instead of opening the app and sending its screen to the model.
+                val directSend = if (stepIndex == 0 && !recoveringProvider) directSendProbe(slots) else null
+                val toolOnlyStart = directSend != null && !forceReobserve &&
+                    runner.handlesNatively(directSend) && options.nativeStartAllowed(directSend)
+                val hot = if (stepIndex == 0 && !recoveringProvider && !toolOnlyStart) {
+                    NativeHotPath.commit(slots)
+                } else {
+                    null
+                }
                 // A hot-path native tool needs no screen at all: decide BEFORE observing.
                 val nativeStart = hot != null && !forceReobserve &&
                     runner.handlesNatively(hot) && options.nativeStartAllowed(hot)
@@ -134,7 +143,7 @@ class AgentLoop(
                 }
                 val observeStarted = System.nanoTime()
                 var before: Observation
-                if (nativeStart || (nativeContext && !forceReobserve)) {
+                if (nativeStart || toolOnlyStart || (nativeContext && !forceReobserve)) {
                     // Tier-1 handled the previous step: skip collecting the UI tree and
                     // screenshot entirely (the token/latency save the tool layer exists for).
                     before = toolContextObservation()
@@ -211,7 +220,9 @@ class AgentLoop(
                 if (hot != null) {
                     parsed = ActionParser.Parsed(thought = "native hot path", action = hot)
                 }
-                if (parsed == null && options.enableSpeculative && stepIndex == 0 && !recoveringProvider) {
+                if (parsed == null && options.enableSpeculative && stepIndex == 0 && !recoveringProvider &&
+                    !toolOnlyStart
+                ) {
                     SpeculativeStart.propose(config.task, before.treeText)?.let { fast ->
                         parsed = ActionParser.Parsed(thought = "speculative", action = fast)
                     }
@@ -621,6 +632,8 @@ class AgentLoop(
                 // the screen changed, so verification and the next observation still apply.
                 val tier1Success = toolSuccess != null && toolSuccess.data["handedOff"] != true
                 val ambiguous = toolResult as? ToolResult.Ambiguous
+                val sendTool = action is Action.SendWhatsApp || action is Action.SendSms
+                if (sendTool && toolSuccess != null) order.markPrefilled()
                 // Native context persists only on a fully-handled tool step; anything
                 // else (blocked, failed, handoff, plain executor) needs a real screen again.
                 nativeContext = tier1Success
@@ -787,6 +800,12 @@ class AgentLoop(
                     )
                 }
 
+                // The message is prefilled in the other app and only the user can send it.
+                // End here: follow-up taps on "Send" would just collide with the guards.
+                if (sendTool && toolSuccess != null && toolSuccess.data["handedOff"] == true) {
+                    return finish(RunOutcome.Success(toolSuccess.summary), forceUnverified = true)
+                }
+
                 // Ambiguous tool result: pause with numbered candidates instead of
                 // letting the model guess — same waiting state as ask_user, and no
                 // second model call. (Android resolves via the tool-chooser dialog
@@ -849,6 +868,20 @@ class AgentLoop(
         nodeCount = 1,
         truncated = false,
     )
+
+    /** The native send this task most likely needs, or null when it is not a plain send. */
+    private fun directSendProbe(slots: TaskSlots): Action? {
+        val task = config.task
+        val named = slots.kind == TaskSlots.Kind.MESSAGE && slots.body != null
+        if (!named && !(SEND_TO_NUMBER.containsMatchIn(task))) return null
+        val who = slots.recipient.orEmpty()
+        val body = slots.body.orEmpty()
+        return when {
+            task.contains("whatsapp", ignoreCase = true) -> Action.SendWhatsApp(who, body)
+            SMS_WORD.containsMatchIn(task) -> Action.SendSms(who, body)
+            else -> null
+        }
+    }
 
     /** `ask_user`-style question for an ambiguous tool result: numbered candidates. */
     private fun ambiguousQuestion(ambiguous: ToolResult.Ambiguous): String = buildString {
@@ -1009,6 +1042,9 @@ class AgentLoop(
     }
 
     companion object {
+        private val SEND_TO_NUMBER = Regex("""(?i)\b(?:send|message|text)\b.*\+?\d{10,}""")
+        private val SMS_WORD = Regex("""(?i)\bsms\b""")
+
         const val MODEL_TIMEOUT_MS = 90_000L
         const val VERIFY_TIMEOUT_MS = 4_000L
     }

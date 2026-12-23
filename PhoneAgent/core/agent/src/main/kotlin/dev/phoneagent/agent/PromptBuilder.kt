@@ -107,22 +107,14 @@ object PromptBuilder {
         val tools = toolSchemas
         if (tools.isNotEmpty()) {
             append('\n')
-            append("NATIVE TOOLS (run without touching the screen — prefer over tapping when listed):\n")
-            for (spec in tools) {
-                append("  ")
-                append(spec.name)
-                append(' ')
-                append(spec.parametersSchema)
-                append(" — ")
-                append(spec.description)
-                if (spec.sideEffect) append(" [changes state]")
-                if (spec.requiredPermissions.isNotEmpty()) {
-                    append(" [needs ")
-                    append(spec.requiredPermissions.joinToString(", "))
-                    append(']')
-                }
-                append('\n')
+            append("NATIVE TOOLS (no screen needed — prefer over tapping): ")
+            append(tools.joinToString(", ") { it.name })
+            // Tools already in ACTIONS are not described twice; only extras carry a schema.
+            for (spec in tools.filterNot { it.name in DOCUMENTED_ACTIONS }) {
+                append("\n  ").append(spec.name).append(' ').append(spec.parametersSchema)
+                append(" — ").append(spec.description)
             }
+            append('\n')
         }
     }
 
@@ -190,9 +182,11 @@ object PromptBuilder {
         // Vision prompts drop what the image already shows: coordinate bounds (the image
         // carries layout) and non-interactive lines (the marks table covers the tappable
         // ones). Falls back to the full tree when nothing looks interactive.
+        val screenCap = minOf(screenBudgetChars, MAX_SCREEN_CHARS)
         val treeSection = TokenBudget.truncateToChars(
-            if (observation.hasImage) compactVisionTree(treeSource) else treeSource,
-            screenBudgetChars
+            if (observation.hasImage) compactVisionTree(treeSource)
+            else compactTree(treeSource, screenCap),
+            screenCap
         )
 
         val historySection = if (history.isEmpty()) {
@@ -277,6 +271,40 @@ object PromptBuilder {
             .joinToString(", ") { "${it.key} x${it.value}" }
         val unchanged = steps.count { !it.screenChanged }
         return "Earlier: ${steps.size} steps (${actions}); $unchanged produced no visible change."
+    }
+
+    /** Hard cap on screen text per call (~600 tokens), to stay inside small TPM limits. */
+    const val MAX_SCREEN_CHARS = 2_400
+
+    private val DOCUMENTED_ACTIONS = setOf(
+        "open_app", "open_url", "set_alarm", "create_event", "read_file",
+        "search_contacts", "send_sms", "send_whatsapp",
+    )
+    private val FLAGS = Regex(""" (?:tap|edit|scroll|checked|disabled)(?:,(?:tap|edit|scroll|checked|disabled))*$""")
+    private val RESOURCE_ID = Regex(""" #[^\s"\[]+(?=(?: \[|$| (?:tap|edit|scroll|checked|disabled)))""")
+    private val CLOCK_LABEL = Regex(""""\d{1,2}:\d{2}(?:\s?[APap][Mm])?"""")
+
+    /**
+     * Prompt-only view of the tree: no bounds or indentation, no unlabelled static
+     * nodes or clocks. Over budget, static text goes first (oldest first) so the
+     * controls survive. Policy and verification still see the full tree.
+     */
+    fun compactTree(tree: String, maxChars: Int = MAX_SCREEN_CHARS): String {
+        val lines = tree.lines().mapNotNull { raw ->
+            val line = BOUNDS.replace(raw.trim(), "")
+            val interactive = FLAGS.containsMatchIn(line)
+            val labelled = '"' in line
+            when {
+                !interactive && (!labelled || CLOCK_LABEL.containsMatchIn(line)) -> null
+                labelled -> RESOURCE_ID.replace(line, "") to interactive
+                else -> line to interactive
+            }
+        }
+        if (lines.isEmpty()) return tree
+        var excess = lines.sumOf { it.first.length + 1 } - maxChars
+        return lines.filter { (line, interactive) ->
+            (interactive || excess <= 0).also { kept -> if (!kept) excess -= line.length + 1 }
+        }.joinToString("\n") { it.first }
     }
 
     private val BOUNDS = Regex(""" ?\[-?\d+,-?\d+]\[-?\d+,-?\d+]""")
