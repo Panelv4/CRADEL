@@ -78,6 +78,8 @@ data class AppSettings(
      * NOT affected — those floors hold regardless.
      */
     val autopilot: Boolean = false,
+    /** Auto-approve routine non-banking actions (see PolicyConfig.fastMode). Off by default. */
+    val fastMode: Boolean = false,
     /**
      * See/click pacing. Default FAST — Skydive-class: no extra settle, ~40ms
      * post-action wait. FASTEST drops vision payloads entirely.

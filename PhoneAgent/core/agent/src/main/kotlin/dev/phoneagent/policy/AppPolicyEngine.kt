@@ -40,6 +40,7 @@ object AppPolicyEngine : PolicyGate {
             taskText = taskText,
             stepByStep = settings.stepByStep,
             autopilotTrust = settings.autopilot,
+            fastMode = settings.fastMode,
         )
 
     override fun checkScreen(observation: Observation): ScreenDecision =

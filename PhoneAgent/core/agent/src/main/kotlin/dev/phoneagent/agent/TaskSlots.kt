@@ -103,11 +103,15 @@ data class TaskSlots(
         }
 
         private fun bodyOf(t: String, from: Int): String? {
-            val rest = t.substring(from.coerceAtMost(t.length)).trim()
+            val rest = VIA_APP_END.replace(t.substring(from.coerceAtMost(t.length)).trim(), "")
+                .let { VIA_APP_START.replace(it, "") }
+                .trim()
             SAYING.find(rest)?.let { return it.groupValues[1].trim().ifBlank { null } }
             if (rest.startsWith(":")) return rest.drop(1).trim().ifBlank { null }
             quoted(rest)?.let { return it }
-            return rest.takeIf { it.isNotBlank() && it.length <= 80 }
+            // Bare text after the name: "Ritu didi hi" greets "Ritu didi" with "hi".
+            val bare = HONORIFICS.replace(rest, "").trim()
+            return bare.takeIf { it.isNotBlank() && it.length <= 80 }
         }
 
         private fun quoted(t: String): String? =
@@ -121,8 +125,14 @@ data class TaskSlots(
             """(?i)\b(?:create|add|make|schedule)\s+(?:a\s+)?(?:calendar\s+)?event\b""",
         )
         private val MESSAGE_HINT = Regex("""(?i)\b(?:message|text|whats?app|sms|send)\b""")
-        private val TO_NAME = Regex("""(?i)\bto\s+([A-Za-z][A-Za-z0-9]+)\b""")
+        private val TO_NAME = Regex("""(?i)\bto\s+(?:my\s+)?([A-Za-z][A-Za-z0-9]+)\b""")
         private val MESSAGE_NAME = Regex("""(?i)\b(?:message|text)\s+([A-Za-z][A-Za-z0-9]+)\b""")
+        private val VIA_APP_END =
+            Regex("""(?i)(?:^|\s+)(?:on|via|through|in|using)\s+whats\s?app\s*[.!]?$""")
+        private val VIA_APP_START = Regex("""(?i)^(?:on|via|through|in|using)\s+whats\s?app\b""")
+        private val HONORIFICS = Regex(
+            """(?i)^(?:(?:didi|di|bhaiya|bhai|ji|sir|madam|ma'am|maam|aunty|auntie|uncle)\b[\s,]*)+""",
+        )
         private val APP_WORDS = setOf(
             "whatsapp", "telegram", "signal", "clock", "calendar", "gmail",
             "messages", "sms", "app", "phone",

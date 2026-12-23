@@ -35,6 +35,7 @@ class SettingsRepository(private val context: Context) {
             confirmRiskyActions = prefs[KEY_CONFIRM] ?: true,
             dryRun = prefs[KEY_DRY_RUN] ?: false,
             stepByStep = prefs[KEY_STEP_BY_STEP] ?: false,
+            fastMode = prefs[KEY_FAST_MODE] ?: false,
             remoteWarningAcknowledged = prefs[KEY_REMOTE_ACK] ?: false,
             allowlist = prefs[KEY_ALLOWLIST] ?: emptySet(),
             denylist = prefs[KEY_DENYLIST] ?: emptySet(),
@@ -161,6 +162,7 @@ class SettingsRepository(private val context: Context) {
                 confirmRiskyActions = prefs[KEY_CONFIRM] ?: true,
                 dryRun = prefs[KEY_DRY_RUN] ?: false,
                 stepByStep = prefs[KEY_STEP_BY_STEP] ?: false,
+                fastMode = prefs[KEY_FAST_MODE] ?: false,
                 remoteWarningAcknowledged = prefs[KEY_REMOTE_ACK] ?: false,
                 allowlist = prefs[KEY_ALLOWLIST] ?: emptySet(),
                 denylist = prefs[KEY_DENYLIST] ?: emptySet(),
@@ -196,6 +198,7 @@ class SettingsRepository(private val context: Context) {
             prefs[KEY_CONFIRM] = next.confirmRiskyActions
             prefs[KEY_DRY_RUN] = next.dryRun
             prefs[KEY_STEP_BY_STEP] = next.stepByStep
+            prefs[KEY_FAST_MODE] = next.fastMode
             prefs[KEY_REMOTE_ACK] = next.remoteWarningAcknowledged
             prefs[KEY_ALLOWLIST] = next.allowlist
             prefs[KEY_DENYLIST] = next.denylist
@@ -232,6 +235,7 @@ class SettingsRepository(private val context: Context) {
         val KEY_DRY_RUN = booleanPreferencesKey("dry_run")
         // Fresh opt-in key: the legacy "step_by_step" pref was auto-persisted true for
         // anyone who touched settings (it was never wired), so it carried no user intent.
+        val KEY_FAST_MODE = booleanPreferencesKey("fast_mode_optin")
         val KEY_STEP_BY_STEP = booleanPreferencesKey("step_by_step_optin")
         val KEY_REMOTE_ACK = booleanPreferencesKey("remote_warning_ack")
         val KEY_ALLOWLIST = stringSetPreferencesKey("allowlist")

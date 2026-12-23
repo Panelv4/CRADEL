@@ -45,6 +45,12 @@ class PolicyEngine(private val config: PolicyConfig) {
          * this flag and always win.
          */
         val autopilotTrust: Boolean = false,
+        /**
+         * User opt-in (off by default): routine sends and send/share taps in ordinary
+         * apps run without an Allow/Deny popup. Never covers HIGH-tier risks, money
+         * or secret apps, payment screens, links, deletes, installs or hard denials.
+         */
+        val fastMode: Boolean = false,
     )
 
     fun checkScreen(observation: Observation): ScreenDecision {
@@ -183,6 +189,9 @@ class PolicyEngine(private val config: PolicyConfig) {
         }
 
         val hint = screenHint(observation.treeText)
+        // Password words on CRADEL's own UI or system chrome say nothing about the
+        // target app, so they never raise the screen-wide auth rules.
+        val authHint = if (pkg == config.packageName || pkg == SYSTEM_UI) "" else hint
         val ground = groundTarget(action, observation)
 
         // A send/communication control must be tied to one recipient in the user's task and
@@ -254,7 +263,7 @@ class PolicyEngine(private val config: PolicyConfig) {
             is Action.TypeText -> {
                 // The focused field is unknown, so screen context IS the right evidence
                 // for credential/payment typing (password fields are hard-denied above).
-                if (containsAny(hint, AUTH_WORDS)) {
+                if (containsAny(authHint, AUTH_WORDS)) {
                     escalate(RiskClass.AUTH, "Typing on a login/credential screen.", "screen.auth-typing")
                 }
                 if (containsAny(hint, PAYMENT_WORDS)) {
@@ -278,7 +287,7 @@ class PolicyEngine(private val config: PolicyConfig) {
                 // screen-wide only as a fallback for an unclaimed coordinate tap —
                 // and NEVER screen-wide for deletion (the audited false-positive class).
                 val evidence = if (ground.resolved) ground.text else hint
-                if (containsAny(evidence, AUTH_WORDS)) {
+                if (containsAny(if (ground.resolved) ground.text else authHint, AUTH_WORDS)) {
                     escalate(
                         RiskClass.AUTH,
                         if (ground.resolved) "Tapping a login/credential control."
@@ -411,6 +420,17 @@ class PolicyEngine(private val config: PolicyConfig) {
             } else {
                 ActionDecision.Allow
             }
+        }
+
+        // Fast Mode: the user pre-approved ROUTINE sends only. A screen tap on a page
+        // that talks about payments still asks; native tools never read the screen.
+        val touchesScreen = action is Action.Tap || action is Action.TapNode ||
+            action is Action.Press || action is Action.TypeText
+        if (config.fastMode && risk == RiskClass.SENSITIVE && ruleUsed != "url.open" &&
+            category == AppClassification.Category.NORMAL &&
+            !(touchesScreen && containsAny(hint, PAYMENT_WORDS))
+        ) {
+            return ActionDecision.Allow
         }
 
         val scope = config.taskText.trim().takeIf { it.isNotEmpty() }
@@ -699,6 +719,8 @@ class PolicyEngine(private val config: PolicyConfig) {
         needles.any { haystack.contains(it) }
 
     companion object {
+        private const val SYSTEM_UI = "com.android.systemui"
+
         private val DESTRUCTIVE_INTENT_WORDS = listOf(
             "delete", "remove", "erase", "wipe", "clear", "discard", "trash",
             // Audit addition: these ARE destructive tasks and must be able to authorize
