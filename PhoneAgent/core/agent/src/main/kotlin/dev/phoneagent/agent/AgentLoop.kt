@@ -8,6 +8,7 @@ import dev.phoneagent.llm.LlmFailure
 import dev.phoneagent.llm.actionJsonText
 import dev.phoneagent.observation.CoordinateMapper
 import dev.phoneagent.observation.NodeResolver
+import dev.phoneagent.observation.awaitUiUpdate
 import dev.phoneagent.policy.UntrustedContent
 import dev.phoneagent.recovery.ProviderRetryPolicy
 import dev.phoneagent.tools.ToolResult
@@ -95,6 +96,9 @@ class AgentLoop(
         // Cleared when a UI action is blocked in a synthetic step (re-observe next)
         // or when a real observation happens again.
         var nativeContext = false
+        // An app handoff is verified by the NEXT step's observation, never by an
+        // extra observe/settle inside the native action's own step.
+        var pendingHandoff: PendingHandoff? = null
 
         try {
             stepLoop@ while (stepIndex < config.maxSteps) {
@@ -107,10 +111,30 @@ class AgentLoop(
 
                 // ---- observe
                 update { it.copy(status = stepStatus(forceShortPrompt || forceReobserve)) }
-                val observeStarted = System.nanoTime()
+                val hotStarted = System.nanoTime()
+                val hot = if (stepIndex == 0 && !recoveringProvider) NativeHotPath.commit(slots) else null
+                // A hot-path native tool needs no screen at all: decide BEFORE observing.
+                val nativeStart = hot != null && !forceReobserve &&
+                    runner.handlesNatively(hot) && options.nativeStartAllowed(hot)
+                val hotPathMs = (System.nanoTime() - hotStarted) / 1_000_000
                 var syntheticStep = false
+                var observeMs = 0L
+                var settleMs = 0L
+                val handoff = pendingHandoff
+                pendingHandoff = null
+                if (handoff != null) {
+                    val settleStarted = System.nanoTime()
+                    // Returns on the first window event after dispatch, else times out.
+                    awaitUiUpdate(
+                        handoff.revision,
+                        if (options.awaitUiChange != null) options.handoffTimeoutMs else options.delayAfter(),
+                        options.awaitUiChange,
+                    )
+                    settleMs = (System.nanoTime() - settleStarted) / 1_000_000
+                }
+                val observeStarted = System.nanoTime()
                 var before: Observation
-                if (nativeContext && !forceReobserve) {
+                if (nativeStart || (nativeContext && !forceReobserve)) {
                     // Tier-1 handled the previous step: skip collecting the UI tree and
                     // screenshot entirely (the token/latency save the tool layer exists for).
                     before = toolContextObservation()
@@ -171,17 +195,21 @@ class AgentLoop(
                     }
                 }
 
-                val observeMs = (System.nanoTime() - observeStarted) / 1_000_000
+                // Exactly 0 when no screen was collected.
+                if (!syntheticStep) observeMs = (System.nanoTime() - observeStarted) / 1_000_000
+                if (handoff != null && !syntheticStep && confirmHandoff(handoff, before)) {
+                    order.refresh(before.treeText)
+                    guard.onScreenChanged()
+                    unchangedStreak = 0
+                }
 
                 // ---- reason (with up to N retries on malformed output)
                 val injectionReport = UntrustedContent.scan(before.treeText)
                 var parsed: ActionParser.Parsed? = null
                 var lastError: String? = null
                 var attempts = 0
-                if (parsed == null && stepIndex == 0 && !recoveringProvider) {
-                    NativeHotPath.commit(slots)?.let { hot ->
-                        parsed = ActionParser.Parsed(thought = "native hot path", action = hot)
-                    }
+                if (hot != null) {
+                    parsed = ActionParser.Parsed(thought = "native hot path", action = hot)
                 }
                 if (parsed == null && options.enableSpeculative && stepIndex == 0 && !recoveringProvider) {
                     SpeculativeStart.propose(config.task, before.treeText)?.let { fast ->
@@ -195,6 +223,7 @@ class AgentLoop(
                 var stepContractTokens: Int? = null
                 var stepLatencies: Map<String, Long>? = null
                 var promptMs = 0L
+                var llmMs = 0L
 
                 while (parsed == null && attempts <= config.maxRetriesPerStep) {
                     currentCoroutineContext().ensureActive()
@@ -238,6 +267,9 @@ class AgentLoop(
                         }.ifBlank { null }
                     )
 
+                    // Tool-selection turns (no screen collected) carry the compact system
+                    // prompt and no Accessibility dump.
+                    val systemPrompt = if (syntheticStep) PromptBuilder.toolTurnSystemPrompt() else prompt.system
                     promptMs += (System.nanoTime() - promptStarted) / 1_000_000
                     val imageBytes = if (sendImage) {
                         (before.screenshotBase64?.length ?: 0) * 3L / 4
@@ -251,7 +283,7 @@ class AgentLoop(
                     // silent behaviour change, so we fail loudly instead. Retries without the
                     // screenshot re-check with the smaller payload.
                     val contract = TokenBudget.contextContract(
-                        system = prompt.system,
+                        system = systemPrompt,
                         user = prompt.user,
                         imageBytes = imageBytes,
                         maxOutputTokens = config.maxOutputTokens,
@@ -268,7 +300,7 @@ class AgentLoop(
                             val image = before.screenshotBase64
                             if (sendImage && image != null) {
                                 backend.completeVision(
-                                    systemPrompt = prompt.system,
+                                    systemPrompt = systemPrompt,
                                     userPrompt = prompt.user,
                                     jpegBase64 = image,
                                     temperature = config.temperature,
@@ -277,7 +309,7 @@ class AgentLoop(
                             } else {
                                 backend.complete(
                                     messages = listOf(
-                                        ChatMessage.system(prompt.system),
+                                        ChatMessage.system(systemPrompt),
                                         ChatMessage.user(prompt.user)
                                     ),
                                     temperature = config.temperature,
@@ -325,7 +357,9 @@ class AgentLoop(
                         // Nor can an action signature recognize semantic duplicates. Until
                         // action reconciliation exists, never auto-resume after a dispatch.
                         if (steps.any { it.executionStarted }) {
-                            return finish(RunOutcome.Failed("Provider unavailable after an action; inspect the current screen before restarting. Automatic recovery requires action reconciliation."))
+                            // The cause (HTTP status / exception) lands in the audit's
+                            // "(run finished)" line, so 429s are not hidden.
+                            return finish(RunOutcome.Failed("Provider unavailable after an action (${errorCause(e)}); inspect the current screen before restarting. Automatic recovery requires action reconciliation."))
                         }
                         val remaining = deadline - System.currentTimeMillis()
                         // Long cooldowns need a durable scheduler, not a sleeping service.
@@ -353,6 +387,7 @@ class AgentLoop(
                     // image payload — the levers for diagnosing slow requests). The same
                     // numbers are also kept per step for the audit record (P1-1).
                     val modelMs = (System.nanoTime() - requestStarted) / 1_000_000
+                    llmMs += modelMs
                     stepLatencies = buildMap {
                         if (attempts == 0) {
                             put("capture", before.captureGrabMs)
@@ -600,22 +635,22 @@ class AgentLoop(
                 // Tier-1 fully handled it (nothing on screen to observe), an ambiguous
                 // pause (nothing was executed), or a UI action blocked on a synthetic
                 // screen (the next step re-observes anyway).
-                val skipVerify = tier1Success || ambiguous != null || syntheticUiBlock
+                // Any successful native tool (handoff or not) skips this step's
+                // observe + settle; a handoff is confirmed by the next observation.
+                val skipVerify = toolSuccess != null || ambiguous != null || syntheticUiBlock ||
+                    nativeStart || (syntheticStep && action is Action.Wait)
                 // A tier-1 success is real progress: T1's history-dropping hold must not
                 // outlive it (verify never runs on this path, so `changed` can't clear it).
-                if (tier1Success) forceShortPrompt = false
+                if (toolSuccess != null) forceShortPrompt = false
                 var verifyRan = false
                 if (!config.dryRun && !skipVerify) {
                     verifyRan = true
                     val wait = options.delayAfter()
                     if (wait > 0) {
-                        val eventWait = options.awaitUiChange
-                        if (eventWait != null && blocked == null && actionSucceeded(resultLine)) {
+                        if (blocked == null && actionSucceeded(resultLine)) {
                             // Events only shorten the existing pacing wait. They are not
                             // verification: a full post-action observation still follows.
-                            withTimeoutOrNull(wait) {
-                                if (!eventWait(dispatchRevision, wait)) awaitCancellation()
-                            }
+                            awaitUiUpdate(dispatchRevision, wait, options.awaitUiChange)
                         } else {
                             delay(wait)
                         }
@@ -631,7 +666,7 @@ class AgentLoop(
                         options.speed.extraVerifyPass
                     ) {
                         val extra = options.extraSettle()
-                        if (extra > 0) delay(extra)
+                        if (extra > 0) awaitUiUpdate(options.uiRevision(), extra, options.awaitUiChange)
                         after = withTimeoutOrNull(options.verifyTimeout()) { observer.observe() }
                     }
                     if (after != null) {
@@ -660,6 +695,15 @@ class AgentLoop(
                     forceShortPrompt = false
                     forceReobserve = false
                 }
+
+                val ran = blocked == null && !config.dryRun
+                val policyMs = if (ran) runner.lastPolicyMs() ?: 0L else 0L
+                val executeMs = if (ran) runner.lastExecuteMs() ?: dispatchMs else 0L
+                options.stepLog(
+                    "step=${stepIndex + 1} action=${action.name} hotpath=${hotPathMs}ms " +
+                        "observe=${observeMs}ms llm=${llmMs}ms policy=${policyMs}ms " +
+                        "execute=${executeMs}ms settle=${settleMs + if (verifyRan) verifyMs else 0L}ms"
+                )
 
                 // Retry linkage: same action on the same screen hash as an earlier step.
                 val actionKey = "${before.hash}|${action.signature()}"
@@ -707,6 +751,12 @@ class AgentLoop(
                     budgetMs = options.modelTimeoutMs,
                     latenciesMs = buildMap {
                         stepLatencies?.let { putAll(it) }
+                        put("hotpath", hotPathMs)
+                        put("observe", observeMs)
+                        put("llm", llmMs)
+                        put("policy", policyMs)
+                        put("execute", executeMs)
+                        put("settle", settleMs + if (verifyRan) verifyMs else 0L)
                         put("observation", observeMs)
                         put("prompt", promptMs)
                         if (blocked == null && !config.dryRun) put("dispatch", dispatchMs)
@@ -717,6 +767,16 @@ class AgentLoop(
                     requestBodyRedacted = backend.lastRequestBodyRedacted
                 )
                 appendStep(record)
+                if (toolSuccess != null && toolSuccess.data["handedOff"] == true) {
+                    pendingHandoff = PendingHandoff(
+                        revision = dispatchRevision,
+                        stepIndex = record.index,
+                        targetPackage = toolSuccess.data["package"] as? String,
+                        beforeHash = before.hash.takeUnless { syntheticStep },
+                        beforePackage = before.packageName,
+                        beforeTree = before.treeText,
+                    )
+                }
 
                 update {
                     it.copy(
@@ -738,10 +798,17 @@ class AgentLoop(
                 previousPackage = before.packageName
                 // Tier-1 and synthetic steps carry no screen-change signal (verify was
                 // skipped) — leave the dead-end detector alone for them.
-                if (!tier1Success && !syntheticStep) {
+                if (toolSuccess == null && !syntheticStep) {
                     if (changed) unchangedStreak = 0 else unchangedStreak += 1
                 }
                 stepIndex += 1
+                // A strictly single native command is complete once its tool succeeds:
+                // no model round-trip just to say "done". Reported as unverified.
+                if (options.finishSingleNativeCommand && nativeStart && tier1Success &&
+                    action is Action.SetAlarm && SingleCommand.isPlainAlarm(config.task)
+                ) {
+                    return finish(RunOutcome.Success(toolSuccess?.summary.orEmpty()), forceUnverified = true)
+                }
                 // P3: a screen that never changes is a dead end. The prompt note at
                 // >=2 steps is advisory; at the configured streak the run ends and
                 // asks the human instead of burning the rest of the budget. Dry-run
@@ -791,6 +858,46 @@ class AgentLoop(
             candidate.secondaryDetail?.let { detail -> append(" — $detail") }
         }
         append("\nReply with the number of your choice.")
+    }
+
+    private class PendingHandoff(
+        val revision: Long,
+        val stepIndex: Int,
+        val targetPackage: String?,
+        /** Null when no screen was collected before the handoff. */
+        val beforeHash: String?,
+        val beforePackage: String?,
+        val beforeTree: String,
+    )
+
+    /** Deferred verification of an app handoff, using the next step's observation. */
+    private fun confirmHandoff(handoff: PendingHandoff, after: Observation): Boolean {
+        val changed = (handoff.targetPackage != null && after.packageName == handoff.targetPackage) ||
+            (handoff.beforeHash != null &&
+                (after.hash != handoff.beforeHash || after.packageName != handoff.beforePackage))
+        val at = steps.indexOfLast { it.index == handoff.stepIndex }
+        if (!changed || at < 0) return false
+        val old = steps[at]
+        val diff = handoff.beforeHash?.let {
+            dev.phoneagent.observation.ScreenDiff.summarize(handoff.beforeTree, after.treeText)
+        }
+        val confirmed = old.copy(
+            settled = true,
+            verified = true,
+            screenChanged = true,
+            result = old.result + " | screen: ${diff ?: "changed (no text diff)"}",
+        ).enforceStages()
+        steps[at] = confirmed
+        if (verbatimHistory.isNotEmpty()) {
+            verbatimHistory.removeLast()
+            verbatimHistory.addLast(
+                PromptBuilder.historyLine(
+                    confirmed.index + 1, confirmed.actionDetail, confirmed.result, true
+                )
+            )
+        }
+        update { it.copy(steps = steps.toList()) }
+        return true
     }
 
     private fun appendStep(record: StepRecord) {
@@ -887,6 +994,12 @@ class AgentLoop(
         return "attempt $attempt of ${config.maxRetriesPerStep + 1}: ${result.message} $hint"
     }
 
+    /** Exception type plus message; an [LlmFailure.Http] message starts with "HTTP <code>". */
+    private fun errorCause(e: Exception): String {
+        val message = e.message?.replace(Regex("\\s+"), " ")?.take(300).orEmpty()
+        return "${e::class.simpleName}: $message"
+    }
+
     private fun describeFailure(e: Exception): String = when (e) {
         is LlmFailure.Unreachable -> e.message ?: "Model endpoint unreachable."
         is LlmFailure.Http -> "The model endpoint returned ${e.message}."
@@ -952,6 +1065,17 @@ data class AgentLoopOptions(
      * stays free of Android imports; default false preserves old behaviour.
      */
     val screenRefusal: () -> Boolean = { false },
+    /** One line of per-stage timings per step (Android passes Log.i). */
+    val stepLog: (String) -> Unit = {},
+    /**
+     * Cheap foreground check before a hot-path action skips observation. False
+     * falls back to the normal observe path so screen policy applies unchanged.
+     */
+    val nativeStartAllowed: suspend (Action) -> Boolean = { true },
+    /** End a plain "set an alarm for X" run right after the tool succeeds. */
+    val finishSingleNativeCommand: Boolean = false,
+    /** Cap on waiting for a launched app's first window event. */
+    val handoffTimeoutMs: Long = 1_000L,
 ) {
     fun delayAfter(): Long = if (delayAfterActionMs >= 0) delayAfterActionMs else speed.delayAfterActionMs
     fun extraSettle(): Long = if (extraSettleMs >= 0) extraSettleMs else speed.extraSettleMs

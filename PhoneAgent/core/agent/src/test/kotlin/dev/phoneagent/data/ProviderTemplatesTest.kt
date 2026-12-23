@@ -11,9 +11,9 @@ import org.junit.Test
 class ProviderTemplatesTest {
 
     @Test
-    fun `d3 shortlist has the four ratified templates with the right kinds`() {
+    fun `templates have the right kinds`() {
         assertEquals(
-            listOf("Termux llama.cpp", "OpenRouter", "OpenAI-compatible", "Google Gemini"),
+            listOf("Termux llama.cpp", "OpenRouter", "OpenAI-compatible", "Google Gemini", "CRADEL (self-hosted)"),
             ProviderTemplates.ALL.map { it.label },
         )
         val byLabel = ProviderTemplates.ALL.associateBy { it.label }

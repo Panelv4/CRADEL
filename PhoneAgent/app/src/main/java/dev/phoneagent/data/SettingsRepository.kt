@@ -47,6 +47,7 @@ class SettingsRepository(private val context: Context) {
             schemaConstrained = prefs[KEY_SCHEMA] ?: true,
             contextWindow = prefs[KEY_CONTEXT_WINDOW] ?: AppSettings.DEFAULT_CONTEXT_WINDOW,
             toolCallsExperiment = prefs[KEY_TOOL_CALLS_EXPERIMENT] ?: false,
+            reasoningEffort = prefs[KEY_REASONING_EFFORT] ?: "",
             backendKind = prefs[KEY_BACKEND_KIND]
                 ?.let { name -> BackendKind.entries.firstOrNull { it.name == name } }
                 ?: BackendKind.LLAMA_SERVER,
@@ -172,6 +173,7 @@ class SettingsRepository(private val context: Context) {
                 schemaConstrained = prefs[KEY_SCHEMA] ?: true,
                 contextWindow = prefs[KEY_CONTEXT_WINDOW] ?: AppSettings.DEFAULT_CONTEXT_WINDOW,
                 toolCallsExperiment = prefs[KEY_TOOL_CALLS_EXPERIMENT] ?: false,
+                reasoningEffort = prefs[KEY_REASONING_EFFORT] ?: "",
                 backendKind = prefs[KEY_BACKEND_KIND]
                     ?.let { name -> BackendKind.entries.firstOrNull { it.name == name } }
                     ?: BackendKind.LLAMA_SERVER,
@@ -206,6 +208,7 @@ class SettingsRepository(private val context: Context) {
             prefs[KEY_SCHEMA] = next.schemaConstrained
             prefs[KEY_CONTEXT_WINDOW] = next.contextWindow
             prefs[KEY_TOOL_CALLS_EXPERIMENT] = next.toolCallsExperiment
+            prefs[KEY_REASONING_EFFORT] = next.reasoningEffort
             prefs[KEY_BACKEND_KIND] = next.backendKind.name
             prefs[KEY_AUTOPILOT] = next.autopilot
             prefs[KEY_ACTION_SPEED] = next.actionSpeed.name
@@ -242,6 +245,7 @@ class SettingsRepository(private val context: Context) {
         val KEY_SCHEMA = booleanPreferencesKey("schema_constrained")
         val KEY_CONTEXT_WINDOW = intPreferencesKey("context_window")
         val KEY_TOOL_CALLS_EXPERIMENT = booleanPreferencesKey("tool_calls_experiment")
+        val KEY_REASONING_EFFORT = stringPreferencesKey("reasoning_effort")
         val KEY_BACKEND_KIND = stringPreferencesKey("backend_kind")
         val KEY_AUTOPILOT = booleanPreferencesKey("autopilot")
         val KEY_EVENT_PACING = booleanPreferencesKey("experimental_event_pacing")

@@ -323,7 +323,11 @@ class AgentRunControllerTest {
 
         suspend fun awaitTerminal(controller: AgentRunController): GuiPhase =
             withTimeout(20_000) {
-                controller.phase.first { it is GuiPhase.Finished || it is GuiPhase.Failed }
+                val phase = controller.phase.first { it is GuiPhase.Finished || it is GuiPhase.Failed }
+                // The phase is published from inside the run's coroutine, a moment
+                // before that coroutine completes.
+                while (controller.isRunning) delay(5)
+                phase
             }
     }
 }

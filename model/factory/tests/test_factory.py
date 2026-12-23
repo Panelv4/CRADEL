@@ -281,6 +281,32 @@ class TestServe(unittest.TestCase):
         httpd.shutdown()
         httpd.server_close()
 
+    def test_openai_chat_route_maps_app_prompt_to_action(self):
+        httpd = serve.create_server(serve.ServerConfig(model_version="test", token=None))
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{httpd.server_address[1]}/v1/chat/completions"
+
+        def post(body):
+            return json.loads(urllib.request.urlopen(urllib.request.Request(
+                url, data=json.dumps(body).encode(),
+                headers={"Content-Type": "application/json"})).read())
+
+        prompt = ('TASK: Open Settings\nFOREGROUND: com.android.launcher\n'
+                  'CURRENT SCREEN\n<<<SCREEN_DATA>>>\n'
+                  '  n3 Button "Settings" [0,0][10,10] tap\n<<<END_SCREEN_DATA>>>')
+        out = post({"messages": [{"role": "system", "content": "s"},
+                                 {"role": "user", "content": prompt}]})
+        action = json.loads(out["choices"][0]["message"]["content"])
+        self.assertEqual(action["action"], "tap_node")
+        self.assertEqual(action["params"]["node_id"], "n3")
+        chat = post({"messages": [{"role": "user", "content": "hello"}]})
+        self.assertIn('"conversation"', chat["choices"][0]["message"]["content"])
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            post({"stream": True, "messages": []})
+        self.assertEqual(ctx.exception.code, 400)
+        httpd.shutdown()
+        httpd.server_close()
+
     def test_overload_returns_503(self):
         cfg = serve.ServerConfig(model_version="test", token=None, concurrency=1)
         httpd = serve.create_server(cfg)

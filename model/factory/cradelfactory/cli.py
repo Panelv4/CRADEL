@@ -313,6 +313,8 @@ def cmd_deploy(args) -> int:
     token = args.token
     config = serve.ServerConfig(model_version=args.version, token=token,
                                 concurrency=args.concurrency, log_path=str(OUT / "serve_requests.jsonl"))
+    if args.model_dir:
+        config.backend = serve.TransformersBackend(args.model_dir)
     if args.smoke:
         import threading
         import urllib.request
@@ -490,6 +492,7 @@ def main(argv=None) -> int:
     p = sub.add_parser("deploy"); p.add_argument("--port", type=int, default=8090)
     p.add_argument("--token"); p.add_argument("--concurrency", type=int, default=4)
     p.add_argument("--version", default="0.1.0"); p.add_argument("--smoke", action="store_true")
+    p.add_argument("--model-dir", help="exported model bundle; omitted = mock backend")
     p.set_defaults(fn=cmd_deploy)
     sub.add_parser("all").set_defaults(fn=cmd_all)
     sub.add_parser("smoke").set_defaults(fn=cmd_smoke)

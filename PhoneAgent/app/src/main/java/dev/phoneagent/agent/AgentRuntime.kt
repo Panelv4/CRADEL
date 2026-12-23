@@ -286,7 +286,10 @@ object AgentRuntime {
             schemaEnabled = settings.schemaConstrained,
             // P2-5 experiment (default OFF) — native tool-calls rung.
             toolCallsEnabled = settings.toolCallsExperiment,
-            readTimeoutMs = modelTimeoutMs
+            readTimeoutMs = modelTimeoutMs,
+            reasoningEffort = dev.phoneagent.llm.resolveReasoningEffort(
+                settings.reasoningEffort, settings.modelName,
+            ),
         )
 
         var pendingDecision: ActionDecision = ActionDecision.Allow
@@ -374,12 +377,34 @@ object AgentRuntime {
                     settings.actionSpeed == dev.phoneagent.agent.ActionSpeed.FASTEST,
                 userHasControl = { StopStore.userHasControl() },
                 userControlRevision = { StopStore.controlRevision() },
-                uiRevision = { PhoneAgentAccessibilityService.uiChanges.revisions.value.number },
-                awaitUiChange = if (settings.experimentalEventPacing) {
+                uiRevision = { PhoneAgentAccessibilityService.windowChanges.revisions.value.number },
+                awaitUiChange = if (service != null) {
                     { revision, timeout ->
-                        PhoneAgentAccessibilityService.uiChanges.awaitAfter(revision, timeout)
+                        PhoneAgentAccessibilityService.windowChanges.awaitAfter(revision, timeout)
                     }
                 } else null,
+                stepLog = { android.util.Log.i("CradelLatency", it) },
+                finishSingleNativeCommand = true,
+                // Hot path skips the tree walk only when the foreground app would not
+                // change the policy outcome; otherwise the normal screen gate runs.
+                nativeStartAllowed = { action ->
+                    withContext(Dispatchers.Main) {
+                        if (service == null) return@withContext true
+                        val pkg = service.rootInActiveWindow?.packageName?.toString()
+                            ?: return@withContext false
+                        val foreground = Observation(
+                            packageName = pkg,
+                            activityName = dev.phoneagent.observation.ActivityTracker.current(),
+                            treeText = "(foreground probe)",
+                            hash = "probe",
+                            nodeCount = 1,
+                            truncated = false,
+                        )
+                        val blank = foreground.copy(packageName = null, activityName = null)
+                        policy.checkScreen(foreground) is ScreenDecision.Allow &&
+                            policy.checkAction(action, foreground) == policy.checkAction(action, blank)
+                    }
+                },
                 onHighlight = { _, label ->
                     LiveHud.ensure(appCtx)
                     LiveHud.setAction(label)

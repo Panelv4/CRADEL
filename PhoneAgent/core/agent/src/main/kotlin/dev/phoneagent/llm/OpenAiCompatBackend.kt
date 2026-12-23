@@ -142,8 +142,19 @@ class OpenAiCompatBackend(
      */
     private val toolCallsEnabled: Boolean = false,
     readTimeoutMs: Long = 180_000,
-    private val ioClient: OkHttpClient = defaultClient(readTimeoutMs)
+    private val ioClient: OkHttpClient = defaultClient(readTimeoutMs),
+    /** Optional `reasoning_effort` for reasoning models; null is omitted from the wire. */
+    private val reasoningEffort: String? = null,
 ) : LlmBackend {
+
+    /** Set when the server rejected `reasoning_effort` once; further requests omit it. */
+    @Volatile
+    private var reasoningDisabled = false
+
+    private fun currentEffort(): String? = if (reasoningDisabled) null else reasoningEffort
+
+    private fun rejectedEffort(h: LlmFailure.Http): Boolean =
+        h.code == 400 && currentEffort() != null && "reasoning_effort" in h.message.orEmpty()
 
     override val description: String
         get() = "$modelName @ ${EndpointClassifier.classify(baseUrl)?.host ?: baseUrl}"
@@ -278,7 +289,8 @@ class OpenAiCompatBackend(
             maxTokens = maxTokens,
             grammar = g,
             responseFormat = rf,
-            tools = if (sendTools) listOf(ActionJsonSchema.toolDef()) else null
+            tools = if (sendTools) listOf(ActionJsonSchema.toolDef()) else null,
+            reasoningEffort = currentEffort(),
         )
         // The JSON schema is attached UNCONDITIONALLY (unless the server already proved it
         // cannot take it, or tools[] are attached — see currentSchema) — it must not
@@ -290,6 +302,10 @@ class OpenAiCompatBackend(
         return try {
             post(serialize(payload(activeGrammar, activeSchema)))
         } catch (h: LlmFailure.Http) {
+            if (rejectedEffort(h)) {
+                reasoningDisabled = true
+                return complete(messages, temperature, maxTokens)
+            }
             // Capability detection: llama.cpp builds differ (grammar vs --jinja,
             // response_format + thinking → 500 on builds before #31374). On an explicit
             // rejection, drop exactly the constraint(s) the message names and retry ONCE.
@@ -334,6 +350,7 @@ class OpenAiCompatBackend(
             grammar = currentGrammar(),
             responseFormat = currentSchema(),
             tools = if (toolCallsEnabled) listOf(ActionJsonSchema.toolDef()) else null,
+            reasoningEffort = currentEffort(),
         )
         lastToolCallsSent = toolCallsEnabled
         noteConstraints(currentGrammar() != null, currentSchema() != null)
@@ -393,7 +410,8 @@ class OpenAiCompatBackend(
             maxTokens = maxTokens,
             grammar = g,
             responseFormat = rf,
-            tools = if (toolCallsEnabled) listOf(ActionJsonSchema.toolDef()) else null
+            tools = if (toolCallsEnabled) listOf(ActionJsonSchema.toolDef()) else null,
+            reasoningEffort = currentEffort(),
         )
         var activeGrammar = currentGrammar()
         var activeSchema = currentSchema()
@@ -402,6 +420,10 @@ class OpenAiCompatBackend(
         return try {
             post(serialize(payload(activeGrammar, activeSchema)))
         } catch (h: LlmFailure.Http) {
+            if (rejectedEffort(h)) {
+                reasoningDisabled = true
+                return completeVision(systemPrompt, userPrompt, jpegBase64, temperature, maxTokens)
+            }
             val msg = h.message ?: ""
             if ((h.code == 400 || h.code == 500) &&
                 ActionGrammar.looksUnsupported(msg) &&
@@ -577,8 +599,14 @@ class OpenAiCompatBackend(
             explicitNulls = false
         }
 
+        /**
+         * One process-wide client: every backend shares its connection pool, so TLS
+         * sessions and HTTP/2 connections are reused across runs and chat turns.
+         */
+        private val sharedClient: OkHttpClient by lazy { OkHttpClient() }
+
         fun defaultClient(readTimeoutMs: Long = 180_000): OkHttpClient =
-            OkHttpClient.Builder()
+            sharedClient.newBuilder()
                 // Local models can take a while on the first token after model load.
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(readTimeoutMs, TimeUnit.MILLISECONDS)

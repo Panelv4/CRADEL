@@ -259,7 +259,7 @@ class AgentLoopToolTest {
     }
 
     @Test
-    fun `handoff success still verifies because another app opened`() = runTest {
+    fun `handoff success defers verification to the next observation`() = runTest {
         val backend = ScriptedBackend(
             listOf(
                 """{"thought":"open","action":"open_app","params":{"package":"com.whatsapp"}}""",
@@ -277,7 +277,7 @@ class AgentLoopToolTest {
         val outcome = AgentLoop(backend, screen, runner, config(task = "open WhatsApp")).run()
 
         assertTrue("outcome was $outcome", outcome is RunOutcome.Success)
-        // Step 1 verified (read #1 before + read #2 after); step 2 observed again → read #3.
-        assertEquals("observer reads", 3, screen.reads)
+        // No verify read inside the tool step; step 2 observes the opened app once.
+        assertEquals("observer reads", 2, screen.reads)
     }
 }

@@ -22,12 +22,21 @@ object SpeculativeStart {
     private val RES_ID = Regex("""#([A-Za-z0-9_./]+)""")
     private val OPEN = Regex("""^(?i)(open|launch|start)\s+(.+)$""")
 
+    /** Connectors, punctuation, or an action verb after the first word ("Play Store" is fine). */
+    private val EXTRA_CLAUSE = Regex(
+        """(?i)[,;:\n]|[.!?]\s|&\s|\b(?:and|then|to|for|with|so|after|before)\b|""" +
+            """(?<=\S\s)(?:say|send|type|search|tell|ask|write|call|message|text|play)\b""" +
+            """(?!\s+(?:store|games|music|books)\b)""",
+    )
+
     fun propose(task: String, treeText: String): Action? {
         val trimmed = task.trim()
         if (trimmed.isEmpty() || treeText.isBlank()) return null
 
         OPEN.matchEntire(trimmed)?.let { m ->
             val name = m.groupValues[2].trim().trimEnd('.', '!', '?')
+            // A compound request goes to the model whole: no app name, no guessed tap.
+            if (EXTRA_CLAUSE.containsMatchIn(name)) return null
             if (name.length in 2..24) return Action.OpenApp(name)
         }
 

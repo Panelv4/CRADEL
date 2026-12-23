@@ -47,6 +47,10 @@ object ToolCodes {
     const val INVALID_ARGUMENTS = "INVALID_ARGUMENTS"
 }
 
+/** Shown whenever a contact name cannot be resolved because CRADEL lacks the permission. */
+const val CONTACTS_PERMISSION_MESSAGE =
+    "Grant Contacts permission to CRADEL (not WhatsApp/other apps) to resolve names."
+
 /**
  * Result of one native tool invocation. Sealed so callers must handle every case —
  * the loop and the router branch on it (skip verification, pause for a choice,

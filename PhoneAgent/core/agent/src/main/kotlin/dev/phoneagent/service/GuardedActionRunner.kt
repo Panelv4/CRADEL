@@ -86,11 +86,26 @@ class GuardedActionRunner(
 
     override fun handlesNative(): Boolean = tools?.hasTools() == true
 
+    override fun handlesNatively(action: Action): Boolean = tools?.handles(action) == true
+
+    @Volatile
+    private var policyMs = 0L
+
+    @Volatile
+    private var executeMs = 0L
+
+    override fun lastPolicyMs(): Long = policyMs
+
+    override fun lastExecuteMs(): Long = executeMs
+
     override suspend fun run(action: Action): String {
         val controlRevision = userControlRevision()
         // Only the approval path of THIS action may carry an approval label.
         approvalLabel = null
         toolResult = null
+        val runStarted = System.nanoTime()
+        policyMs = 0L
+        executeMs = 0L
         // P4: authorization expires with the task. A stale action after finish/cancel
         // is blocked before it can even look at the screen.
         if (!authorizationActive()) {
@@ -128,7 +143,8 @@ class GuardedActionRunner(
         // keep the strict refusal above.
         val policyObs = observation ?: NO_SCREEN_OBSERVATION
 
-        if (observation != null && !observationCurrent(observation)) {
+        // Native tools never aim at screen coordinates, so a redraw cannot misdirect them.
+        if (!useTool && observation != null && !observationCurrent(observation)) {
             decisionLabel = "stale-screen"
             return "BLOCKED: screen changed since observation; re-observe and replan."
         }
@@ -214,17 +230,20 @@ class GuardedActionRunner(
             decisionLabel = "auth-expired"
             return "BLOCKED: task authorization expired before dispatch."
         }
-        if (observation != null && !observationCurrent(observation)) {
+        if (!useTool && observation != null && !observationCurrent(observation)) {
             decisionLabel = "stale-screen"
             return "BLOCKED: screen changed before dispatch; re-observe and replan."
         }
         // Dispatch: Tier-1 registered tools go through the router (policy/approval
         // already wrapped them above); everything else keeps the plain executor.
+        val dispatchStarted = System.nanoTime()
+        policyMs = (dispatchStarted - runStarted) / 1_000_000
         val result = if (useTool && router != null) {
             router.dispatch(action)
         } else {
             execute(action)
         }
+        executeMs = (System.nanoTime() - dispatchStarted) / 1_000_000
         if (useTool && router != null) {
             toolResult = router.lastResult
         }

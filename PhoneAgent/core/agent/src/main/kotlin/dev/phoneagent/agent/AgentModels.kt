@@ -73,6 +73,14 @@ fun interface ActionRunner {
      */
     fun lastToolResult(): ToolResult? = null
 
+    /** True when [action] is served by a native tool (no screen needed). */
+    fun handlesNatively(action: Action): Boolean = false
+
+    /** Timings of the most recent run(); null when the runner does not measure them. */
+    fun lastPolicyMs(): Long? = null
+
+    fun lastExecuteMs(): Long? = null
+
     /**
      * True when this runner can act without a collected screen (native tools
      * registered). The loop then falls back to a synthetic tool-only observation

@@ -88,6 +88,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Orb tap-to-talk: transparent, own task, so the current app stays on screen. -->
+        <activity
+            android:name=".ui.voice.OrbVoiceActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/Theme.PhoneAgent.OrbVoice" />
+
         <activity
             android:name=".ui.visual.VisualActivity"
             android:exported="false"
