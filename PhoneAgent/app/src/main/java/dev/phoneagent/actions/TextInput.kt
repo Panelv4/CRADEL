@@ -4,8 +4,12 @@ import android.accessibilityservice.AccessibilityService
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.graphics.Rect
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
+import dev.phoneagent.hands.HandEvents
+import dev.phoneagent.hands.HandsBus
+import dev.phoneagent.hands.ScreenRect
 
 /**
  * Text entry with two strategies:
@@ -13,6 +17,13 @@ import android.view.accessibility.AccessibilityNodeInfo
  *     depend on keyboard layout, and is what we prefer.
  *  2. Clipboard + ACTION_PASTE as a fallback, for views that ignore SET_TEXT (some browsers
  *     and WebViews do).
+ *
+ * Miniature hands: after each REAL successful text operation a fire-and-forget event is
+ * emitted on [HandsBus] with the real field's screen bounds — a selection gesture when the
+ * field is really focused, alternating-finger typing synced to the real character count
+ * when text is really set, and a source-to-destination transfer when the clipboard path
+ * really ran. Emission is non-blocking and strictly post-success: execution is never
+ * delayed and the hands never depict typing that did not happen.
  */
 class TextInput(private val service: AccessibilityService) {
 
@@ -30,6 +41,8 @@ class TextInput(private val service: AccessibilityService) {
         }
 
         node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        val bounds = boundsOf(node)
+        HandsBus.emit(HandEvents.fieldSelected(bounds))
 
         val args = Bundle().apply {
             putCharSequence(
@@ -38,6 +51,8 @@ class TextInput(private val service: AccessibilityService) {
             )
         }
         if (node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
+            // The text was really set: fingers type exactly this many characters.
+            HandsBus.emit(HandEvents.typedText(bounds, text.length))
             return Outcome.Success
         }
         return pasteInto(node, text)
@@ -62,10 +77,23 @@ class TextInput(private val service: AccessibilityService) {
         clipboard.setPrimaryClip(ClipData.newPlainText("phoneagent", text))
         node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
         return if (node.performAction(AccessibilityNodeInfo.ACTION_PASTE)) {
+            // A real clipboard copy-then-paste ran: hands travel between source and
+            // destination, then type in the pasted length.
+            val bounds = boundsOf(node)
+            HandsBus.emit(HandEvents.copyTransfer(bounds))
+            HandsBus.emit(HandEvents.typedText(bounds, text.length))
             Outcome.Success
         } else {
             Outcome.Failure("Both SET_TEXT and PASTE were rejected by this field.")
         }
+    }
+
+    /** The real screen bounds of the field being operated on. */
+    private fun boundsOf(node: AccessibilityNodeInfo): ScreenRect? {
+        val r = Rect()
+        node.getBoundsInScreen(r)
+        if (r.right <= r.left || r.bottom <= r.top) return null
+        return ScreenRect(r.left, r.top, r.right, r.bottom)
     }
 
     private fun focusedEditable(): AccessibilityNodeInfo? {

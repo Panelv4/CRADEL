@@ -22,6 +22,17 @@ object Cradel {
     val Muted = Color(0xFF8E8A82)
     val Danger = Color(0xFFFF8A80)
     val Ok = Color(0xFF8FCB9B)
+
+    // Companion-interface palette (approved visual concept): pitch black, purple accents,
+    // and the orange-to-blue branding gradient. The older tokens above keep every other
+    // screen's quiet-dark-studio look untouched.
+    val PitchBlack = Color(0xFF000000)
+    val Purple = Color(0xFF8B5CF6)
+    val PurpleDeep = Color(0xFF6D3BD1)
+    val PurpleSoft = Color(0xFFC4B5FD)
+    val PurpleLine = Color(0xFF3B2D63)
+    val Orange = Color(0xFFFF8A3D)
+    val Blue = Color(0xFF4DA3FF)
 }
 
 private val CradelColors = darkColorScheme(

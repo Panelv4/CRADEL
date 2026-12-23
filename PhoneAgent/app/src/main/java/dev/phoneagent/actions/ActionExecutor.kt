@@ -8,6 +8,9 @@ import android.provider.AlarmClock
 import android.provider.CalendarContract
 import android.view.accessibility.AccessibilityNodeInfo
 import java.util.Calendar
+import dev.phoneagent.hands.HandEvents
+import dev.phoneagent.hands.HandsBus
+import dev.phoneagent.hands.ScreenRect
 import dev.phoneagent.observation.Rect2
 import dev.phoneagent.observation.UiTreeBuilder
 import dev.phoneagent.shizuku.ShizukuPolicy
@@ -24,6 +27,11 @@ import dev.phoneagent.service.PhoneAgentAccessibilityService
  * reliable action type).
  *
  * The executor never decides whether an action is *allowed*; policy runs before this class.
+ *
+ * Miniature hands: after every REAL successful device action, a fire-and-forget event is
+ * emitted on [HandsBus] carrying the exact coordinates/bounds the OS received. The emit is
+ * non-blocking and can never delay or change execution, and it happens strictly after the
+ * action ran — the hands never depict an action that was not performed.
  */
 class ActionExecutor(
     private val service: AccessibilityService,
@@ -77,6 +85,7 @@ class ActionExecutor(
             return Result.Failed("tap ($x,$y) is outside the screen ${screenWidth()}x${screenHeight()}.")
         }
         val ok = gestures.tap(x, y)
+        if (ok) HandsBus.emit(HandEvents.tapAt(x, y))
         return if (ok) Result.Ok("tapped raw coordinates ($x,$y)")
         else Result.Failed("The system rejected the tap gesture (another gesture in flight?).")
     }
@@ -90,6 +99,8 @@ class ActionExecutor(
             )
 
         if (node.isClickable && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+            val b = nodeBounds(node)
+            HandsBus.emit(HandEvents.tapAt(b.centerX, b.centerY, b.toScreenRect()))
             return Result.Ok("clicked node $nodeId via ACTION_CLICK")
         }
 
@@ -99,6 +110,8 @@ class ActionExecutor(
         var hops = 0
         while (parent != null && hops < 6) {
             if (parent.isClickable && parent.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                val b = nodeBounds(parent)
+                HandsBus.emit(HandEvents.tapAt(b.centerX, b.centerY, b.toScreenRect()))
                 return Result.Ok("clicked clickable ancestor of node $nodeId (ACTION_CLICK)")
             }
             parent = parent.parent
@@ -111,6 +124,7 @@ class ActionExecutor(
             return Result.Failed("Node $nodeId has no usable bounds; cannot tap it.")
         }
         val ok = gestures.tap(b.centerX, b.centerY)
+        if (ok) HandsBus.emit(HandEvents.tapAt(b.centerX, b.centerY, b.toScreenRect()))
         return if (ok) {
             Result.Ok("ACTION_CLICK rejected, tapped node $nodeId centre (${b.centerX},${b.centerY})")
         } else {
@@ -123,6 +137,7 @@ class ActionExecutor(
             return Result.Failed("swipe coordinates are outside the screen ${screenWidth()}x${screenHeight()}.")
         }
         val ok = gestures.swipe(a.x1, a.y1, a.x2, a.y2, a.durationMs)
+        if (ok) HandsBus.emit(HandEvents.swipeGesture(a.x1, a.y1, a.x2, a.y2))
         return if (ok) Result.Ok("swiped (${a.x1},${a.y1}) -> (${a.x2},${a.y2}) in ${a.durationMs} ms")
         else Result.Failed("The system rejected the swipe gesture.")
     }
@@ -140,7 +155,11 @@ class ActionExecutor(
             repeat(a.amount) {
                 if (!node.performAction(virtual)) ok = false
             }
-            if (ok) return Result.Ok("scrolled ${a.nodeId} ${a.direction} x${a.amount} via ACTION_SCROLL")
+            if (ok) {
+                val b = nodeBounds(node)
+                if (!b.isEmpty) HandsBus.emit(HandEvents.scrollNode(b.toScreenRect(), a.amount))
+                return Result.Ok("scrolled ${a.nodeId} ${a.direction} x${a.amount} via ACTION_SCROLL")
+            }
         }
 
         // Gesture fallback: a drag across the middle of the screen. The direction
@@ -159,6 +178,11 @@ class ActionExecutor(
             awaitUiUpdate(revision, 120) { r, t ->
                 PhoneAgentAccessibilityService.windowChanges.awaitAfter(r, t)
             }
+        }
+        if (allOk) {
+            HandsBus.emit(
+                HandEvents.scrollGesture(gesture.x1, gesture.y1, gesture.x2, gesture.y2, a.amount)
+            )
         }
         return if (allOk) Result.Ok("scrolled screen ${a.direction} x${a.amount} by drag gesture")
         else Result.Failed("Swipe gesture for scrolling was rejected.")
@@ -190,6 +214,7 @@ class ActionExecutor(
             else -> return Result.Failed("Unknown press button \"$button\".")
         }
         return if (service.performGlobalAction(globalAction)) {
+            emitNavigation(button)
             Result.Ok("pressed $button", changedScreen = true)
         } else {
             Result.Failed("The system refused the $button global action.")
@@ -208,12 +233,14 @@ class ActionExecutor(
         // ACTION_IME_ENTER exists only as an AccessibilityAction (added API 30 = minSdk).
         val imeEnter = AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id
         if (focused != null && focused.performAction(imeEnter)) {
+            emitEnterPress(focused)
             return Result.Ok("pressed enter (IME action on the focused field)", changedScreen = true)
         }
         val validation = ShizukuPolicy.validateKeyEvent("enter")
         if (validation is ShizukuPolicy.Validation.Ok) {
             val out = ShizukuSupport.runCommand(validation.command.argv)
             if (out != null) {
+                focused?.let { emitEnterPress(it) }
                 return Result.Ok("pressed enter (Shizuku keyevent)", changedScreen = true)
             }
         }
@@ -226,6 +253,7 @@ class ActionExecutor(
     private fun openApp(target: String): Result = when (val r = launcher.resolve(target)) {
         is AppLauncher.Resolution.Found ->
             if (launcher.launch(r.packageName)) {
+                HandsBus.emit(HandEvents.appOpen(iconBoundsFor(r.label), r.packageName))
                 Result.Ok("launched ${r.label} (${r.packageName})", changedScreen = true)
             } else {
                 Result.Failed("Found ${r.label} but it refused to launch.")
@@ -240,8 +268,10 @@ class ActionExecutor(
     }
 
     private fun openUrl(url: String): Result =
-        if (launcher.openUrl(url)) Result.Ok("opened $url", changedScreen = true)
-        else Result.Failed("No app could handle $url.")
+        if (launcher.openUrl(url)) {
+            HandsBus.emit(HandEvents.appOpen(null, url.substringBefore(':')))
+            Result.Ok("opened $url", changedScreen = true)
+        } else Result.Failed("No app could handle $url.")
 
     /**
      * AlarmClock intent. EXTRA_SKIP_UI is a hint — OEMs may still show Clock.
@@ -296,6 +326,51 @@ class ActionExecutor(
             Result.Failed("$label was refused: ${e.message}")
         }
     }
+
+    // ---------------------------------------------------------------- hands
+
+    /**
+     * The hand swipe that matches the real global navigation just performed, using the
+     * real screen's dimensions: back swipes in from the right edge, home/recents swipe up
+     * from the bottom, notification surfaces swipe down from the top. Lock has no on-screen
+     * gesture — no event is emitted for it (the hands never depict what did not happen).
+     */
+    private fun emitNavigation(button: String) {
+        val w = screenWidth()
+        val h = screenHeight()
+        val event = when (button) {
+            "back" -> HandEvents.navigation(w - 6, h / 2, (w * 0.7).toInt(), h / 2)
+            "home" -> HandEvents.navigation(w / 2, h - 6, w / 2, (h * 0.8).toInt())
+            "recents" -> HandEvents.navigation(w / 2, h - 6, w / 2, (h * 0.62).toInt())
+            "notifications", "quick_settings" ->
+                HandEvents.navigation((w * 0.35).toInt(), 6, (w * 0.35).toInt(), (h * 0.45).toInt())
+            else -> null
+        } ?: return
+        HandsBus.emit(event)
+    }
+
+    /** A gentle press on the real focused field that just received Enter. */
+    private fun emitEnterPress(focused: AccessibilityNodeInfo) {
+        val b = nodeBounds(focused)
+        if (!b.isEmpty) HandsBus.emit(HandEvents.tapAt(b.centerX, b.centerY, b.toScreenRect()))
+    }
+
+    /**
+     * The on-screen bounds of a launcher icon whose label matches the app just launched,
+     * taken from the real observation snapshot — so the hands grip the REAL icon's upper
+     * edge. Null when the icon is not visible on the current screen.
+     */
+    private fun iconBoundsFor(label: String): ScreenRect? {
+        val match = treeBuilder.lastIndex.values.firstOrNull { node ->
+            val text = node.text?.toString().orEmpty()
+            val desc = node.contentDescription?.toString().orEmpty()
+            text.equals(label, ignoreCase = true) || desc.equals(label, ignoreCase = true)
+        } ?: return null
+        val b = nodeBounds(match)
+        return if (b.isEmpty) null else b.toScreenRect()
+    }
+
+    private fun Rect2.toScreenRect(): ScreenRect = ScreenRect(left, top, right, bottom)
 
     // ---------------------------------------------------------------- helpers
 

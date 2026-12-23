@@ -60,6 +60,7 @@ class SettingsRepository(private val context: Context) {
             speakResults = prefs[KEY_SPEAK_RESULTS] ?: true,
             gmailAddress = prefs[KEY_GMAIL] ?: "",
             canvasUrl = prefs[KEY_CANVAS_URL] ?: "",
+            companionPersona = prefs[KEY_COMPANION_PERSONA] ?: "user",
         )
     }
 
@@ -187,6 +188,7 @@ class SettingsRepository(private val context: Context) {
                 speakResults = prefs[KEY_SPEAK_RESULTS] ?: true,
                 gmailAddress = prefs[KEY_GMAIL] ?: "",
                 canvasUrl = prefs[KEY_CANVAS_URL] ?: "",
+                companionPersona = prefs[KEY_COMPANION_PERSONA] ?: "user",
             )
             val next = transform(current).sanitized()
             prefs[KEY_BASE_URL] = next.baseUrl
@@ -221,6 +223,7 @@ class SettingsRepository(private val context: Context) {
             prefs[KEY_SPEAK_RESULTS] = next.speakResults
             prefs[KEY_GMAIL] = next.gmailAddress
             prefs[KEY_CANVAS_URL] = next.canvasUrl
+            prefs[KEY_COMPANION_PERSONA] = next.companionPersona
         }
     }
 
@@ -259,6 +262,7 @@ class SettingsRepository(private val context: Context) {
         val KEY_SPEAK_RESULTS = booleanPreferencesKey("speak_results")
         val KEY_GMAIL = stringPreferencesKey("gmail_address")
         val KEY_CANVAS_URL = stringPreferencesKey("canvas_url")
+        val KEY_COMPANION_PERSONA = stringPreferencesKey("companion_persona")
         val KEY_PROVIDERS = stringPreferencesKey("providers_json")
         val KEY_ACTIVE_PROVIDER = stringPreferencesKey("active_provider_id")
     }
