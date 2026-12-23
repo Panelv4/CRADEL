@@ -1,7 +1,7 @@
 package dev.phoneagent.tools
 
 import android.Manifest
-import android.app.AlarmClock
+import android.provider.AlarmClock
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
