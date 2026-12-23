@@ -122,8 +122,8 @@ class DeviceLogRegressionTest {
         ).run()
 
         val reason = (outcome as RunOutcome.Failed).reason
-        assertTrue(reason, reason.startsWith("Provider unavailable after an action"))
-        assertTrue(reason, "HTTP 429: Rate limit reached" in reason)
+        assertTrue(reason, reason.startsWith("Rate limit reached (HTTP 429)"))
+        assertTrue(reason, "TPM" in reason && "after an action" in reason)
         // The audit's "(run finished)" line is built from the outcome's string form.
         assertTrue("HTTP 429" in outcome.toString())
     }

@@ -61,6 +61,7 @@ class SettingsRepository(private val context: Context) {
             gmailAddress = prefs[KEY_GMAIL] ?: "",
             canvasUrl = prefs[KEY_CANVAS_URL] ?: "",
             companionPersona = prefs[KEY_COMPANION_PERSONA] ?: "user",
+            fallbackProviderId = prefs[KEY_FALLBACK_PROVIDER] ?: "",
         )
     }
 
@@ -189,6 +190,7 @@ class SettingsRepository(private val context: Context) {
                 gmailAddress = prefs[KEY_GMAIL] ?: "",
                 canvasUrl = prefs[KEY_CANVAS_URL] ?: "",
                 companionPersona = prefs[KEY_COMPANION_PERSONA] ?: "user",
+                fallbackProviderId = prefs[KEY_FALLBACK_PROVIDER] ?: "",
             )
             val next = transform(current).sanitized()
             prefs[KEY_BASE_URL] = next.baseUrl
@@ -224,6 +226,7 @@ class SettingsRepository(private val context: Context) {
             prefs[KEY_GMAIL] = next.gmailAddress
             prefs[KEY_CANVAS_URL] = next.canvasUrl
             prefs[KEY_COMPANION_PERSONA] = next.companionPersona
+            prefs[KEY_FALLBACK_PROVIDER] = next.fallbackProviderId
         }
     }
 
@@ -264,6 +267,7 @@ class SettingsRepository(private val context: Context) {
         val KEY_CANVAS_URL = stringPreferencesKey("canvas_url")
         val KEY_COMPANION_PERSONA = stringPreferencesKey("companion_persona")
         val KEY_PROVIDERS = stringPreferencesKey("providers_json")
+        val KEY_FALLBACK_PROVIDER = stringPreferencesKey("fallback_provider_id")
         val KEY_ACTIVE_PROVIDER = stringPreferencesKey("active_provider_id")
     }
 }

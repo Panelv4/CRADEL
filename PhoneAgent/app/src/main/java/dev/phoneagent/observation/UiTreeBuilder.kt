@@ -35,7 +35,8 @@ class UiTreeBuilder(private val service: PhoneAgentAccessibilityService) {
     }
 
     fun snapshot(maxNodes: Int = UiTreeFormatter.DEFAULT_MAX_NODES): Snapshot {
-        val roots = activeRoots()
+        val windows = activeRoots()
+        val roots = windows.map { it.first }
         if (roots.isEmpty()) {
             lastIndex = emptyMap()
             return Snapshot(null, null, null, UiTreeFormatter.flatten(null), false)
@@ -91,6 +92,7 @@ class UiTreeBuilder(private val service: PhoneAgentAccessibilityService) {
                     bounds = bounds,
                     clickable = false,
                     enabled = node.isEnabled,
+                    packageName = node.packageName?.toString(),
                     children = childNodes
                 )
             }
@@ -119,12 +121,14 @@ class UiTreeBuilder(private val service: PhoneAgentAccessibilityService) {
         // Prefer the root that belongs to the focused window, else the first with content.
         // Looked up once: rootInActiveWindow is an IPC call.
         val focused = focusedPackage()
-        val ordered = roots.sortedByDescending { it.packageName?.toString() == focused }
+        val ordered = windows.sortedByDescending { it.first.packageName?.toString() == focused }
         // Every window is walked (password detection stays global); only then is
         // status-bar / overlay noise dropped from what the model and policy read.
-        val syntheticChildren = UiNoiseFilter.filterRoots(
-            ordered.mapNotNull { build(it, 0) }, service.packageName, focused,
-        )
+        val overlays = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<UiNode, Boolean>())
+        val built = ordered.mapNotNull { (info, overlay) ->
+            build(info, 0)?.also { if (overlay) overlays.add(it) }
+        }
+        val syntheticChildren = UiNoiseFilter.filterRoots(built, service.packageName, focused) { it in overlays }
 
         val synthetic = if (syntheticChildren.size == 1) {
             syntheticChildren.first()
@@ -152,7 +156,8 @@ class UiTreeBuilder(private val service: PhoneAgentAccessibilityService) {
                 passwordFieldsPresent = passwordSeen
             )
         }
-        lastIndex = index
+        // Filtered windows (CRADEL's orb/banner) must not be tappable by a guessed id.
+        lastIndex = index.filterKeys(UiNoiseFilter.nodeIds(synthetic)::contains)
 
         return Snapshot(
             root = synthetic,
@@ -163,21 +168,24 @@ class UiTreeBuilder(private val service: PhoneAgentAccessibilityService) {
         )
     }
 
-    private fun activeRoots(): List<AccessibilityNodeInfo> {
-        val out = ArrayList<AccessibilityNodeInfo>()
+    /** Window roots, each with "is an overlay" (any window that is not an app window). */
+    private fun activeRoots(): List<Pair<AccessibilityNodeInfo, Boolean>> {
+        val out = ArrayList<Pair<AccessibilityNodeInfo, Boolean>>()
         try {
             service.windows.forEach { window ->
                 if (window.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
                     // The IME tree is useful for finding the keyboard, but it is noisy at the
                     // top level; include it after app windows instead of skipping it.
                 }
-                window.root?.let { out.add(it) }
+                window.root?.let {
+                    out.add(it to (window.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION))
+                }
             }
         } catch (_: Exception) {
             // Some OEMs throw when windows are queried during a transition.
         }
         if (out.isEmpty()) {
-            service.rootInActiveWindow?.let { out.add(it) }
+            service.rootInActiveWindow?.let { out.add(it to false) }
         }
         return out
     }

@@ -177,6 +177,17 @@ fun SettingsScreen() {
                                 },
                             ) { Text(if (isActive) "Active" else "Activate") }
                             TextButton(onClick = { openForm(profile) }) { Text("Edit") }
+                            val isFallback = settings.fallbackProviderId == profile.id
+                            TextButton(
+                                enabled = !isActive,
+                                onClick = {
+                                    scope.launch {
+                                        app.settings.update {
+                                            it.copy(fallbackProviderId = if (isFallback) "" else profile.id)
+                                        }
+                                    }
+                                },
+                            ) { Text(if (isFallback) "429 fallback ✓" else "429 fallback") }
                             TextButton(
                                 enabled = profiles.size > 1,
                                 onClick = {
@@ -497,6 +508,14 @@ fun SettingsScreen() {
                     checked = settings.wakeWord,
                     onCheckedChange = { on ->
                         scope.launch { app.settings.update { it.copy(wakeWord = on) } }
+                    },
+                )
+                ToggleRow(
+                    title = "Jent persona",
+                    description = "A livelier, playful tone in conversation. Task and safety rules do not change.",
+                    checked = settings.companionPersona == "jent",
+                    onCheckedChange = { on ->
+                        scope.launch { app.settings.update { it.copy(companionPersona = if (on) "jent" else "user") } }
                     },
                 )
                 ToggleRow(

@@ -375,7 +375,12 @@ class AgentLoop(
                         // A changed screen does not prove the intended effect succeeded.
                         // Nor can an action signature recognize semantic duplicates. Until
                         // action reconciliation exists, never auto-resume after a dispatch.
+                        val limited = failure?.takeIf { it.code == 429 }
+                            ?.let { ProviderRetryPolicy.rateLimitMessage(it.message.orEmpty()) }
                         if (steps.any { it.executionStarted }) {
+                            if (limited != null) {
+                                return finish(RunOutcome.Failed("$limited The task stopped after an action, so check the current screen before restarting."))
+                            }
                             // The cause (HTTP status / exception) lands in the audit's
                             // "(run finished)" line, so 429s are not hidden.
                             return finish(RunOutcome.Failed("Provider unavailable after an action (${errorCause(e)}); inspect the current screen before restarting. Automatic recovery requires action reconciliation."))
@@ -383,7 +388,7 @@ class AgentLoop(
                         val remaining = deadline - System.currentTimeMillis()
                         // Long cooldowns need a durable scheduler, not a sleeping service.
                         if (plan.delayMs > 60_000L || plan.delayMs >= remaining) {
-                            return finish(RunOutcome.Failed("Provider cooldown (${plan.delayMs / 1000}s, ${plan.source}) exceeds the in-process recovery window. Inspect the task before restarting."))
+                            return finish(RunOutcome.Failed(limited ?: "Provider cooldown (${plan.delayMs / 1000}s, ${plan.source}) exceeds the in-process recovery window. Inspect the task before restarting."))
                         }
                         providerRetryAttempt++
                         recoveringProvider = true
@@ -1068,7 +1073,12 @@ class AgentLoop(
 
     private fun describeFailure(e: Exception): String = when (e) {
         is LlmFailure.Unreachable -> e.message ?: "Model endpoint unreachable."
-        is LlmFailure.Http -> "The model endpoint returned ${e.message}."
+        is LlmFailure.Http ->
+            if (e.code == 429 && !ProviderRetryPolicy.isPermanentQuotaFailure(e.message.orEmpty())) {
+                ProviderRetryPolicy.rateLimitMessage(e.message.orEmpty())
+            } else {
+                "The model endpoint returned ${e.message}."
+            }
         is LlmFailure.Malformed -> "The model endpoint sent an unusable response: ${e.message}"
         is LlmFailure.PolicyBlocked -> e.message ?: "Endpoint blocked by policy."
         else -> "Model request failed: ${e.message}"

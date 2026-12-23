@@ -17,6 +17,32 @@ object ProviderRetryPolicy {
             .any(text::contains)
     }
 
+    private val LIMIT_KIND = Regex("""\((TPM|RPM|TPD|RPD)\)""")
+
+    /**
+     * User-facing text for a 429 that outlived the bounded retry. Names the limit Groq
+     * reports ("… tokens per minute (TPM): Limit 8000, …"); TPM when unspecified.
+     */
+    fun rateLimitMessage(detail: String): String {
+        val kind = LIMIT_KIND.find(detail)?.groupValues?.get(1) ?: "TPM"
+        val unit = when (kind) {
+            "TPM" -> "tokens per minute"
+            "RPM" -> "requests per minute"
+            "TPD" -> "tokens per day"
+            else -> "requests per day"
+        }
+        val limit = Regex("""\($kind\): Limit (\d+)""").find(detail)?.groupValues?.get(1)
+        val wait = TRY_AGAIN.find(detail)?.groupValues?.get(1)
+        return buildString {
+            append("Rate limit reached (HTTP 429): the model provider's ").append(kind)
+                .append(" (").append(unit).append(") limit")
+            limit?.let { append(" of ").append(it) }
+            append(" was hit. ")
+            append(if (wait != null) "Wait $wait" else "Wait a minute")
+            append(" and try again, or set a fallback provider in Settings.")
+        }
+    }
+
     /** Longest 429 cooldown worth sleeping through inside the request itself. */
     const val MAX_INLINE_WAIT_MS = 5_000L
 
