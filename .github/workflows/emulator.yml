@@ -52,6 +52,10 @@ jobs:
           api-level: 30
           arch: x86_64
           disable-animations: true
+          # defaults.run.working-directory does NOT apply to `uses:` steps — without
+          # this input the script ran at the repo root where ./gradlew does not
+          # exist, and every dispatch died with exit 127 before any test ran.
+          working-directory: PhoneAgent
           script: ./gradlew --stacktrace connectedDebugAndroidTest
 
       - name: Upload instrumented test reports
