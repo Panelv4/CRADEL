@@ -25,6 +25,7 @@ import java.util.UUID
 import kotlinx.coroutines.flow.first
 import dev.phoneagent.llm.LocalOnlyPolicy
 import dev.phoneagent.policy.AppPolicyEngine
+import dev.phoneagent.hands.AgentHands
 import dev.phoneagent.ui.stop.StopStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -213,6 +214,10 @@ class AgentService : Service() {
             )
         }
 
+        // Miniature hands: a real run is starting. The window attaches hidden and
+        // non-touchable; hands only become visible when the agent really acts.
+        AgentHands.onRunStarted(this)
+
         // P5: a second start while one is running is refused by AgentRuntime.start,
         // but the overlay/collector would still be replaced — cancel the previous
         // collector first so render()/persistIfChanged() can never run twice.
@@ -374,6 +379,8 @@ class AgentService : Service() {
     private fun onRunFinished(snapshot: RunSnapshot) {
         if (terminalHandled) return
         terminalHandled = true
+        // The run really ended: the hands retract naturally, then their window detaches.
+        AgentHands.onRunFinished()
         val outcome = snapshot.outcome
         if (snapshot.status == dev.phoneagent.agent.RunStatus.STOPPED ||
             outcome is dev.phoneagent.agent.RunOutcome.StoppedByUser ||
@@ -436,6 +443,7 @@ class AgentService : Service() {
             // A new run may have taken over during the delay (task preemption).
             if (AgentRuntime.isRunning) return@launch
             overlay?.hide()
+            AgentHands.detachNow()
             releaseWakeLock()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
@@ -460,6 +468,7 @@ class AgentService : Service() {
         observeJob?.cancel()
         stopJob?.cancel()
         overlay?.hide()
+        AgentHands.detachNow()
         releaseWakeLock()
         scope.cancel()
         super.onDestroy()

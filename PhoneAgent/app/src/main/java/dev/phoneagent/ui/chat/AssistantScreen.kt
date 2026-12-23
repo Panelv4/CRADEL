@@ -84,10 +84,15 @@ import dev.phoneagent.agent.VisualRouting
 import dev.phoneagent.ui.visual.VisualActivity
 import dev.phoneagent.agent.WakeArm
 import dev.phoneagent.ui.components.CradelOrb
+import dev.phoneagent.ui.companion.CompanionComposer
+import dev.phoneagent.ui.companion.CompanionHeader
+import dev.phoneagent.ui.companion.CompanionHome
+import dev.phoneagent.ui.companion.personaPromptLine
 import dev.phoneagent.ui.theme.Cradel
 import dev.phoneagent.data.AppSettings
 import dev.phoneagent.data.ConversationMessage
 import dev.phoneagent.data.ConversationRepository
+import dev.phoneagent.data.ProfileStore
 import dev.phoneagent.memory.PhoneAbsorb
 import dev.phoneagent.tts.AndroidTts
 import dev.phoneagent.llm.ChatMessage
@@ -117,7 +122,11 @@ private val Muted = Cradel.Muted
 
 /** Conversational cockpit: everyday chat and device tasks share one durable thread. */
 @Composable
-fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> Unit = {}) {
+fun AssistantScreen(
+    voiceRequestVersion: Int = 0,
+    onVoiceRequestHandled: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+) {
     val context = LocalContext.current
     val app = PhoneAgentApp.instance
     val transcript by app.conversation.messages.collectAsState(initial = emptyList())
@@ -138,6 +147,8 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
     var lastSpoken by remember { mutableStateOf("") }
     var voiceRms by remember { mutableStateOf(0f) }
     var liveHeard by remember { mutableStateOf("") }
+    // Companion interface state: the greeting name and the persisted User/Jent persona.
+    val greetingName = remember { ProfileStore.userName(context) }
 
     LaunchedEffect(voicePhase) {
         val live = voicePhase == VoicePhase.LISTENING
@@ -338,8 +349,10 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                     ),
                 )
                 val activeTask = run.task.takeIf { run.isActive }
+                val personaLine = personaPromptLine(current.companionPersona)
                 val systemPrompt = """
                     You are CRADEL, PhoneAgent's warm, concise, curious conversational assistant.
+                    $personaLine
                     Keep a natural, lively back-and-forth conversation: respond to greetings, feelings, questions,
                     jokes, and ordinary conversation with warmth, curiosity, gentle humor, and real personality.
                     Write reply exactly as you would speak it aloud: use natural commas, contractions, varied sentence
@@ -575,12 +588,10 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
     }
 
     Box(
-        Modifier.fillMaxSize().background(Ink)
+        Modifier.fillMaxSize().background(Cradel.PitchBlack)
     ) {
         Column(Modifier.fillMaxSize()) {
-            AssistantHeader(
-                modelName = settings.modelName,
-                localOnly = settings.localOnly,
+            CompanionHeader(
                 voicePhase = voicePhase,
                 voiceRms = voiceRms,
                 activeTask = run.task.takeIf { run.isActive },
@@ -593,7 +604,9 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                         }
                         run.steps.lastOrNull()?.let { append(" · ").append(it.actionName) }
                     }
-                }
+                },
+                onStopTask = { AgentRuntime.stop() },
+                onOpenSettings = onOpenSettings,
             )
             // P5: a pending sensitive-action approval is its own visible state — the
             // reason is shown verbatim so the user knows exactly what they're approving.
@@ -650,18 +663,21 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)
                 )
             }
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Filled.VolumeUp, contentDescription = null, tint = if (settings.speakResults) Amber else Muted, modifier = Modifier.size(16.dp))
-                Text("  Speak replies", color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                Switch(
-                    checked = settings.speakResults,
-                    onCheckedChange = { on ->
-                        scope.launch { app.settings.update { it.copy(speakResults = on) } }
-                    },
-                )
+            // Kept out of the uncluttered companion home; visible once a conversation exists.
+            if (transcript.isNotEmpty()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Filled.VolumeUp, contentDescription = null, tint = if (settings.speakResults) Amber else Muted, modifier = Modifier.size(16.dp))
+                    Text("  Speak replies", color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Switch(
+                        checked = settings.speakResults,
+                        onCheckedChange = { on ->
+                            scope.launch { app.settings.update { it.copy(speakResults = on) } }
+                        },
+                    )
+                }
             }
             LazyColumn(
                 state = listState,
@@ -670,7 +686,24 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (transcript.isEmpty()) {
-                    item { WelcomePanel(onPrompt = { sendMessage(it) }, phase = voicePhase, level = voiceRms) }
+                    item {
+                        // The approved companion home: gradient branding, greeting,
+                        // subtitle and the User / Jent selector, centred on pitch black.
+                        Box(
+                            Modifier.fillParentMaxHeight(0.86f).fillMaxWidth(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CompanionHome(
+                                userName = greetingName,
+                                persona = settings.companionPersona,
+                                onPersonaSelected = { selected ->
+                                    scope.launch {
+                                        app.settings.update { it.copy(companionPersona = selected) }
+                                    }
+                                },
+                            )
+                        }
+                    }
                 }
                 val newestMessageId = transcript.lastOrNull()?.id
                 items(transcript, key = { it.id }) { item ->
@@ -699,11 +732,15 @@ fun AssistantScreen(voiceRequestVersion: Int = 0, onVoiceRequestHandled: () -> U
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 6.dp),
                 )
             }
-            Row(Modifier.fillMaxWidth().padding(start = 12.dp)) {
-                TextButton(onClick = { openVisual("", VisualRouting.Mode.CANVAS) }) { Text("Drawing") }
-                TextButton(onClick = { openVisual("", VisualRouting.Mode.CAMERA) }) { Text("Live camera") }
+            // Drawing / Live camera shortcuts join the row once a conversation exists,
+            // keeping the companion home exactly as uncluttered as the approved concept.
+            if (transcript.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth().padding(start = 12.dp)) {
+                    TextButton(onClick = { openVisual("", VisualRouting.Mode.CANVAS) }) { Text("Drawing") }
+                    TextButton(onClick = { openVisual("", VisualRouting.Mode.CAMERA) }) { Text("Live camera") }
+                }
             }
-            Composer(
+            CompanionComposer(
                 value = draft,
                 onValueChange = { draft = it },
                 onSend = { sendMessage(draft) },

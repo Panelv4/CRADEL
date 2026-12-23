@@ -96,6 +96,12 @@ data class AppSettings(
     /** Gmail identity for Absorb / daily apps. Not a password. */
     val gmailAddress: String = "",
     val canvasUrl: String = "",
+    /**
+     * Companion persona chosen on the main interface: "user" (standard warm style) or
+     * "jent" (the cool companion — playful, upbeat, concise). Steers conversation only;
+     * never changes task/safety behaviour.
+     */
+    val companionPersona: String = "user",
 ) {
     companion object {
         /**
