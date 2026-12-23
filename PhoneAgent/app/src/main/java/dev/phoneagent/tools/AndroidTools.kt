@@ -227,7 +227,7 @@ class SearchContactsTool(private val context: Context) : NativeTool {
         if (!context.hasPermission(Manifest.permission.READ_CONTACTS)) {
             return ToolResult.PreconditionFailed(
                 ToolCodes.PERMISSION_DENIED,
-                "READ_CONTACTS is not granted — allow Contacts access in system settings to look up numbers.",
+                CONTACTS_PERMISSION_MESSAGE,
                 recoverable = true,
             )
         }
@@ -298,7 +298,7 @@ class SendSmsTool(private val context: Context) : NativeTool {
         ) {
             return ToolResult.PreconditionFailed(
                 ToolCodes.PERMISSION_DENIED,
-                "READ_CONTACTS is not granted — allow Contacts access to resolve \"$recipient\" by name (or send to a phone number instead).",
+                CONTACTS_PERMISSION_MESSAGE,
                 recoverable = true,
             )
         }
@@ -404,7 +404,7 @@ class SendWhatsAppTool(private val context: Context) : NativeTool {
         ) {
             return ToolResult.PreconditionFailed(
                 ToolCodes.PERMISSION_DENIED,
-                "READ_CONTACTS is not granted — allow Contacts access to resolve \"$recipient\" by name (or use a phone number).",
+                CONTACTS_PERMISSION_MESSAGE,
                 recoverable = true,
             )
         }

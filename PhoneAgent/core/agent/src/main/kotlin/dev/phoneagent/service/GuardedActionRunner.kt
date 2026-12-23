@@ -143,7 +143,8 @@ class GuardedActionRunner(
         // keep the strict refusal above.
         val policyObs = observation ?: NO_SCREEN_OBSERVATION
 
-        if (observation != null && !observationCurrent(observation)) {
+        // Native tools never aim at screen coordinates, so a redraw cannot misdirect them.
+        if (!useTool && observation != null && !observationCurrent(observation)) {
             decisionLabel = "stale-screen"
             return "BLOCKED: screen changed since observation; re-observe and replan."
         }
@@ -229,7 +230,7 @@ class GuardedActionRunner(
             decisionLabel = "auth-expired"
             return "BLOCKED: task authorization expired before dispatch."
         }
-        if (observation != null && !observationCurrent(observation)) {
+        if (!useTool && observation != null && !observationCurrent(observation)) {
             decisionLabel = "stale-screen"
             return "BLOCKED: screen changed before dispatch; re-observe and replan."
         }

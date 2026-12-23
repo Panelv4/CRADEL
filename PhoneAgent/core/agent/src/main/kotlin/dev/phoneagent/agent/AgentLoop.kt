@@ -357,7 +357,9 @@ class AgentLoop(
                         // Nor can an action signature recognize semantic duplicates. Until
                         // action reconciliation exists, never auto-resume after a dispatch.
                         if (steps.any { it.executionStarted }) {
-                            return finish(RunOutcome.Failed("Provider unavailable after an action; inspect the current screen before restarting. Automatic recovery requires action reconciliation."))
+                            // The cause (HTTP status / exception) lands in the audit's
+                            // "(run finished)" line, so 429s are not hidden.
+                            return finish(RunOutcome.Failed("Provider unavailable after an action (${errorCause(e)}); inspect the current screen before restarting. Automatic recovery requires action reconciliation."))
                         }
                         val remaining = deadline - System.currentTimeMillis()
                         // Long cooldowns need a durable scheduler, not a sleeping service.
@@ -990,6 +992,12 @@ class AgentLoop(
                 "Fix the named value; do not substitute made-up values."
         }
         return "attempt $attempt of ${config.maxRetriesPerStep + 1}: ${result.message} $hint"
+    }
+
+    /** Exception type plus message; an [LlmFailure.Http] message starts with "HTTP <code>". */
+    private fun errorCause(e: Exception): String {
+        val message = e.message?.replace(Regex("\\s+"), " ")?.take(300).orEmpty()
+        return "${e::class.simpleName}: $message"
     }
 
     private fun describeFailure(e: Exception): String = when (e) {
