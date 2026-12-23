@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   connected:
@@ -52,7 +52,87 @@ jobs:
           api-level: 30
           arch: x86_64
           disable-animations: true
-          script: ./gradlew --stacktrace connectedDebugAndroidTest
+          # defaults.run.working-directory does NOT apply to `uses:` steps — without
+          # this input the script ran at the repo root where ./gradlew does not
+          # exist, and every dispatch died with exit 127 before any test ran.
+          working-directory: PhoneAgent
+          script: set -o pipefail; ./gradlew --stacktrace connectedDebugAndroidTest 2>&1 | tee connected-test.log
+
+      # Surface failures as step annotations (readable via the checks API even when
+      # the artifact CDN and raw logs are unreachable from the caller's network).
+      - name: Surface instrumented failure summary
+        if: failure()
+        run: |
+          python3 - <<'PYEOF'
+          from pathlib import Path
+          import re
+          import xml.etree.ElementTree as ET
+
+          def emit(title, message):
+              safe = message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              print(f"::error title={title}::{safe}")
+
+          # 1) failed test cases from the connected-test XML results, when they exist.
+          results = list(Path("app/build/outputs/androidTest-results").rglob("*.xml"))
+          failures = []
+          for xml_file in results:
+              try:
+                root = ET.parse(xml_file).getroot()
+              except Exception as exc:
+                  emit("xml-parse", f"{xml_file}: {exc}")
+                  continue
+              for case in root.iter("testcase"):
+                  for bad in list(case.iter("failure")) + list(case.iter("error")):
+                      name = f"{case.get('classname')}.{case.get('name')}"
+                      text = (bad.get("message") or (bad.text or "")).strip()
+                      failures.append(f"{name}: {text[:400]}")
+          # Per-class summary (positive evidence of what actually ran).
+          for xml_file in results:
+              try:
+                  root = ET.parse(xml_file).getroot()
+              except Exception:
+                  continue
+              for suite in ([root] if root.tag == "testsuite" else root.iter("testsuite")):
+                  emit("instrumented-suite-summary",
+                       f"{suite.get('name')}: tests={suite.get('tests')} failures={suite.get('failures')} errors={suite.get('errors')} skipped={suite.get('skipped')}")
+          for xml_file in results:
+              try:
+                  root = ET.parse(xml_file).getroot()
+              except Exception:
+                  continue
+              for case in root.iter("testcase"):
+                  emit("instrumented-test-case", f"{case.get('classname')}.{case.get('name')}")
+          if failures:
+              for f in failures[:20]:
+                  emit("instrumented-test-failure", f[:1200])
+          else:
+              # 2) no XML failures: the failure was before/during the run — surface
+              # the tail of the captured gradle log instead.
+              log = Path("connected-test.log")
+              lines = log.read_text(errors="replace").splitlines() if log.exists() else []
+              interesting = [l for l in lines if re.search(
+                  r"(^e: |FAILURE|What went wrong|Execution failed|error|FAILED|Exception|panic|Killed|ABI)",
+                  l, re.IGNORECASE)]
+              for l in (interesting[-25:] if interesting else lines[-25:]):
+                  emit("connected-log", l[:400])
+              if not lines:
+                  emit("connected-log", "connected-test.log missing - emulator-runner failed before gradle ran")
+          PYEOF
+
+      # Commit the raw XML results to the branch so callers can read the exact
+      # outcome from git even when logs/artifacts are unreachable (same pattern
+      # build.yml uses for its results).
+      - name: Publish instrumented results to the branch
+        if: always()
+        run: |
+          mkdir -p ci/instrumented
+          find app/build/outputs/androidTest-results -name '*.xml' -exec cp {} ci/instrumented/ \; 2>/dev/null || true
+          cp connected-test.log ci/instrumented/ 2>/dev/null || true
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f ci/instrumented || true
+          git commit -m "ci: instrumented test results for ${GITHUB_SHA}" || echo "nothing to commit"
+          git push origin HEAD:${GITHUB_REF_NAME} || echo "::warning::could not push results"
 
       - name: Upload instrumented test reports
         if: always()

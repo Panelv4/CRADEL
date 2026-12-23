@@ -28,6 +28,7 @@ import dev.phoneagent.ui.life.LifeScreen
 import dev.phoneagent.ui.logs.LogsScreen
 import dev.phoneagent.ui.settings.SettingsScreen
 import dev.phoneagent.ui.setup.OnboardingScreen
+import androidx.compose.ui.graphics.Color
 import dev.phoneagent.ui.stop.ApprovalDialogHost
 import dev.phoneagent.ui.theme.Cradel
 
@@ -47,15 +48,17 @@ fun PhoneAgentRoot(
     }
 
     Scaffold(
-        containerColor = Cradel.Bg,
+        // Companion-interface aesthetic: pure pitch black with purple accents. The other
+        // tabs keep their own quiet-dark-studio surfaces.
+        containerColor = Cradel.PitchBlack,
         bottomBar = {
-            NavigationBar(containerColor = Cradel.Surface, tonalElevation = 0.dp) {
+            NavigationBar(containerColor = Cradel.PitchBlack, tonalElevation = 0.dp) {
                 val colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Cradel.Amber,
-                    selectedTextColor = Cradel.Amber,
+                    selectedIconColor = Cradel.PurpleSoft,
+                    selectedTextColor = Cradel.PurpleSoft,
                     unselectedIconColor = Cradel.Muted,
                     unselectedTextColor = Cradel.Muted,
-                    indicatorColor = Cradel.Surface2,
+                    indicatorColor = Color(0xFF17141F),
                 )
                 Tab.entries.forEach { entry ->
                     NavigationBarItem(
@@ -82,7 +85,11 @@ fun PhoneAgentRoot(
     ) { innerPadding ->
         Box(Modifier.padding(innerPadding)) {
             when (tab) {
-                Tab.ASSISTANT -> AssistantScreen(voiceRequestVersion, onVoiceRequestHandled)
+                Tab.ASSISTANT -> AssistantScreen(
+                    voiceRequestVersion,
+                    onVoiceRequestHandled,
+                    onOpenSettings = { tab = Tab.SETTINGS },
+                )
                 Tab.LIFE -> LifeScreen()
                 Tab.SETUP -> OnboardingScreen(onRequestNotifications = onRequestNotifications)
                 Tab.SETTINGS -> SettingsScreen()

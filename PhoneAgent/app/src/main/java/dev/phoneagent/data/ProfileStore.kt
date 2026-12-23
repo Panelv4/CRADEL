@@ -52,6 +52,17 @@ object ProfileStore {
     /** Few capped lines for the system prompt — data, not a raw dump. */
     fun summary(context: Context): String = renderSummary(load(context))
 
+    /**
+     * The name used by the companion greeting on the main interface: the saved
+     * `name=` profile fact when present, otherwise the literal "user" ("hola user!").
+     */
+    fun userName(context: Context): String {
+        val line = load(context).lines()
+            .firstOrNull { it.substringBefore('=').trim().equals("name", ignoreCase = true) }
+        val value = line?.substringAfter('=', "")?.trim().orEmpty()
+        return if (value.isBlank()) "user" else value.take(24)
+    }
+
     // ------------------------------------------------------------ pure helpers (tested)
 
     fun upsert(existing: String, key: String, value: String): String {
