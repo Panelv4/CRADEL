@@ -46,6 +46,39 @@ class LoopGuard(private val abortThreshold: Int = 3) {
         data class Abort(val reason: String) : Verdict
     }
 
+    enum class TapVerdict { ALLOW, REPLAN, STOP }
+
+    private val tapCounts = HashMap<String, Int>()
+    private var lastTap: Pair<String, String>? = null
+    private var tapStreak = 0
+
+    /**
+     * Repeated-tap check, on top of the screen ladder: [onScreenChanged] never clears it,
+     * so a target tapped across flipping screens is still counted.
+     *  - same target, same screen, back to back: 2nd is refused, 3rd stops the run;
+     *  - same target back to back on changing screens ("Next"): 4th refused, 5th stops;
+     *  - same target on the same screen at any distance (A↔B): 3rd refused, 4th stops.
+     */
+    fun recordTap(screenHash: String, target: String): TapVerdict {
+        val sameScreenAgain = lastTap == screenHash to target
+        tapStreak = if (lastTap?.second == target) tapStreak + 1 else 1
+        lastTap = screenHash to target
+        val key = "$screenHash|$target"
+        val seen = (tapCounts[key] ?: 0) + 1
+        tapCounts[key] = seen
+        return when {
+            tapStreak >= 5 || seen >= 4 || (sameScreenAgain && seen >= 3) -> TapVerdict.STOP
+            sameScreenAgain || tapStreak >= 4 || seen >= 3 -> TapVerdict.REPLAN
+            else -> TapVerdict.ALLOW
+        }
+    }
+
+    /** Any other action breaks the back-to-back streak. */
+    fun recordNonTap() {
+        lastTap = null
+        tapStreak = 0
+    }
+
     fun record(screenHash: String, signature: String): Verdict {
         // P3 oscillation check runs FIRST: the per-screen ladder below cannot see
         // cross-screen cycles because onScreenChanged() clears it every step.
@@ -129,6 +162,8 @@ class LoopGuard(private val abortThreshold: Int = 3) {
         sameSignatureRepeats = 0
         recentScreens.clear()
         oscillationDetections = 0
+        tapCounts.clear()
+        recordNonTap()
     }
 
     /** Exposed for tests and diagnostics. */

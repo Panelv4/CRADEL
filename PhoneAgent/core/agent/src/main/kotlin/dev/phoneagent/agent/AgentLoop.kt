@@ -100,6 +100,12 @@ class AgentLoop(
         // extra observe/settle inside the native action's own step.
         var pendingHandoff: PendingHandoff? = null
 
+        val plainOpen = if (options.finishSingleNativeCommand) {
+            SingleCommand.plainOpenTarget(config.task)
+        } else {
+            null
+        }
+
         try {
             stepLoop@ while (stepIndex < config.maxSteps) {
                 currentCoroutineContext().ensureActive()
@@ -118,7 +124,9 @@ class AgentLoop(
                 val toolOnlyStart = directSend != null && !forceReobserve &&
                     runner.handlesNatively(directSend) && options.nativeStartAllowed(directSend)
                 val hot = if (stepIndex == 0 && !recoveringProvider && !toolOnlyStart) {
-                    NativeHotPath.commit(slots)
+                    plainOpen?.let { Action.OpenApp(it) }
+                        ?.takeIf { runner.handlesNatively(it) }
+                        ?: NativeHotPath.commit(slots)
                 } else {
                     null
                 }
@@ -557,6 +565,24 @@ class AgentLoop(
                 }
 
                 // ---- loop detection (before acting, so we never repeat a useless action)
+                var repeatedTap: String? = null
+                if (action is Action.TapNode && !config.dryRun) {
+                    val target = action.nodeId + "|" +
+                        ActionOrder.nodeQuoted(before.treeText, action.nodeId).orEmpty()
+                    when (guard.recordTap(before.hash, target)) {
+                        LoopGuard.TapVerdict.STOP -> return finish(
+                            RunOutcome.Failed(
+                                "Stopped: tap_node ${action.nodeId} kept being repeated without " +
+                                    "finishing the task. This needs your input."
+                            )
+                        )
+                        LoopGuard.TapVerdict.REPLAN -> repeatedTap =
+                            "Repeated tap ${action.nodeId}: choose a different action, or fail."
+                        LoopGuard.TapVerdict.ALLOW -> Unit
+                    }
+                } else {
+                    guard.recordNonTap()
+                }
                 when (val verdict = guard.record(before.hash, action.signature())) {
                     is LoopGuard.Verdict.Abort -> return finish(RunOutcome.Aborted(verdict.reason))
                     is LoopGuard.Verdict.Recover -> when (verdict.tier) {
@@ -597,7 +623,7 @@ class AgentLoop(
                 val blocked = if (syntheticUiBlock) {
                     "no screen was collected (native tool context); UI actions need a fresh observation"
                 } else {
-                    order.block(action, before.treeText)
+                    repeatedTap ?: order.block(action, before.treeText)
                 }
                 if (blocked != null) lastError = blocked
                 val dispatchRevision = options.uiRevision()
@@ -827,6 +853,13 @@ class AgentLoop(
                     action is Action.SetAlarm && SingleCommand.isPlainAlarm(config.task)
                 ) {
                     return finish(RunOutcome.Success(toolSuccess?.summary.orEmpty()), forceUnverified = true)
+                }
+                // Same for a bare "open <app>" once that very app was launched.
+                if (plainOpen != null && stepIndex == 1 && action is Action.OpenApp && toolSuccess != null &&
+                    (SingleCommand.isSameApp(plainOpen, action.packageOrName) ||
+                        SingleCommand.isSameApp(plainOpen, toolSuccess.data["label"] as? String))
+                ) {
+                    return finish(RunOutcome.Success(toolSuccess.summary), forceUnverified = true)
                 }
                 // P3: a screen that never changes is a dead end. The prompt note at
                 // >=2 steps is advisory; at the configured streak the run ends and

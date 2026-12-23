@@ -23,7 +23,7 @@ object SpeculativeStart {
     private val OPEN = Regex("""^(?i)(open|launch|start)\s+(.+)$""")
 
     /** Connectors, punctuation, or an action verb after the first word ("Play Store" is fine). */
-    private val EXTRA_CLAUSE = Regex(
+    internal val EXTRA_CLAUSE = Regex(
         """(?i)[,;:\n]|[.!?]\s|&\s|\b(?:and|then|to|for|with|so|after|before)\b|""" +
             """(?<=\S\s)(?:say|send|type|search|tell|ask|write|call|message|text|play)\b""" +
             """(?!\s+(?:store|games|music|books)\b)""",

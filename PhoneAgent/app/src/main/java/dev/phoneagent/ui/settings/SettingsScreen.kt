@@ -725,10 +725,11 @@ fun SettingsScreen() {
                     }
                 )
                 ToggleRow(
-                    title = "Fast Mode (no Allow/Deny popups)",
-                    description = "Auto-approves routine sends in ordinary apps — SMS is " +
-                        "sent without asking. Banking/UPI, payments, passwords, deletes, " +
-                        "installs, security screens and links are still protected. Off by default.",
+                    title = "Auto-approve mode (no prompts)",
+                    description = "No Allow/Deny popup for routine actions or ones your task " +
+                        "asks for — SMS is sent, and requested deletes/installs run, without " +
+                        "asking. Money, login and security screens still ask; banking/UPI " +
+                        "and password fields stay blocked. Off by default.",
                     checked = settings.fastMode,
                     onCheckedChange = { on ->
                         scope.launch { app.settings.update { it.copy(fastMode = on) } }

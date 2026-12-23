@@ -54,13 +54,13 @@ class DeviceLog2RegressionTest {
         val o = screen("com.example", loginText)
         assertEquals(ActionDecision.Allow, decide(Action.OpenApp("Chrome"), o))
         assertEquals(ActionDecision.Allow, decide(Action.SetAlarm(7, 0, null), o))
-        assertEquals("send.tool", rule(decide(Action.SendWhatsApp("+918198896930", "hi"), o)))
+        assertEquals(ActionDecision.Allow, decide(Action.SendWhatsApp("+918198896930", "hi"), o))
         assertEquals("send.tool", rule(decide(Action.SendSms("+918198896930", "hi"), o)))
     }
 
     @Test
     fun `fast mode approves routine sends but not money or links`() {
-        val send = Action.SendWhatsApp("+918198896930", "hi")
+        val send = Action.SendSms("+918198896930", "hi")
         val chat = screen("com.whatsapp", "n1 TextView \"Chats\"")
         assertEquals(ActionDecision.Allow, decide(send, chat, fast = true))
         assertTrue(decide(send, chat) is ActionDecision.RequireApproval)

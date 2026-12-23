@@ -17,6 +17,23 @@ object ProviderRetryPolicy {
             .any(text::contains)
     }
 
+    /** Longest 429 cooldown worth sleeping through inside the request itself. */
+    const val MAX_INLINE_WAIT_MS = 5_000L
+
+    /**
+     * Wait before the single in-request retry of a 429, taken from `Retry-After` or else
+     * Groq's "try again in 2.5s" hint. Null = no hint, too long, or a permanent quota.
+     */
+    fun inlineRetryMs(headers: Map<String, String>, message: String, nowMs: Long): Long? {
+        if (isPermanentQuotaFailure(message)) return null
+        val header = headers.entries.firstOrNull { it.key.equals("retry-after", ignoreCase = true) }?.value
+        val wait = header?.let { retryAfter(it, nowMs) }
+            ?: TRY_AGAIN.find(message)?.let { durationMs(it.groupValues[1]) }
+        return wait?.takeIf { it <= MAX_INLINE_WAIT_MS }
+    }
+
+    private val TRY_AGAIN = Regex("""(?i)try again in ((?:\d+(?:\.\d+)?(?:ms|h|m|s))+)""")
+
     fun plan(status: Int, headers: Map<String, String>, attempt: Int, nowMs: Long, jitterMs: Long): Plan? {
         if (status !in setOf(429, 502, 503, 504) || attempt !in 1..3) return null
         val h = headers.mapKeys { it.key.lowercase() }
