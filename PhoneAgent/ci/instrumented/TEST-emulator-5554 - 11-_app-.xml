@@ -1,41 +1,19 @@
 <?xml version='1.0' encoding='UTF-8' ?>
-<testsuite name="dev.phoneagent.data.AuditLogInstrumentedTest" tests="9" failures="1" errors="0" skipped="0" time="1.205" timestamp="2026-12-23T19:10:17" hostname="localhost">
+<testsuite name="dev.phoneagent.data.AuditLogInstrumentedTest" tests="11" failures="0" errors="0" skipped="0" time="0.982" timestamp="2026-12-23T19:25:12" hostname="localhost">
   <properties>
     <property name="device" value="emulator-5554 - 11" />
     <property name="flavor" value="" />
     <property name="project" value=":app" />
   </properties>
-  <testcase name="initializationError" classname="dev.phoneagent.data.AuditLogInstrumentedTest" time="0.011">
-    <failure>java.lang.RuntimeException: Failed to instantiate test runner class androidx.test.internal.runner.junit4.AndroidJUnit4ClassRunner
-
-
-at androidx.test.ext.junit.runners.AndroidJUnit4.throwInitializationError(AndroidJUnit4.java:129)
-at androidx.test.ext.junit.runners.AndroidJUnit4.loadRunner(AndroidJUnit4.java:121)
-at androidx.test.ext.junit.runners.AndroidJUnit4.loadRunner(AndroidJUnit4.java:82)
-at androidx.test.ext.junit.runners.AndroidJUnit4.&lt;init&gt;(AndroidJUnit4.java:56)
-... 13 trimmed
-Caused by: java.lang.reflect.InvocationTargetException
-at java.lang.reflect.Constructor.newInstance0(Native Method)
-at java.lang.reflect.Constructor.newInstance(Constructor.java:343)
-at androidx.test.ext.junit.runners.AndroidJUnit4.loadRunner(AndroidJUnit4.java:112)
-... 16 more
-Caused by: org.junit.runners.model.InvalidTestClassError: Invalid test class 'dev.phoneagent.data.AuditLogInstrumentedTest':
-1. Method cleanup() should be void
-2. Method wipe() should be void
-at org.junit.runners.ParentRunner.validate(ParentRunner.java:525)
-at org.junit.runners.ParentRunner.&lt;init&gt;(ParentRunner.java:92)
-at org.junit.runners.BlockJUnit4ClassRunner.&lt;init&gt;(BlockJUnit4ClassRunner.java:74)
-at androidx.test.internal.runner.junit4.AndroidJUnit4ClassRunner.&lt;init&gt;(AndroidJUnit4ClassRunner.java:50)
-at androidx.test.internal.runner.junit4.AndroidJUnit4ClassRunner.&lt;init&gt;(AndroidJUnit4ClassRunner.java:55)
-... 19 more
-</failure>
-  </testcase>
-  <testcase name="perProfileIsolation" classname="dev.phoneagent.data.KeyStoreInstrumentedTest" time="0.016" />
-  <testcase name="roundTripSaveLoadClear" classname="dev.phoneagent.data.KeyStoreInstrumentedTest" time="0.028" />
-  <testcase name="maskedKeyNeverLeaksTheSecret" classname="dev.phoneagent.data.KeyStoreInstrumentedTest" time="0.024" />
-  <testcase name="busRoundTrip_deliversOnRealAndroid" classname="dev.phoneagent.hands.HandsOverlayInstrumentedTest" time="0.025" />
-  <testcase name="noPerformedAction_rendersAbsolutelyNothing" classname="dev.phoneagent.hands.HandsOverlayInstrumentedTest" time="0.077" />
-  <testcase name="idleEvent_clearsTheHands" classname="dev.phoneagent.hands.HandsOverlayInstrumentedTest" time="0.103" />
-  <testcase name="realTap_rendersHandsAtTheRealCoordinate" classname="dev.phoneagent.hands.HandsOverlayInstrumentedTest" time="0.003" />
-  <testcase name="cameraPermissionIsDeclaredInInstalledPackage" classname="dev.phoneagent.ui.CameraPermissionInstrumentedTest" time="0.027" />
+  <testcase name="exportTextCarriesEveryLineAndIsPlainText" classname="dev.phoneagent.data.AuditLogInstrumentedTest" time="0.01" />
+  <testcase name="appendThenReadBackTheExactEntry" classname="dev.phoneagent.data.AuditLogInstrumentedTest" time="0.001" />
+  <testcase name="retentionPruneKeepsTodaysFile" classname="dev.phoneagent.data.AuditLogInstrumentedTest" time="0.001" />
+  <testcase name="perProfileIsolation" classname="dev.phoneagent.data.KeyStoreInstrumentedTest" time="0.022" />
+  <testcase name="roundTripSaveLoadClear" classname="dev.phoneagent.data.KeyStoreInstrumentedTest" time="0.024" />
+  <testcase name="maskedKeyNeverLeaksTheSecret" classname="dev.phoneagent.data.KeyStoreInstrumentedTest" time="0.028" />
+  <testcase name="busRoundTrip_deliversOnRealAndroid" classname="dev.phoneagent.hands.HandsOverlayInstrumentedTest" time="0.001" />
+  <testcase name="noPerformedAction_rendersAbsolutelyNothing" classname="dev.phoneagent.hands.HandsOverlayInstrumentedTest" time="0.052" />
+  <testcase name="idleEvent_clearsTheHands" classname="dev.phoneagent.hands.HandsOverlayInstrumentedTest" time="0.05" />
+  <testcase name="realTap_rendersHandsAtTheRealCoordinate" classname="dev.phoneagent.hands.HandsOverlayInstrumentedTest" time="0.002" />
+  <testcase name="cameraPermissionIsDeclaredInInstalledPackage" classname="dev.phoneagent.ui.CameraPermissionInstrumentedTest" time="0.001" />
 </testsuite>

@@ -11,12 +11,12 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
-import dev.phoneagent.ui.voice.OrbVoiceActivity
 import dev.phoneagent.R
 
 /**
  * User-enabled persistent orb. The microphone is NOT kept open: tapping the visible orb
- * opens CRADEL's voice-input flow, which uses the phone's speech recognizer.
+ * starts the phone's speech recognizer IN PLACE (see [OrbVoiceEngine]) — no CRADEL
+ * screen ever opens over the app the user is in.
  */
 class FloatingOrbService : Service() {
     private var controller: FloatingOrbController? = null
@@ -26,20 +26,14 @@ class FloatingOrbService : Service() {
     override fun onCreate() {
         super.onCreate()
         createChannel()
-        // Never MainActivity: talking must not pull the user out of their current app.
-        val talkIntent = Intent(this, OrbVoiceActivity::class.java)
-            .setAction(ACTION_TALK)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        val talkPendingIntent = PendingIntent.getActivity(
-            this,
-            REQUEST_TALK,
-            talkIntent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
+        // Never an activity: tapping the orb listens IN PLACE (OrbVoiceEngine runs the
+        // recognizer and every prompt as overlays), so the app the user is in keeps the
+        // screen and CRADEL works from where it left. The old PendingIntent.getActivity
+        // path could fold the app's task to the front on some OEM builds, which showed
+        // the main screen — the exact redirect this replaces.
         controller = FloatingOrbController(this) {
             setOrbListening(true)
-            runCatching { talkPendingIntent.send() }
-                .onFailure { setOrbListening(false) }
+            OrbVoiceEngine.talk(this)
         }
     }
 
@@ -73,11 +67,12 @@ class FloatingOrbService : Service() {
     }
 
     private fun startAsForeground() {
-        val open = PendingIntent.getActivity(
+        // The notification opens nothing: tapping it (or the orb) talks IN PLACE via
+        // the receiver -> OrbVoiceEngine, never the main screen.
+        val open = PendingIntent.getBroadcast(
             this,
             REQUEST_TALK,
-            Intent(this, OrbVoiceActivity::class.java).setAction(ACTION_TALK)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            Intent(this, OrbTalkReceiver::class.java).setAction(ACTION_TALK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val disable = PendingIntent.getService(
@@ -97,11 +92,24 @@ class FloatingOrbService : Service() {
             .setCategory(Notification.CATEGORY_SERVICE)
             .build()
         if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            )
+            // Microphone type lets the in-place recognizer run inside this foreground
+            // service on Android 14+. If the OS refuses the combined type (e.g. the
+            // while-in-use rules of some OEM builds), fall back to special-use only —
+            // the recognizer path then degrades to the transparent activity, never a crash.
+            try {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                )
+            } catch (_: SecurityException) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                )
+            }
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
