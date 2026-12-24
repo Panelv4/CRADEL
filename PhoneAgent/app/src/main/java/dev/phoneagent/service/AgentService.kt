@@ -231,10 +231,14 @@ class AgentService : Service() {
             // already doing the job, and a user task keeps priority (the survey
             // relaunches automatically when the task finishes).
             if (idle && AgentRuntime.isRunning) return@launch
-            // A real task preempts an idle survey: stop it, then take over.
+            // A real task preempts an idle survey: stop it, then take over. Wait for the
+            // stopped run to actually release (event-driven on the run state flow) up to
+            // the old fixed 800 ms cap — returns in milliseconds instead of always sleeping.
             if (!idle && AgentRuntime.isRunning && AgentRuntime.isIdleRun) {
                 AgentRuntime.stop()
-                kotlinx.coroutines.delay(800)
+                kotlinx.coroutines.withTimeoutOrNull(800) {
+                    AgentRuntime.state.first { !it.isActive }
+                }
             }
             // Re-engaging with a real task clears a STOP pause.
             if (!idle) dev.phoneagent.agent.Autopilot.suspended = false
@@ -504,10 +508,10 @@ class AgentService : Service() {
     }
 
     private fun buildNotification(status: String, resumable: PersistedRun? = null): Notification {
-        val openApp = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
+        // No content intent on purpose: this notification used to open MainActivity,
+        // which pulled the user (and the app being controlled) off screen mid-run.
+        // Tapping the run notification now changes nothing — the run keeps working
+        // from wherever the user is; STOP stays available on the notification itself.
         val stop = PendingIntent.getService(
             this, 1,
             Intent(this, AgentService::class.java).setAction(ACTION_STOP),
@@ -517,7 +521,6 @@ class AgentService : Service() {
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(getString(R.string.app_name))
             .setContentText(status)
-            .setContentIntent(openApp)
             .addAction(Notification.Action.Builder(null, "STOP", stop).build())
         if (resumable != null && RunTransitions.canResume(resumable)) {
             // D22: explicit user affordance only — Resume is never fired automatically.
