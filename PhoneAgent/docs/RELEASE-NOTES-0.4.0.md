@@ -24,6 +24,11 @@ keys, so keep your key handy, then grant permissions again.
 - **Fixes:** false login/security prompts, WhatsApp handoff completion, message parsing,
   contacts permission wording.
 
+## Desktop
+
+Keeps the 0.3.1 desktop app: the Control Studio design, the floating status mark (off by
+default), wake-word listening **off by default**, and API keys held in memory only.
+
 ## Approval prompts changed
 
 Opening apps, setting alarms and pre-filling a WhatsApp message no longer ask first.

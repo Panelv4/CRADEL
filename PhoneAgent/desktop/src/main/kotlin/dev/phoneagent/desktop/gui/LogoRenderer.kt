@@ -1,24 +1,20 @@
 package dev.phoneagent.desktop.gui
 
-import java.awt.BasicStroke
 import java.awt.Color
 import java.awt.Font
 import java.awt.Graphics2D
 import java.awt.RenderingHints
-import java.awt.geom.Ellipse2D
+import java.awt.geom.Path2D
 import java.awt.image.BufferedImage
-import kotlin.math.cos
 import kotlin.math.min
-import kotlin.math.sin
 
 /**
- * Source of truth for the CRADEL mark: a neural-orbit orb plus an optional
- * wordmark. [OrbPanel] paints the live animation from this geometry;
+ * Source of truth for the CRADEL gateway mark and optional wordmark.
+ * [OrbPanel] paints the live status mark from this geometry;
  * [AssetGen] exports PNG/ICO/SVG from the same functions so the packaged
- * icon cannot drift from the in-app orb.
+ * icon cannot drift from the in-app status mark.
  *
- * Original mark — not a JARVIS/Marvel/commercial-AI copy. Recognizable at
- * 16 px by collapsing to a core + single ring.
+ * The angular silhouette remains recognizable at small icon sizes.
  */
 object LogoRenderer {
 
@@ -51,63 +47,31 @@ object LogoRenderer {
         monochrome: Boolean = false,
         ink: Color? = null,
     ) {
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE)
         if (w <= 0 || h <= 0) return
-        val cx = w / 2.0
-        val cy = h / 2.0
-        val r = min(w, h) / 2.0 - 3.0
-        val accent = when {
-            monochrome -> ink ?: Color.WHITE
-            else -> accent(state)
-        }
-        val ring2 = if (monochrome) accent else Theme.Violet
-        val size = min(w, h)
-        if (size <= 28) {
-            paintSimple(g, cx, cy, r, accent)
-            return
-        }
-        val glow = (0.35 + 0.15 * sin(pulse)).toFloat().coerceIn(0.2f, 0.55f)
-        g.color = Color(accent.red, accent.green, accent.blue, (glow * 70).toInt())
-        g.fill(Ellipse2D.Double(cx - r, cy - r, r * 2, r * 2))
-
-        val coreR = r * 0.42
-        g.color = Color(accent.red, accent.green, accent.blue, 210)
-        g.fill(Ellipse2D.Double(cx - coreR, cy - coreR, coreR * 2, coreR * 2))
-        g.color = Color(12, 16, 24, 220)
-        g.fill(Ellipse2D.Double(cx - coreR * 0.72, cy - coreR * 0.72, coreR * 1.44, coreR * 1.44))
-        g.color = Color(accent.red, accent.green, accent.blue, 160)
-        g.fill(Ellipse2D.Double(cx - coreR * 0.28, cy - coreR * 0.28, coreR * 0.56, coreR * 0.56))
-
-        val nodes = 6
-        val neuralR = coreR * 0.78
-        val pts = Array(nodes) { i ->
-            val a = angle * 0.35 + i * (Math.PI * 2 / nodes)
-            Pair(cx + neuralR * cos(a) * 0.55, cy + neuralR * sin(a) * 0.55)
-        }
-        val linkAlpha = if (state == OrbState.THINKING || state == OrbState.WORKING) 140 else 70
-        g.stroke = BasicStroke(1f)
-        g.color = Color(accent.red, accent.green, accent.blue, linkAlpha)
-        for (i in pts.indices) {
-            val j = (i + 2) % nodes
-            g.drawLine(pts[i].first.toInt(), pts[i].second.toInt(), pts[j].first.toInt(), pts[j].second.toInt())
-        }
-        for (p in pts) {
-            g.color = Color(accent.red, accent.green, accent.blue, 200)
-            g.fill(Ellipse2D.Double(p.first - 1.6, p.second - 1.6, 3.2, 3.2))
-        }
-
-        g.stroke = BasicStroke((1.2 * (size / 88.0)).toFloat().coerceAtLeast(1f))
-        drawRing(g, cx, cy, r * 0.78, angle, 0.55, accent, 160)
-        drawRing(g, cx, cy, r * 0.92, -angle * 0.7, 0.35, ring2, 110)
-
-        val particleCount = if (state == OrbState.WORKING) 8 else 5
-        for (i in 0 until particleCount) {
-            val a = angle + i * (Math.PI * 2 / particleCount)
-            val px = cx + r * 0.92 * cos(a)
-            val py = cy + r * 0.92 * sin(a) * 0.35 + r * 0.08 * sin(a + angle)
-            g.color = Color(accent.red, accent.green, accent.blue, 200)
-            g.fill(Ellipse2D.Double(px - 1.8, py - 1.8, 3.6, 3.6))
+        val mark = g.create() as Graphics2D
+        try {
+            mark.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+            val size = min(w, h).toDouble() * 0.86
+            mark.translate((w - size) / 2.0, (h - size) / 2.0)
+            mark.scale(size / 100.0, size / 100.0)
+            val color = if (monochrome) ink ?: Color.WHITE else accent(state)
+            // An original cut-corner gateway: a solid, readable silhouette at 16px.
+            mark.color = color
+            val frame = Path2D.Double().apply {
+                moveTo(0.0, 18.0); lineTo(18.0, 0.0); lineTo(100.0, 0.0)
+                lineTo(100.0, 82.0); lineTo(82.0, 100.0); lineTo(0.0, 100.0); closePath()
+            }
+            mark.fill(frame)
+            mark.color = if (monochrome && ink == Color.BLACK) Color.WHITE else DarkBackground
+            val cut = Path2D.Double().apply {
+                moveTo(25.0, 26.0); lineTo(70.0, 26.0); lineTo(70.0, 38.0)
+                lineTo(43.0, 38.0); lineTo(43.0, 62.0); lineTo(70.0, 62.0)
+                lineTo(70.0, 74.0); lineTo(25.0, 74.0); closePath()
+            }
+            mark.fill(cut)
+            mark.fillRect(62, 44, 20, 12)
+        } finally {
+            mark.dispose()
         }
     }
 
@@ -169,90 +133,26 @@ object LogoRenderer {
     fun renderAppIcon(size: Int, state: OrbState = OrbState.IDLE): BufferedImage =
         render(size, size, LogoVariant.APP_ICON, state)
 
-    fun svgPrimary(): String {
-        val bg = hex(DarkBackground)
-        val cyan = hex(Theme.Cyan)
-        val violet = hex(Theme.Violet)
-        val text = hex(Theme.Text)
-        return """
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 256" role="img" aria-label="CRADEL">
-              <title>CRADEL</title>
-              <rect width="1024" height="256" fill="$bg"/>
-              <g transform="translate(128,128)">
-                <circle r="108" fill="$cyan" fill-opacity="0.18"/>
-                <circle r="44" fill="$cyan"/>
-                <circle r="32" fill="#0C1018"/>
-                <circle r="12" fill="$cyan"/>
-                <ellipse rx="84" ry="46" fill="none" stroke="$cyan" stroke-width="3"/>
-                <ellipse rx="100" ry="34" fill="none" stroke="$violet" stroke-width="2" transform="rotate(-18)"/>
-                <g fill="$cyan" stroke="$cyan" stroke-width="1.2">
-                  <circle cx="18" cy="-14" r="3"/>
-                  <circle cx="-16" cy="12" r="3"/>
-                  <circle cx="4" cy="20" r="3"/>
-                  <line x1="18" y1="-14" x2="-16" y2="12"/>
-                  <line x1="-16" y1="12" x2="4" y2="20"/>
-                </g>
-              </g>
-              <text x="300" y="168" font-family="sans-serif" font-weight="700" font-size="108" fill="$text">CRADEL</text>
-            </svg>
-        """.trimIndent() + "\n"
-    }
+    /** SVG uses exactly the same gateway geometry as the Java2D mark. */
+    fun svgPrimary(): String = """
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 256" role="img" aria-label="CRADEL">
+          <title>CRADEL</title><rect width="1024" height="256" fill="${hex(DarkBackground)}"/>
+          <g transform="translate(24 24) scale(2.08)">${svgMark()}</g>
+          <text x="285" y="165" font-family="sans-serif" font-weight="700" font-size="108" fill="${hex(Theme.Text)}">CRADEL</text>
+        </svg>
+    """.trimIndent() + "\n"
 
-    fun svgOrb(): String {
-        val cyan = hex(Theme.Cyan)
-        val violet = hex(Theme.Violet)
-        return """
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="CRADEL orb">
-              <title>CRADEL orb</title>
-              <rect width="256" height="256" fill="${hex(DarkBackground)}"/>
-              <g transform="translate(128,128)">
-                <circle r="108" fill="$cyan" fill-opacity="0.18"/>
-                <circle r="44" fill="$cyan"/>
-                <circle r="32" fill="#0C1018"/>
-                <circle r="12" fill="$cyan"/>
-                <ellipse rx="84" ry="46" fill="none" stroke="$cyan" stroke-width="3"/>
-                <ellipse rx="100" ry="34" fill="none" stroke="$violet" stroke-width="2" transform="rotate(-18)"/>
-              </g>
-            </svg>
-        """.trimIndent() + "\n"
-    }
+    fun svgOrb(): String = """
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="CRADEL gateway mark">
+          <title>CRADEL gateway mark</title>${svgMark()}
+        </svg>
+    """.trimIndent() + "\n"
 
-    private fun paintSimple(g: Graphics2D, cx: Double, cy: Double, r: Double, accent: Color) {
-        val core = r * 0.55
-        g.color = Color(accent.red, accent.green, accent.blue, 230)
-        g.fill(Ellipse2D.Double(cx - core, cy - core, core * 2, core * 2))
-        g.color = Color(12, 16, 24, 230)
-        g.fill(Ellipse2D.Double(cx - core * 0.55, cy - core * 0.55, core * 1.1, core * 1.1))
-        g.color = accent
-        g.fill(Ellipse2D.Double(cx - core * 0.22, cy - core * 0.22, core * 0.44, core * 0.44))
-        g.stroke = BasicStroke(1.5f)
-        g.color = Color(accent.red, accent.green, accent.blue, 200)
-        g.draw(Ellipse2D.Double(cx - r * 0.82, cy - r * 0.82, r * 1.64, r * 1.64))
-    }
+    private fun svgMark(): String = """
+        <path fill="${hex(Theme.Cyan)}" d="M0 18L18 0H100V82L82 100H0Z"/>
+        <path fill="${hex(DarkBackground)}" d="M25 26H70V38H43V62H70V74H25Z M62 44H82V56H62Z"/>
+    """.trimIndent()
 
-    private fun drawRing(
-        g: Graphics2D,
-        cx: Double,
-        cy: Double,
-        radius: Double,
-        rot: Double,
-        tilt: Double,
-        color: Color,
-        alpha: Int,
-    ) {
-        g.color = Color(color.red, color.green, color.blue, alpha)
-        val steps = 64
-        var prevX = 0.0
-        var prevY = 0.0
-        for (i in 0..steps) {
-            val t = i * (Math.PI * 2 / steps) + rot
-            val x = cx + radius * cos(t)
-            val y = cy + radius * sin(t) * tilt
-            if (i > 0) g.drawLine(prevX.toInt(), prevY.toInt(), x.toInt(), y.toInt())
-            prevX = x
-            prevY = y
-        }
-    }
 }
 
 enum class LogoVariant {

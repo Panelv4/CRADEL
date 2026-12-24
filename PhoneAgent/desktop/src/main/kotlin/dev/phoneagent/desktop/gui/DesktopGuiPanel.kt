@@ -18,6 +18,9 @@ import java.awt.Toolkit
 import java.awt.event.KeyEvent
 import java.awt.event.MouseEvent
 import javax.swing.BorderFactory
+import javax.swing.Box
+import javax.swing.BoxLayout
+import javax.swing.SwingConstants
 import javax.swing.Timer
 import javax.swing.JButton
 import javax.swing.JLabel
@@ -119,34 +122,54 @@ class DesktopGuiPanel(
     init {
         background = Theme.Background
         border = EmptyBorder(0, 0, 0, 0)
-        val header = buildHeader()
-        val logScroll = buildLog()
-        val inputRow = buildInput()
-        val statusBar = buildStatusBar()
-        val south = JPanel(BorderLayout()).apply {
-            background = Theme.Background
-            add(inputRow, BorderLayout.NORTH)
-            add(statusBar, BorderLayout.SOUTH)
-        }
         val tabs = JTabbedPane().apply {
             background = Theme.Panel
             foreground = Theme.Text
+            font = Theme.smallFont()
+            tabLayoutPolicy = JTabbedPane.SCROLL_TAB_LAYOUT
             addTab("Activity", activityPanel)
             addTab("Suggestions", suggestionsPanel)
             addTab("Permissions", permissionsPanel)
             addTab("Devices", devicesPanel)
             addTab("Life", lifePanel)
-            addTab("Settings", settingsPanel)
+            addTab("Settings", JScrollPane(settingsPanel).apply { border = null })
         }
-        val split = JSplitPane(JSplitPane.HORIZONTAL_SPLIT, logScroll, tabs).apply {
-            resizeWeight = 0.68
+        val header = buildHeader()
+        val workspace = JPanel(BorderLayout()).apply {
+            background = Theme.Background
+            border = EmptyBorder(24, 24, 18, 18)
+            val title = JPanel(BorderLayout()).apply {
+                background = Theme.Background
+                border = EmptyBorder(0, 0, 20, 0)
+                add(JLabel("YOUR WORKSPACE").apply {
+                    foreground = Theme.Cyan
+                    font = Theme.smallFont().deriveFont(java.awt.Font.BOLD)
+                }, BorderLayout.NORTH)
+                add(JLabel("What are we working on?").apply {
+                    foreground = Theme.Text
+                    font = java.awt.Font(Theme.FontFamily, java.awt.Font.BOLD, 28)
+                    border = EmptyBorder(8, 0, 5, 0)
+                }, BorderLayout.CENTER)
+                add(JLabel("Give CRADEL a goal. You stay in control of every run.").apply {
+                    foreground = Theme.TextMuted
+                    font = Theme.bodyFont()
+                }, BorderLayout.SOUTH)
+            }
+            add(title, BorderLayout.NORTH)
+            add(buildLog(), BorderLayout.CENTER)
+            add(buildInput(), BorderLayout.SOUTH)
+        }
+        tabs.preferredSize = Dimension(350, 400)
+        val split = JSplitPane(JSplitPane.HORIZONTAL_SPLIT, workspace, tabs).apply {
+            resizeWeight = 0.72
             border = null
-            dividerSize = 6
+            dividerSize = 5
+            background = Theme.Background
         }
-        tabs.preferredSize = Dimension(340, 400)
         add(header, BorderLayout.NORTH)
+        add(buildNavigation(tabs), BorderLayout.WEST)
         add(split, BorderLayout.CENTER)
-        add(south, BorderLayout.SOUTH)
+        add(buildStatusBar(), BorderLayout.SOUTH)
         modelLabel.text = controller.settingsLine()
         wireActions()
         observeAll()
@@ -158,66 +181,111 @@ class DesktopGuiPanel(
 
     // ------------------------------------------------------------------ UI
 
+    private fun buildNavigation(tabs: JTabbedPane): JPanel {
+        val nav = JPanel().apply {
+            layout = BoxLayout(this, BoxLayout.Y_AXIS)
+            background = Theme.Panel
+            preferredSize = Dimension(172, 400)
+            border = EmptyBorder(25, 12, 18, 12)
+        }
+        nav.add(JLabel("CONTROL STUDIO").apply {
+            foreground = Theme.TextDim
+            font = Theme.smallFont().deriveFont(java.awt.Font.BOLD)
+            border = EmptyBorder(0, 10, 14, 0)
+        })
+        val names = listOf("01   Activity", "02   Suggestions", "03   Permissions", "04   Devices", "05   Life", "06   Settings")
+        val buttons = names.mapIndexed { index, title ->
+            JButton(title).apply {
+                horizontalAlignment = SwingConstants.LEFT
+                maximumSize = Dimension(Int.MAX_VALUE, 42)
+                preferredSize = Dimension(148, 42)
+                font = Theme.bodyFont()
+                isFocusPainted = false
+                isBorderPainted = false
+                isOpaque = true
+                border = EmptyBorder(0, 10, 0, 10)
+                addActionListener { tabs.selectedIndex = index }
+            }
+        }
+        fun refreshNav() {
+            buttons.forEachIndexed { index, button ->
+                val selected = tabs.selectedIndex == index
+                button.background = if (selected) Theme.PanelRaised else Theme.Panel
+                button.foreground = if (selected) Theme.Cyan else Theme.TextMuted
+            }
+        }
+        tabs.addChangeListener { refreshNav() }
+        buttons.forEach { nav.add(it); nav.add(Box.createVerticalStrut(4)) }
+        refreshNav()
+        nav.add(Box.createVerticalGlue())
+        nav.add(JLabel("DESIGNED FOR CONTROL").apply {
+            foreground = Theme.TextDim
+            font = Theme.smallFont().deriveFont(9f)
+            border = EmptyBorder(0, 10, 0, 0)
+        })
+        return nav
+    }
+
     private fun buildHeader(): JPanel {
-        val header = JPanel(BorderLayout(Theme.SpacingM, 0)).apply {
+        val header = JPanel(BorderLayout(16, 0)).apply {
             background = Theme.Panel
             border = BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(Theme.BorderSoft),
-                EmptyBorder(Theme.SpacingS, Theme.SpacingM, Theme.SpacingS, Theme.SpacingM),
+                BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.Border),
+                EmptyBorder(10, 20, 10, 24),
             )
         }
-        orb.toolTipText = "Say “CRADEL” then your task. Microphone stays on while wake listening is enabled."
+        orb.preferredSize = Dimension(48, 48)
+        orb.minimumSize = Dimension(48, 48)
+        orb.toolTipText = "CRADEL status. Voice only listens when enabled in Settings."
         header.add(orb, BorderLayout.WEST)
         val titles = JPanel(BorderLayout()).apply {
             background = Theme.Panel
-            add(
-                JLabel("CRADEL Desktop").apply {
-                    font = Theme.titleFont()
-                    foreground = Theme.Text
-                },
-                BorderLayout.NORTH,
-            )
-            modelLabel.apply {
-                font = Theme.smallFont()
-                foreground = Theme.TextMuted
-            }
+            add(JLabel("C R A D E L").apply {
+                font = java.awt.Font(Theme.FontFamily, java.awt.Font.BOLD, 19)
+                foreground = Theme.Text
+            }, BorderLayout.NORTH)
+            modelLabel.apply { font = Theme.smallFont(); foreground = Theme.TextMuted }
             add(modelLabel, BorderLayout.SOUTH)
         }
         header.add(titles, BorderLayout.CENTER)
+        header.add(JLabel("CONTROL STUDIO  /  DESKTOP").apply {
+            font = Theme.smallFont().deriveFont(java.awt.Font.BOLD)
+            foreground = Theme.TextDim
+        }, BorderLayout.EAST)
         return header
     }
 
     private fun buildLog(): JScrollPane {
         logArea.apply {
             isEditable = false
-            lineWrap = false
+            lineWrap = true
+            wrapStyleWord = true
             background = Theme.PanelRaised
             foreground = Theme.Text
             caretColor = Theme.Cyan
-            font = Theme.monoFont(13)
+            font = Theme.bodyFont()
             border = EmptyBorder(Theme.SpacingM, Theme.SpacingM, Theme.SpacingM, Theme.SpacingM)
         }
         return JScrollPane(logArea).apply {
             background = Theme.PanelRaised
             border = BorderFactory.createLineBorder(Theme.BorderSoft)
-            preferredSize = Dimension(640, 380)
+            preferredSize = Dimension(480, 300)
         }
     }
 
     private fun buildInput(): JPanel {
         val row = JPanel(BorderLayout(Theme.SpacingS, 0)).apply {
             background = Theme.Background
-            border = BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(Theme.BorderSoft),
-                EmptyBorder(Theme.SpacingS, Theme.SpacingM, Theme.SpacingS, Theme.SpacingM),
-            )
+            border = EmptyBorder(16, 0, 0, 0)
         }
         taskField.apply {
             font = Theme.bodyFont()
             background = Theme.PanelRaised
             foreground = Theme.Text
             caretColor = Theme.Cyan
-            toolTipText = "What should the agent accomplish?"
+            toolTipText = "Describe a task, then choose Run. Enter also starts the task."
+            border = BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Theme.Border), EmptyBorder(12, 12, 12, 12))
         }
         row.add(taskField, BorderLayout.CENTER)
 
@@ -227,6 +295,8 @@ class DesktopGuiPanel(
         stylePrimaryButton(runButton)
         styleQuietButton(talkButton)
         styleQuietButton(stopButton)
+        stopButton.foreground = Theme.Danger
+        stopButton.toolTipText = "Stop the active run"
         talkButton.toolTipText = "Push-to-talk fallback. Prefer: say “CRADEL” then your task. Ctrl+Space."
         stopButton.isEnabled = false
         buttons.add(talkButton)
@@ -257,6 +327,7 @@ class DesktopGuiPanel(
         b.foreground = Theme.Background
         b.background = Theme.Cyan
         b.isFocusPainted = false
+        b.isOpaque = true
         b.border = BorderFactory.createCompoundBorder(
             BorderFactory.createLineBorder(Theme.Cyan),
             EmptyBorder(Theme.SpacingXS, Theme.SpacingL, Theme.SpacingXS, Theme.SpacingL),
@@ -269,6 +340,7 @@ class DesktopGuiPanel(
         b.foreground = Theme.Text
         b.background = Theme.PanelRaised
         b.isFocusPainted = false
+        b.isOpaque = true
         b.border = BorderFactory.createCompoundBorder(
             BorderFactory.createLineBorder(Theme.Border),
             EmptyBorder(Theme.SpacingXS, Theme.SpacingM, Theme.SpacingXS, Theme.SpacingM),
@@ -471,6 +543,10 @@ class DesktopGuiPanel(
             RunStatus.AWAITING_MODEL -> {
                 statusLabel.text = "awaiting model…"
                 statusLabel.foreground = Theme.ElectricBlue
+            }
+            RunStatus.RECOVERING -> {
+                statusLabel.text = snap.lastError ?: "Recovering…"
+                statusLabel.foreground = Theme.Warning
             }
             RunStatus.ACTING -> {
                 statusLabel.text = "acting (step ${snap.stepCount}/${snap.maxSteps})"

@@ -8,9 +8,8 @@ import javax.swing.JPanel
 import javax.swing.Timer
 
 /**
- * Animated CRADEL neural-orbit orb. Java2D custom painting + a modest
- * [Timer] (~30 fps). Animation reflects [OrbState] only — it never invents
- * progress. Reduced-motion stops the timer and paints a static frame.
+ * CRADEL gateway status mark. State colors reflect [OrbState] only and never
+ * invent progress. Reduced-motion keeps the mark static.
  *
  * Headless-safe: tests call [renderTo] on a [BufferedImage] and never
  * attach this panel to a [javax.swing.JFrame].
@@ -100,7 +99,7 @@ class OrbPanel : JPanel() {
     }
 
     private fun syncTimer() {
-        val shouldRun = isDisplayable && !reducedMotion && state != OrbState.PAUSED
+        val shouldRun = false // The geometric mark has no motion; state is conveyed by color.
         if (shouldRun) {
             if (!timer.isRunning) timer.start()
         } else if (timer.isRunning) {

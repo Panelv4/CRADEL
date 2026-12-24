@@ -36,8 +36,8 @@ class SettingsPanel(
     internal val dryRun = JCheckBox("Dry run (plan only — no actions executed)")
     internal val surface = JComboBox(arrayOf("stub", "cdp", "uia", "ax"))
     internal val cdpUrl = JTextField()
-    internal val reducedMotion = JCheckBox("Reduced motion (static orb)")
-    internal val floatingOrb = JCheckBox("Floating orb (always on top)")
+    internal val reducedMotion = JCheckBox("Reduced motion (static status mark)")
+    internal val floatingOrb = JCheckBox("Floating status mark (always on top)")
     internal val speakResults = JCheckBox("Speak run results (Windows Speech)")
     internal val wakeWord = JCheckBox("Listen for “CRADEL …” (Windows — microphone stays on)")
     internal val applyButton = JButton("Apply")
@@ -136,7 +136,7 @@ class SettingsPanel(
         wakeWord.addActionListener { store.update { it.copy(wakeWord = wakeWord.isSelected) } }
 
         val note = JLabel(
-            "<html>Keys stay in memory for this session. They are never written to disk " +
+            "<html>Non-secret settings are saved on this computer. Keys stay in memory for this session. They are never written to disk " +
                 "or printed in the activity log. Surface <b>uia</b> is Windows UI Automation, " +
                 "<b>ax</b> is macOS Accessibility (tree-first). <b>cdp</b> is Chromium. " +
                 "<b>stub</b> records only.</html>",

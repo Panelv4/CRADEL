@@ -106,7 +106,7 @@ class FloatingOrbWindow(
         val menu = JPopupMenu()
         menu.add(JMenuItem("Talk").apply { addActionListener { onTalk() } })
         menu.add(JMenuItem("STOP").apply { addActionListener { onStop() } })
-        menu.add(JMenuItem("Hide orb").apply { addActionListener { hide(); onHide() } })
+        menu.add(JMenuItem("Hide status mark").apply { addActionListener { hide(); onHide() } })
         return menu
     }
 

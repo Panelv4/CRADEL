@@ -86,8 +86,8 @@ fake `.exe`.
   Pick a folder if prompted. A Start-menu shortcut named CRADEL is
   created.
 - **Upgrade:** run a newer installer with the same upgrade UUID. Windows
-  replaces the previous version. Settings in this app are in-memory /
-  env — there is no roaming profile to migrate.
+  replaces the previous version. Non-secret desktop settings remain local in
+  `~/.craedel/desktop-settings.properties`; this is not a roaming profile.
 - **Uninstall:** Windows Settings → Apps → CRADEL → Uninstall, or the
   uninstaller next to the app.
 
@@ -107,9 +107,18 @@ runner — users do not need a separate JRE.
 
 - Context sources are deny-by-default (`ContextPermissionRegistry`).
   Device sharing is not available on desktop and is labelled as such.
-- API keys stay in a password field or `CRADEL_API_KEY`. They are never
-  written to disk by the GUI, never printed in the activity log, and
-  never included in the model-line header.
+- The desktop Control Studio uses a gateway status mark instead of an orb;
+  its optional floating status mark is off by default. Wake-word listening is
+  also off by default; users can enable it in Settings. STOP, voice and approvals
+  remain available. A single shared agent core supplies provider handling,
+  policy and limited pre-action retry on Android and desktop.
+- Non-secret model, endpoint, surface and interface settings are stored locally.
+  URLs with credentials or query strings are not persisted. API keys stay in
+  memory and must be entered again after restart; they are not written to disk.
+- Android-specific accessibility, camera and platform integrations are not
+  automatically available on desktop. Desktop uses the selected UIA, AX, CDP or
+  stub surface. Full persistent PAER after actions or process death is not yet
+  implemented on either platform; see `PROVIDER_RECOVERY.md`.
 
 ## Related docs
 

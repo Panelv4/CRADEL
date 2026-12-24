@@ -19,7 +19,7 @@ on:
       app_version:
         description: "Installer version (x.y.z)"
         type: string
-        default: "0.3.0"
+        default: "0.3.1"
   push:
     branches:
       - "arena/c81ef63b-phone-agent"
@@ -54,7 +54,7 @@ jobs:
         id: meta
         shell: pwsh
         run: |
-          $version = "0.3.0"
+          $version = "0.3.1"
           if ("${{ github.event.inputs.app_version }}" -ne "") {
             $version = "${{ github.event.inputs.app_version }}"
           }
