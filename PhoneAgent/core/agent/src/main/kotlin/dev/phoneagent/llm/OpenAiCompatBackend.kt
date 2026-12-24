@@ -2,8 +2,10 @@ package dev.phoneagent.llm
 
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import dev.phoneagent.recovery.ProviderRetryPolicy
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
@@ -440,7 +442,23 @@ class OpenAiCompatBackend(
         }
     }
 
-    private suspend fun post(jsonBody: String): ChatCompletionResponse {
+    /** One bounded retry of a short 429 cooldown; a second failure propagates. */
+    private suspend fun <T> retryingRateLimit(send: suspend () -> T): T = try {
+        send()
+    } catch (h: LlmFailure.Http) {
+        val wait = if (h.code == 429) {
+            ProviderRetryPolicy.inlineRetryMs(h.retryHeaders, h.message.orEmpty(), System.currentTimeMillis())
+        } else {
+            null
+        } ?: throw h
+        delay(wait + 100)
+        send()
+    }
+
+    private suspend fun post(jsonBody: String): ChatCompletionResponse =
+        retryingRateLimit { postOnce(jsonBody) }
+
+    private suspend fun postOnce(jsonBody: String): ChatCompletionResponse {
         when (val verdict = LocalOnlyPolicy.check(baseUrl, localOnly)) {
             is EndpointVerdict.Blocked -> throw LlmFailure.PolicyBlocked(verdict.reason)
             is EndpointVerdict.Allowed -> Unit
@@ -518,6 +536,11 @@ class OpenAiCompatBackend(
     }
 
     private suspend fun postStream(
+        jsonBody: String,
+        onDelta: (String) -> Unit,
+    ): ChatCompletionResponse = retryingRateLimit { postStreamOnce(jsonBody, onDelta) }
+
+    private suspend fun postStreamOnce(
         jsonBody: String,
         onDelta: (String) -> Unit,
     ): ChatCompletionResponse {

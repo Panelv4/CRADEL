@@ -1,148 +1,128 @@
 package dev.phoneagent.ui.companion
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.phoneagent.ui.theme.Cradel
 
-/**
- * The approved visual concept for CRADEL's main interface, centred and uncluttered:
- * "YOUR COOL COMPANION" in a soft orange-to-blue gradient, the "hola user!" greeting,
- * the "How can I help you today?" subtitle, and the User / Jent selector. The command
- * input (with microphone and Enter button) and "Press and speak" live in
- * [CompanionComposer] below this block; the emblem and settings icon live in
- * [CompanionHeader] above it. Pure pitch-black background, purple accents.
- */
+/** Monochrome home palette: black surfaces and ~15% white hairlines, no glow. */
+object Home {
+    val Background = Color(0xFF000000)
+    val Surface = Color(0xFF0A0A0A)
+    val Hairline = Color.White.copy(alpha = 0.15f)
+    val Text = Color(0xFFF2F2F2)
+    val Muted = Color(0xFF8A8A8A)
+    val Live = Color(0xFF34D399)
+    val Warn = Color(0xFFF5B942)
+    val Font = FontFamily.SansSerif
+}
+
+/** A chip either sends [command] at once or fills the input for the user to finish it. */
+private data class QuickAction(val label: String, val icon: ImageVector, val command: String, val sendNow: Boolean)
+
+private val QUICK_ACTIONS = listOf(
+    QuickAction("Set alarm", Icons.Filled.Alarm, "Set an alarm for ", sendNow = false),
+    QuickAction("Open WhatsApp", Icons.AutoMirrored.Filled.Chat, "Open WhatsApp", sendNow = true),
+    QuickAction("Message someone", Icons.Filled.PersonAdd, "Send a WhatsApp message to ", sendNow = false),
+)
+
 @Composable
 fun CompanionHome(
-    userName: String,
-    persona: String,
-    onPersonaSelected: (String) -> Unit,
+    ready: Boolean,
+    onFill: (String) -> Unit,
+    onRun: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 28.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
     ) {
-        // Centred branding — soft orange-to-blue gradient.
-        Text(
-            text = "YOUR COOL COMPANION",
-            style = TextStyle(
-                brush = Brush.linearGradient(
-                    listOf(Color(0xFFFFA45C), Color(0xFFE88AB4), Color(0xFF66B2FF)),
-                ),
-                fontSize = 13.sp,
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "CRADEL",
+                color = Home.Text,
+                fontFamily = Home.Font,
+                fontSize = 30.sp,
                 fontWeight = FontWeight.SemiBold,
-                letterSpacing = 4.sp,
-            ),
-            textAlign = TextAlign.Center,
-        )
-
-        Spacer(Modifier.height(22.dp))
-
-        // Greeting.
+                letterSpacing = 6.sp,
+            )
+            Box(
+                Modifier.padding(start = 6.dp).size(8.dp).clip(CircleShape)
+                    .background(if (ready) Home.Live else Home.Warn),
+            )
+        }
+        Spacer(Modifier.height(8.dp))
         Text(
-            text = "hola $userName!",
-            color = Color.White,
-            fontSize = 34.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.5).sp,
-            textAlign = TextAlign.Center,
+            "YOUR COOL COMPANION",
+            color = Home.Muted,
+            fontFamily = Home.Font,
+            fontSize = 11.sp,
+            letterSpacing = 3.sp,
         )
-
-        Spacer(Modifier.height(10.dp))
-
-        // Subtitle.
+        Spacer(Modifier.height(36.dp))
         Text(
-            text = "How can I help you today?",
-            color = Cradel.Muted,
-            fontSize = 16.sp,
-            lineHeight = 22.sp,
+            "What should I do?",
+            color = Home.Text,
+            fontFamily = Home.Font,
+            fontSize = 24.sp,
+            fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center,
         )
-
-        Spacer(Modifier.height(30.dp))
-
-        // User / Jent selector.
-        PersonaSelector(persona = persona, onPersonaSelected = onPersonaSelected)
+        Spacer(Modifier.height(24.dp))
+        // Centred; scrolls sideways on narrow screens instead of wrapping or clipping.
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            QUICK_ACTIONS.forEach { action ->
+                Row(
+                    Modifier.clip(CircleShape)
+                        .background(Home.Surface)
+                        .border(1.dp, Home.Hairline, CircleShape)
+                        .clickable { if (action.sendNow) onRun(action.command) else onFill(action.command) }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(action.icon, contentDescription = null, tint = Home.Muted, modifier = Modifier.size(15.dp))
+                    Text(
+                        action.label,
+                        color = Home.Text,
+                        fontFamily = Home.Font,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(start = 6.dp),
+                    )
+                }
+            }
+        }
     }
-}
-
-/**
- * The User / Jent pill. "User" keeps CRADEL's standard warm conversation style;
- * "Jent" is the cool-companion persona — livelier, playful, concise. The choice is
- * real: it is persisted in settings and steers the conversational system prompt.
- */
-@Composable
-private fun PersonaSelector(persona: String, onPersonaSelected: (String) -> Unit) {
-    Row(
-        Modifier
-            .clip(RoundedCornerShape(26.dp))
-            .background(Color(0xFF0D0A16))
-            .border(1.dp, Cradel.PurpleLine, RoundedCornerShape(26.dp))
-            .padding(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        PersonaOption(
-            label = "User",
-            selected = persona != PERSONA_JENT,
-            onClick = { onPersonaSelected(PERSONA_USER) },
-        )
-        PersonaOption(
-            label = "Jent",
-            selected = persona == PERSONA_JENT,
-            onClick = { onPersonaSelected(PERSONA_JENT) },
-        )
-    }
-}
-
-@Composable
-private fun PersonaOption(label: String, selected: Boolean, onClick: () -> Unit) {
-    val background by animateColorAsState(
-        targetValue = if (selected) Cradel.Purple else Color.Transparent,
-        animationSpec = tween(180),
-        label = "persona-bg",
-    )
-    val textColor by animateColorAsState(
-        targetValue = if (selected) Color.White else Cradel.Muted,
-        animationSpec = tween(180),
-        label = "persona-text",
-    )
-    Text(
-        text = label,
-        color = textColor,
-        fontSize = 14.sp,
-        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-        modifier = Modifier
-            .clip(RoundedCornerShape(22.dp))
-            .background(background)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 26.dp, vertical = 9.dp),
-    )
 }
 
 const val PERSONA_USER = "user"

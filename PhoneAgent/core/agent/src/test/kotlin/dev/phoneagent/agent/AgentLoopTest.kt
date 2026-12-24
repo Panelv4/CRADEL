@@ -491,7 +491,9 @@ class AgentLoopTest {
     fun `repeated_action_triggers_recovery_not_infinite_loop`() = runTest {
         // Master prompt §30: the same action on the same screen must climb the recovery
         // ladder (shorter prompt -> re-observe -> ask the human) and END — never loop.
-        val backend = ScriptedBackend(listOf(tapWifi)) // replays the same tap forever
+        // (Scroll: repeated tap_node has its own, stricter stop — see LoopGuard.recordTap.)
+        val scroll = """{"action":"scroll","params":{"direction":"down"}}"""
+        val backend = ScriptedBackend(listOf(scroll)) // replays the same action forever
         val runner = RecordingRunner()
         val loop = AgentLoop(
             backend,
@@ -1267,7 +1269,7 @@ class AgentLoopTest {
             options = AgentLoopOptions(delayAfterActionMs = 0))
         val result = loop.run()
         assertTrue(result is RunOutcome.Failed)
-        assertTrue((result as RunOutcome.Failed).reason.contains("reconciliation"))
+        assertTrue((result as RunOutcome.Failed).reason.startsWith("Rate limit reached (HTTP 429)"))
         assertEquals(3, backend.calls)
         assertEquals(2, runner.actions.size)
     }

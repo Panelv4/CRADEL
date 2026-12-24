@@ -177,6 +177,17 @@ fun SettingsScreen() {
                                 },
                             ) { Text(if (isActive) "Active" else "Activate") }
                             TextButton(onClick = { openForm(profile) }) { Text("Edit") }
+                            val isFallback = settings.fallbackProviderId == profile.id
+                            TextButton(
+                                enabled = !isActive,
+                                onClick = {
+                                    scope.launch {
+                                        app.settings.update {
+                                            it.copy(fallbackProviderId = if (isFallback) "" else profile.id)
+                                        }
+                                    }
+                                },
+                            ) { Text(if (isFallback) "429 fallback ✓" else "429 fallback") }
                             TextButton(
                                 enabled = profiles.size > 1,
                                 onClick = {
@@ -500,6 +511,14 @@ fun SettingsScreen() {
                     },
                 )
                 ToggleRow(
+                    title = "Jent persona",
+                    description = "A livelier, playful tone in conversation. Task and safety rules do not change.",
+                    checked = settings.companionPersona == "jent",
+                    onCheckedChange = { on ->
+                        scope.launch { app.settings.update { it.copy(companionPersona = if (on) "jent" else "user") } }
+                    },
+                )
+                ToggleRow(
                     title = "Speak replies",
                     description = "Use a natural on-device voice (not Pico) for assistant and run results.",
                     checked = settings.speakResults,
@@ -725,10 +744,11 @@ fun SettingsScreen() {
                     }
                 )
                 ToggleRow(
-                    title = "Fast Mode (no Allow/Deny popups)",
-                    description = "Auto-approves routine sends in ordinary apps — SMS is " +
-                        "sent without asking. Banking/UPI, payments, passwords, deletes, " +
-                        "installs, security screens and links are still protected. Off by default.",
+                    title = "Auto-approve mode (no prompts)",
+                    description = "No Allow/Deny popup for routine actions or ones your task " +
+                        "asks for — SMS is sent, and requested deletes/installs run, without " +
+                        "asking. Money, login and security screens still ask; banking/UPI " +
+                        "and password fields stay blocked. Off by default.",
                     checked = settings.fastMode,
                     onCheckedChange = { on ->
                         scope.launch { app.settings.update { it.copy(fastMode = on) } }

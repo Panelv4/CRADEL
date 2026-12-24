@@ -171,7 +171,11 @@ class PolicyEngine(private val config: PolicyConfig) {
         // app's risk category never escalates a pure inspection (the screen gate still
         // governs what is READ from the screen itself). search_contacts is the same
         // class: a ContentProvider query that never interacts with the foreground app.
-        if (action !is Action.ReadFile && action !is Action.SearchContacts) {
+        // Launching an app, setting an alarm and prefilling a chat do not touch the
+        // screen underneath either, so what is in the foreground never escalates them.
+        if (action !is Action.ReadFile && action !is Action.SearchContacts &&
+            action !is Action.OpenApp && action !is Action.SetAlarm && action !is Action.SendWhatsApp
+        ) {
             if (category == AppClassification.Category.FINANCIAL_OR_SECRETS) {
                 escalate(
                     RiskClass.FINANCIAL,
@@ -375,7 +379,10 @@ class PolicyEngine(private val config: PolicyConfig) {
                 Unit
             }
 
-            is Action.SendSms, is Action.SendWhatsApp -> {
+            // Prefill only: nothing leaves the phone until the user taps send in WhatsApp.
+            is Action.SendWhatsApp -> Unit
+
+            is Action.SendSms -> {
                 // Tier-1 message sends: policy binds the confirmation to the resolved
                 // recipient + body (describe()), not to a generic tap description.
                 escalate(
@@ -422,12 +429,20 @@ class PolicyEngine(private val config: PolicyConfig) {
             }
         }
 
-        // Fast Mode: the user pre-approved ROUTINE sends only. A screen tap on a page
-        // that talks about payments still asks; native tools never read the screen.
+        // Auto-approve (Fast Mode): no popups for routine actions or ones the task itself
+        // asked for. HIGH tier (money, security, login) and money apps still ask, as does
+        // a screen tap on a page that talks about payments.
         val touchesScreen = action is Action.Tap || action is Action.TapNode ||
             action is Action.Press || action is Action.TypeText
-        if (config.fastMode && risk == RiskClass.SENSITIVE && ruleUsed != "url.open" &&
-            category == AppClassification.Category.NORMAL &&
+        val userAsked = when (risk) {
+            RiskClass.BENIGN -> true
+            // A link lifted from screen content is not the user's request.
+            RiskClass.SENSITIVE -> action !is Action.OpenUrl || action.url in config.taskText
+            RiskClass.DESTRUCTIVE -> hasExplicitDestructiveIntent(config.taskText)
+            RiskClass.INSTALL -> INSTALL_INTENT.containsMatchIn(config.taskText)
+            RiskClass.FINANCIAL, RiskClass.SECURITY_SETTINGS, RiskClass.AUTH -> false
+        }
+        if (config.fastMode && userAsked && category == AppClassification.Category.NORMAL &&
             !(touchesScreen && containsAny(hint, PAYMENT_WORDS))
         ) {
             return ActionDecision.Allow
@@ -720,6 +735,7 @@ class PolicyEngine(private val config: PolicyConfig) {
 
     companion object {
         private const val SYSTEM_UI = "com.android.systemui"
+        private val INSTALL_INTENT = Regex("""(?i)\b(?:un)?install\b|\bupdate\b""")
 
         private val DESTRUCTIVE_INTENT_WORDS = listOf(
             "delete", "remove", "erase", "wipe", "clear", "discard", "trash",

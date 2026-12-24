@@ -268,7 +268,7 @@ object AgentRuntime {
         // One switch point for provider switching (Settings → Providers → Activate):
         // the profile's base URL selects the wire protocol — OpenAI-compatible or
         // Gemini native (see ProviderProtocol) — behind the same LlmBackend seam.
-        val backend = createBackend(
+        val primaryBackend = createBackend(
             protocol = ProviderProtocol.fromBaseUrl(settings.baseUrl),
             baseUrl = settings.baseUrl,
             apiKey = apiKey,
@@ -291,6 +291,7 @@ object AgentRuntime {
                 settings.reasoningEffort, settings.modelName,
             ),
         )
+        val backend = withRateLimitFallback(primaryBackend, settings, modelTimeoutMs)
 
         var pendingDecision: ActionDecision = ActionDecision.Allow
         var pendingExplain: String? = null

@@ -17,6 +17,49 @@ object ProviderRetryPolicy {
             .any(text::contains)
     }
 
+    private val LIMIT_KIND = Regex("""\((TPM|RPM|TPD|RPD)\)""")
+
+    /**
+     * User-facing text for a 429 that outlived the bounded retry. Names the limit Groq
+     * reports ("… tokens per minute (TPM): Limit 8000, …"); TPM when unspecified.
+     */
+    fun rateLimitMessage(detail: String): String {
+        val kind = LIMIT_KIND.find(detail)?.groupValues?.get(1) ?: "TPM"
+        val unit = when (kind) {
+            "TPM" -> "tokens per minute"
+            "RPM" -> "requests per minute"
+            "TPD" -> "tokens per day"
+            else -> "requests per day"
+        }
+        val limit = Regex("""\($kind\): Limit (\d+)""").find(detail)?.groupValues?.get(1)
+        val wait = TRY_AGAIN.find(detail)?.groupValues?.get(1)
+        return buildString {
+            append("Rate limit reached (HTTP 429): the model provider's ").append(kind)
+                .append(" (").append(unit).append(") limit")
+            limit?.let { append(" of ").append(it) }
+            append(" was hit. ")
+            append(if (wait != null) "Wait $wait" else "Wait a minute")
+            append(" and try again, or set a fallback provider in Settings.")
+        }
+    }
+
+    /** Longest 429 cooldown worth sleeping through inside the request itself. */
+    const val MAX_INLINE_WAIT_MS = 5_000L
+
+    /**
+     * Wait before the single in-request retry of a 429, taken from `Retry-After` or else
+     * Groq's "try again in 2.5s" hint. Null = no hint, too long, or a permanent quota.
+     */
+    fun inlineRetryMs(headers: Map<String, String>, message: String, nowMs: Long): Long? {
+        if (isPermanentQuotaFailure(message)) return null
+        val header = headers.entries.firstOrNull { it.key.equals("retry-after", ignoreCase = true) }?.value
+        val wait = header?.let { retryAfter(it, nowMs) }
+            ?: TRY_AGAIN.find(message)?.let { durationMs(it.groupValues[1]) }
+        return wait?.takeIf { it <= MAX_INLINE_WAIT_MS }
+    }
+
+    private val TRY_AGAIN = Regex("""(?i)try again in ((?:\d+(?:\.\d+)?(?:ms|h|m|s))+)""")
+
     fun plan(status: Int, headers: Map<String, String>, attempt: Int, nowMs: Long, jitterMs: Long): Plan? {
         if (status !in setOf(429, 502, 503, 504) || attempt !in 1..3) return null
         val h = headers.mapKeys { it.key.lowercase() }

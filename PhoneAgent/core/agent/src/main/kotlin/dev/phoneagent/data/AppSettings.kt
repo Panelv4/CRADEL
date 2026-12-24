@@ -102,6 +102,8 @@ data class AppSettings(
      * never changes task/safety behaviour.
      */
     val companionPersona: String = "user",
+    /** Provider profile used when the active one is rate limited (429). Blank = none. */
+    val fallbackProviderId: String = "",
 ) {
     companion object {
         /**

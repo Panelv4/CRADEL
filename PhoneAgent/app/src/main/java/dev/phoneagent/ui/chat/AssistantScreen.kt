@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.sp
 import dev.phoneagent.PhoneAgentApp
 import dev.phoneagent.actions.SpeechPrefetch
 import dev.phoneagent.agent.AgentRuntime
+import dev.phoneagent.agent.withRateLimitFallback
 import dev.phoneagent.agent.ChatRoute
 import dev.phoneagent.agent.ChatRouter
 import dev.phoneagent.agent.ConversationContext
@@ -87,12 +88,17 @@ import dev.phoneagent.ui.components.CradelOrb
 import dev.phoneagent.ui.companion.CompanionComposer
 import dev.phoneagent.ui.companion.CompanionHeader
 import dev.phoneagent.ui.companion.CompanionHome
+import dev.phoneagent.ui.companion.Home
+import dev.phoneagent.ui.companion.modelPillLabel
+import dev.phoneagent.ui.companion.rememberMissing
+import dev.phoneagent.data.ProviderMigration
+import dev.phoneagent.recovery.ProviderRetryPolicy
+import androidx.compose.ui.focus.FocusRequester
 import dev.phoneagent.ui.companion.personaPromptLine
 import dev.phoneagent.ui.theme.Cradel
 import dev.phoneagent.data.AppSettings
 import dev.phoneagent.data.ConversationMessage
 import dev.phoneagent.data.ConversationRepository
-import dev.phoneagent.data.ProfileStore
 import dev.phoneagent.memory.PhoneAbsorb
 import dev.phoneagent.tts.AndroidTts
 import dev.phoneagent.llm.ChatMessage
@@ -147,8 +153,13 @@ fun AssistantScreen(
     var lastSpoken by remember { mutableStateOf("") }
     var voiceRms by remember { mutableStateOf(0f) }
     var liveHeard by remember { mutableStateOf("") }
-    // Companion interface state: the greeting name and the persisted User/Jent persona.
-    val greetingName = remember { ProfileStore.userName(context) }
+    // Home screen state: active model, readiness and the input focus.
+    val activeProfile by app.settings.activeProvider.collectAsState(
+        initial = ProviderMigration.initialProfile(settings.baseUrl, settings.modelName),
+    )
+    val missing = rememberMissing(context, activeProfile)
+    val ready = missing.none { it.name == "API key" }
+    val inputFocus = remember { FocusRequester() }
 
     LaunchedEffect(voicePhase) {
         val live = voicePhase == VoicePhase.LISTENING
@@ -335,7 +346,7 @@ fun AssistantScreen(
                 val key = app.keys.loadApiKey(provider.id)
                 // Same provider-switching seam as the agent runtime: the profile's
                 // base URL picks OpenAI-compatible vs Gemini behind LlmBackend.
-                val backend = createBackend(
+                val primary = createBackend(
                     protocol = ProviderProtocol.fromBaseUrl(effective.baseUrl),
                     baseUrl = effective.baseUrl,
                     apiKey = key,
@@ -348,6 +359,7 @@ fun AssistantScreen(
                         effective.reasoningEffort, effective.modelName,
                     ),
                 )
+                val backend = withRateLimitFallback(primary, effective, schema = false)
                 val activeTask = run.task.takeIf { run.isActive }
                 val personaLine = personaPromptLine(current.companionPersona)
                 val systemPrompt = """
@@ -466,7 +478,11 @@ fun AssistantScreen(
                 val base = e.message?.takeIf(String::isNotBlank) ?: "Couldn't reach the assistant. Check the model endpoint in Setup."
                 // Show the failure ONCE: the persisted notice below is the single copy —
                 // setting transientError too used to render the same text twice.
-                val message = if (e is LlmFailure.Http && e.code == 404 && base.contains("model", ignoreCase = true)) {
+                val message = if (e is LlmFailure.Http && e.code == 429 &&
+                    !ProviderRetryPolicy.isPermanentQuotaFailure(base)
+                ) {
+                    ProviderRetryPolicy.rateLimitMessage(base)
+                } else if (e is LlmFailure.Http && e.code == 404 && base.contains("model", ignoreCase = true)) {
                     base + "\nFix: Settings \u2192 Providers \u2192 Edit \u2014 the Model name must be exactly one " +
                         "valid model id (e.g. openai/gpt-oss-120b), with no spaces or line breaks."
                 } else {
@@ -588,7 +604,7 @@ fun AssistantScreen(
     }
 
     Box(
-        Modifier.fillMaxSize().background(Cradel.PitchBlack)
+        Modifier.fillMaxSize().background(Home.Background)
     ) {
         Column(Modifier.fillMaxSize()) {
             CompanionHeader(
@@ -659,11 +675,11 @@ fun AssistantScreen(
                         run.status == dev.phoneagent.agent.RunStatus.UNVERIFIED
                     ) Cradel.Danger else Muted,
                     fontSize = 12.sp,
-                    maxLines = 2,
+                    maxLines = 4,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)
                 )
             }
-            // Kept out of the uncluttered companion home; visible once a conversation exists.
+            // Kept out of the uncluttered home; visible once a conversation exists.
             if (transcript.isNotEmpty()) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp),
@@ -683,26 +699,22 @@ fun AssistantScreen(
                 state = listState,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = if (transcript.isEmpty()) {
+                    Arrangement.Center
+                } else {
+                    Arrangement.spacedBy(12.dp)
+                }
             ) {
                 if (transcript.isEmpty()) {
                     item {
-                        // The approved companion home: gradient branding, greeting,
-                        // subtitle and the User / Jent selector, centred on pitch black.
-                        Box(
-                            Modifier.fillParentMaxHeight(0.86f).fillMaxWidth(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CompanionHome(
-                                userName = greetingName,
-                                persona = settings.companionPersona,
-                                onPersonaSelected = { selected ->
-                                    scope.launch {
-                                        app.settings.update { it.copy(companionPersona = selected) }
-                                    }
-                                },
-                            )
-                        }
+                        CompanionHome(
+                            ready = ready,
+                            onFill = { command ->
+                                draft = command
+                                inputFocus.requestFocus()
+                            },
+                            onRun = { command -> beginDeviceTask(spoken = command, task = command) },
+                        )
                     }
                 }
                 val newestMessageId = transcript.lastOrNull()?.id
@@ -733,7 +745,7 @@ fun AssistantScreen(
                 )
             }
             // Drawing / Live camera shortcuts join the row once a conversation exists,
-            // keeping the companion home exactly as uncluttered as the approved concept.
+            // keeping the empty home uncluttered.
             if (transcript.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth().padding(start = 12.dp)) {
                     TextButton(onClick = { openVisual("", VisualRouting.Mode.CANVAS) }) { Text("Drawing") }
@@ -745,8 +757,20 @@ fun AssistantScreen(
                 onValueChange = { draft = it },
                 onSend = { sendMessage(draft) },
                 onVoice = { requestVoiceInput() },
+                onStop = { AgentRuntime.stop() },
                 busy = thinking,
+                running = run.isActive,
                 listening = voicePhase == VoicePhase.LISTENING,
+                modelLabel = modelPillLabel(activeProfile),
+                ready = ready,
+                onModelClick = onOpenSettings,
+                warning = missing.takeIf { it.isNotEmpty() }
+                    ?.joinToString(prefix = "Missing: ", postfix = " · tap to fix") { it.name },
+                onWarningClick = {
+                    val intent = missing.firstOrNull()?.intent
+                    if (intent == null) onOpenSettings() else runCatching { context.startActivity(intent) }
+                },
+                focusRequester = inputFocus,
             )
         }
     }

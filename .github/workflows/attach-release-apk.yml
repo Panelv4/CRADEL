@@ -1,36 +1,65 @@
 name: Attach release APK
 
-# Uploads dist/PhoneAgent-debug.apk (already on the branch from CI) to a GitHub
-# Release. Runs on Actions because uploads.github.com is not reachable from
-# the agent sandbox.
+# Publishes a GitHub Release from the artifacts of two successful runs of THIS commit:
+# the debug APK (build.yml) and the Windows installer (desktop-package.yml). Runs on
+# Actions because uploads.github.com is not reachable from the agent sandbox.
 on:
   workflow_dispatch:
     inputs:
-      tag:
-        description: "Release tag"
+      version:
+        description: "Release version (x.y.z); notes come from RELEASE-NOTES-<version>.md"
         type: string
-        default: "v0.3.0"
+        required: true
+      apk_run_id:
+        description: "Successful 'Build debug APK' run id"
+        type: string
+        required: true
+      desktop_run_id:
+        description: "Successful 'Desktop package (Windows)' run id"
+        type: string
+        required: true
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   attach:
-    name: Upload APK
+    name: Publish release
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ inputs.version }}
+      APK_RUN: ${{ inputs.apk_run_id }}
+      DESKTOP_RUN: ${{ inputs.desktop_run_id }}
     steps:
       - uses: actions/checkout@v4
-      - name: Upload APK
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Check both runs built this commit
         run: |
           set -euo pipefail
-          test -f dist/PhoneAgent-debug.apk
-          cp dist/PhoneAgent-debug.apk CRADEL-android-debug-0.3.0.apk
-          ls -lh CRADEL-android-debug-0.3.0.apk
-          gh release upload "${{ github.event.inputs.tag }}" \
-            CRADEL-android-debug-0.3.0.apk \
-            --repo "${{ github.repository }}" \
-            --clobber
-          gh release view "${{ github.event.inputs.tag }}" --repo "${{ github.repository }}"
+          for run in "$APK_RUN" "$DESKTOP_RUN"; do
+            got=$(gh run view "$run" --json headSha,conclusion -q '.headSha+" "+.conclusion')
+            test "$got" = "$GITHUB_SHA success"
+          done
+      - name: Collect assets
+        run: |
+          set -euo pipefail
+          mkdir -p in out
+          gh run download "$APK_RUN" -n PhoneAgent-debug-apk -D in/apk
+          gh run download "$DESKTOP_RUN" -D in/desktop
+          apk=$(find in/apk -name '*.apk' | head -1)
+          exe=$(find in/desktop -type f -name '*.exe' | head -1)
+          test -n "$apk" && test -n "$exe"
+          cp "$apk" "out/CRADEL-android-debug-$VERSION.apk"
+          cp "$exe" "out/CRADEL-desktop-$VERSION-${GITHUB_SHA::7}.exe"
+          cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Publish release
+        run: |
+          set -euo pipefail
+          gh release create "v$VERSION" out/* \
+            --target "$GITHUB_SHA" \
+            --title "CRADEL $VERSION" \
+            --notes-file "PhoneAgent/docs/RELEASE-NOTES-$VERSION.md" \
+            --latest
