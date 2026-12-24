@@ -432,3 +432,72 @@ class TestRehearsal(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestCpuStudentServing(unittest.TestCase):
+    """Our trained LLM on the self-host route (mission §14 integration).
+
+    select_backend must serve the model WE created (the from-scratch GPT-2
+    CPU student, CRADEL-INT-student-cpu-v0.1) when its weights exist, and fall
+    back to the deterministic mock honestly — never pretending weights are
+    loaded. No torch/transformers import happens on any of these paths.
+    """
+
+    def _tmpdir(self) -> Path:
+        import tempfile
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: __import__("shutil").rmtree(d, ignore_errors=True))
+        return d
+
+    def test_auto_without_weights_is_honest_mock(self):
+        backend = serve.select_backend("auto", None)
+        self.assertIsInstance(backend, serve.MockBackend)
+        backend = serve.select_backend("auto", str(self._tmpdir()))
+        self.assertIsInstance(backend, serve.MockBackend)
+
+    def test_auto_with_gpt2_weights_is_our_cpu_student(self):
+        d = self._tmpdir()
+        (d / "config.json").write_text(json.dumps({"model_type": "gpt2"}))
+        backend = serve.select_backend("auto", str(d))
+        self.assertIsInstance(backend, serve.CpuStudentBackend)
+        self.assertIn("CRADEL-INT-student-cpu-v0.1", backend.name)
+        self.assertIn("SYNTHETIC", backend.name)
+
+    def test_auto_with_vlm_bundle_keeps_transformers(self):
+        d = self._tmpdir()
+        (d / "config.json").write_text(json.dumps({"model_type": "qwen3_vl"}))
+        backend = serve.select_backend("auto", str(d))
+        self.assertIsInstance(backend, serve.TransformersBackend)
+
+    def test_explicit_kinds_need_a_model_dir(self):
+        with self.assertRaises(ValueError):
+            serve.select_backend("cpu-student", None)
+        with self.assertRaises(ValueError):
+            serve.select_backend("transformers", None)
+        self.assertIsInstance(serve.select_backend("mock", None), serve.MockBackend)
+
+    def test_corrupt_or_missing_config_is_never_our_model(self):
+        d = self._tmpdir()
+        self.assertFalse(serve._looks_like_cpu_student(d))
+        (d / "config.json").write_text("{not json")
+        self.assertFalse(serve._looks_like_cpu_student(d))
+        (d / "config.json").write_text(json.dumps({"model_type": "llama"}))
+        self.assertFalse(serve._looks_like_cpu_student(d))
+
+    def test_models_endpoint_reports_the_cpu_student_backend(self):
+        d = self._tmpdir()
+        (d / "config.json").write_text(json.dumps({"model_type": "gpt2"}))
+        config = serve.ServerConfig(model_version="test", backend=serve.select_backend("auto", str(d)))
+        httpd = serve.create_server(config)
+        port = httpd.server_address[1]
+        t = threading.Thread(target=httpd.serve_forever, daemon=True)
+        t.start()
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/v1/models") as resp:
+                payload = json.loads(resp.read())
+            model = payload["data"][0]
+            self.assertEqual(model["id"], "CRADEL-INTELLIGENCE")
+            self.assertIn("cpu-student", model["backend"])
+            self.assertFalse(model["teachers_required"])
+        finally:
+            httpd.shutdown()

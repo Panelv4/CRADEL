@@ -50,6 +50,8 @@ class UiTreeBuilder(private val service: PhoneAgentAccessibilityService) {
         fun build(node: AccessibilityNodeInfo, depth: Int): UiNode? {
             if (depth > MAX_DEPTH || counter >= MAX_NODES_HARD) return null
 
+            // Every AccessibilityNodeInfo getter is an IPC round-trip to the system
+            // server — read each property exactly once and reuse the local.
             val cls = node.className?.toString().orEmpty()
             val isPassword = node.isPassword ||
                 (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
@@ -59,11 +61,21 @@ class UiTreeBuilder(private val service: PhoneAgentAccessibilityService) {
 
             node.getBoundsInScreen(tmpRect)
             val bounds = Rect2(tmpRect.left, tmpRect.top, tmpRect.right, tmpRect.bottom)
+            val visibleToUser = node.isVisibleToUser
+            val intersectsScreen = !bounds.isEmpty && Rect.intersects(tmpRect, screen)
             // Off-screen nodes cannot receive a gesture, so they are not addressable.
-            val isVisible = node.isVisibleToUser && !bounds.isEmpty &&
-                Rect.intersects(tmpRect, screen)
+            val isVisible = visibleToUser && intersectsScreen
+            val childCount = node.childCount
+            // A fully off-screen subtree can hold nothing visible or gestureable:
+            // skip it entirely (pure rule, JVM-tested in ScrapePlanTest).
+            if (dev.phoneagent.observation.ScrapePlan.pruneSubtree(
+                    visibleToUser = visibleToUser,
+                    boundsEmpty = bounds.isEmpty,
+                    intersectsScreen = intersectsScreen,
+                )
+            ) return null
             // An invisible leaf contributes nothing (password check is already done).
-            if (!isVisible && node.childCount == 0) return null
+            if (!isVisible && childCount == 0) return null
 
             // Hidden nodes still get walked (their children may be visible), but only
             // visible+bounded nodes are addressable, because a gesture needs a point.
@@ -72,8 +84,8 @@ class UiTreeBuilder(private val service: PhoneAgentAccessibilityService) {
                 index[id] = node
             }
 
-            val childNodes = ArrayList<UiNode>(node.childCount)
-            for (i in 0 until node.childCount) {
+            val childNodes = ArrayList<UiNode>(childCount)
+            for (i in 0 until childCount) {
                 val child = try {
                     node.getChild(i)
                 } catch (_: Exception) {

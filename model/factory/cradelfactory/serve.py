@@ -7,6 +7,8 @@ Teachers are never imported here — inference needs only the student.
 Backends:
   MockBackend         offline/tests (deterministic, contract-valid)
   TransformersBackend GPU box (lazy imports; loads the exported bundle)
+  CpuStudentBackend   OUR trained CPU student (CRADEL-INT-student-cpu-v0.1) —
+                      the model we created, served from its training weights
 """
 from __future__ import annotations
 
@@ -18,6 +20,7 @@ import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 from . import contracts, safety
 
@@ -69,6 +72,88 @@ class TransformersBackend:
             action, errs = {"thought": "Output malformed.", "action": "fail",
                             "params": {"reason": "model output not JSON"}}, ["malformed output"]
         return {"action": action, "contract_valid": not errs, "contract_errors": errs}
+
+
+class CpuStudentBackend:
+    """Serves OUR trained CPU student (the LLM this factory created).
+
+    Loads the from-scratch GPT-2-architecture student trained by cpu_student.py
+    (CRADEL-INT-student-cpu-v0.1) from its training/exported weights directory and
+    answers through the exact same one-action-JSON contract as every other backend.
+
+    Honesty labels (mirrored in /v1/models):
+      - trained on SYNTHETIC mock-teacher data — NOT real-teacher data,
+        NOT real-world performance
+      - text-only student: image_b64 is accepted but not read
+    """
+
+    name = "cpu-student (CRADEL-INT-student-cpu-v0.1, SYNTHETIC-trained)"
+
+    def __init__(self, model_dir: str):
+        self.model_dir, self._model, self._tok, self._cfg = model_dir, None, None, None
+
+    def load(self):
+        from . import cpu_student
+        self._cfg = cpu_student.CpuTrainConfig()
+        self._model, self._tok = cpu_student.load(Path(self.model_dir))
+
+    def infer(self, task: str, screen: dict, history: list, image_b64: str | None) -> dict:
+        from . import cpu_student
+        if self._model is None:
+            self.load()
+        raw = cpu_student.predict_one(
+            self._model, self._tok, {"task": task, "screen": screen, "history": history}, self._cfg)
+        try:
+            action = json.loads(raw)
+            errs = contracts.validate_action(action)
+        except json.JSONDecodeError:
+            action, errs = ({"thought": "Output malformed.", "action": "fail",
+                             "params": {"reason": "model output not JSON"}}, ["malformed output"])
+        return {"action": action, "contract_valid": not errs, "contract_errors": errs}
+
+
+def select_backend(kind: str = "auto", model_dir: str | None = None):
+    """Backend selection for the self-host route. Pure decision logic (unit-tested):
+
+    - explicit kinds are honoured and fail loudly without a model_dir;
+    - "auto" picks OUR CPU student when a trained-weights directory is present,
+      and honestly falls back to the deterministic mock otherwise (never pretends
+      the trained model is loaded when its weights are absent).
+    """
+    if kind == "mock":
+        return MockBackend()
+    if kind == "transformers":
+        if not model_dir:
+            raise ValueError("--backend transformers needs --model-dir (the exported bundle)")
+        return TransformersBackend(model_dir)
+    if kind == "cpu-student":
+        if not model_dir:
+            raise ValueError("--backend cpu-student needs --model-dir (a trained weights directory)")
+        return CpuStudentBackend(model_dir)
+    # auto: prefer the model we actually trained, when its weights exist on disk.
+    if model_dir:
+        weights = Path(model_dir)
+        if _looks_like_cpu_student(weights):
+            return CpuStudentBackend(model_dir)
+        if (weights / "config.json").exists():
+            return TransformersBackend(model_dir)
+    return MockBackend()
+
+
+def _looks_like_cpu_student(model_dir: Path) -> bool:
+    """True when model_dir holds OUR CPU student's weights.
+
+    The student is GPT-2-architecture from scratch (identity CRADEL-INT-student-cpu-v0.1),
+    so its config.json carries model_type "gpt2". A registry VLM bundle (Qwen) never
+    matches, and a missing/corrupt config never pretends to be our model.
+    """
+    cfg = model_dir / "config.json"
+    if not cfg.exists():
+        return False
+    try:
+        return json.loads(cfg.read_text()).get("model_type") == "gpt2"
+    except (OSError, json.JSONDecodeError):
+        return False
 
 
 class ServerConfig:
