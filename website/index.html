@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#08090c">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="CRADEL is an open-source agent for Android and Windows. Give it a task and watch it work through your apps, step by step — with you in control.">
+<meta name="description" content="CRADEL 0.4.0 is our fastest release yet: an open-source agent that runs your Android phone and Windows PC with the model you choose.">
 <link rel="canonical" href="https://cradel.vercel.app/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://cradel.vercel.app/">
 <meta property="og:title" content="CRADEL — From a thought to done.">
-<meta property="og:description" content="The open-source agent for your phone and PC. Choose your model, give it a task, watch it happen.">
+<meta property="og:description" content="CRADEL 0.4.0 is our fastest release yet: an open-source agent that runs your Android phone and Windows PC with the model you choose.">
 <meta property="og:image" content="https://cradel.vercel.app/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="CRADEL — From a thought to done.">
-<meta name="twitter:description" content="The open-source agent for your phone and PC. Choose your model, give it a task, watch it happen.">
+<meta name="twitter:description" content="CRADEL 0.4.0 is our fastest release yet: an open-source agent that runs your Android phone and Windows PC with the model you choose.">
 <meta name="twitter:image" content="https://cradel.vercel.app/og-image.png">
 <title>CRADEL — From a thought to done.</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><defs><radialGradient id='g' cx='35%25' cy='30%25' r='75%25'><stop offset='0' stop-color='%23d7e7ff'/><stop offset='.45' stop-color='%235b8cff'/><stop offset='1' stop-color='%231c2f75'/></radialGradient></defs><circle cx='16' cy='16' r='13' fill='url(%23g)'/></svg>">
@@ -303,6 +303,15 @@ section{padding:104px 0}
 .hv-item.accent .sq{background:var(--blue);color:#fff}
 .hv-item.ok .sq{background:#153425;color:#69e0a8}
 
+.target{font-size:10px;font-weight:650;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);vertical-align:middle}
+.cmp{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:var(--radius)}
+.cmp table{width:100%;min-width:640px;border-collapse:collapse;font-size:13.5px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:16px 20px;border-bottom:1px solid var(--line);color:var(--muted)}
+.cmp tbody tr:last-child>*{border-bottom:0}
+.cmp th{color:var(--ink);font-weight:600}
+.cmp td:nth-child(2){background:var(--blue-soft);color:var(--ink-2)}
+.cmp td b{color:var(--ink)}
+
 /* platforms */
 .platforms{display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
 .platform{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:30px 28px;display:flex;flex-direction:column;gap:14px;transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease}
@@ -506,6 +515,8 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
     <nav class="nav-links" id="navLinks" aria-label="Primary">
       <a href="#what">Overview</a>
       <a href="#how">How it works</a>
+      <a href="#speed">Speed</a>
+      <a href="#compare">vs Skydive</a>
       <a href="#platforms">Platforms</a>
       <a href="#safety">Safety</a>
       <a href="#faq">FAQ</a>
@@ -523,9 +534,9 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
   <!-- HERO -->
   <section class="hero">
     <div class="wrap">
-      <span class="chip"><span class="dot" aria-hidden="true"></span>Open-source agent · Android &amp; Windows</span>
+      <span class="chip"><span class="dot" aria-hidden="true"></span>New · CRADEL 0.4.0 — our fastest yet</span>
       <h1>From a thought<br>to <span class="glow">done.</span></h1>
-      <p class="lead">CRADEL is an open-source agent for your phone and PC. Tell it what you need — by voice or text — and watch it work through your apps, step by step, with you in control.</p>
+      <p class="lead">Say it. Watch it happen. CRADEL turns your phone into an agent that opens apps, sets alarms, lines up messages and works through screens for you — open source, with the model you choose, and you in control.</p>
     </div>
 
     <!-- FLOATING WORKSPACE (SKYDIVE-STYLE) -->
@@ -647,11 +658,11 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
 
     <div class="wrap">
       <div class="hero-actions">
-        <a class="btn btn-dark" href="https://github.com/Panelv4/CRADEL/releases/download/v0.3.0/CRADEL-android-debug-0.3.0.apk">Download for Android <span class="arr" aria-hidden="true">↗</span></a>
+        <a class="btn btn-dark" href="https://github.com/Panelv4/CRADEL/releases/download/v0.4.0/CRADEL-android-debug-0.4.0.apk">Download for Android <span class="arr" aria-hidden="true">↗</span></a>
         <a class="btn btn-light" href="#how">See how it works <span class="arr" aria-hidden="true">↓</span></a>
         <a class="btn btn-light" href="./demo/">Try the live demo</a>
       </div>
-      <p class="hero-note"><b>Early software.</b> v0.3.0 ships as a debug APK and an unsigned Windows installer — test with non-sensitive tasks, and keep STOP within reach.</p>
+      <p class="hero-note"><b>Early software.</b> v0.4.0 ships as a debug APK and an unsigned Windows installer — test with non-sensitive tasks, and keep STOP within reach.</p>
     </div>
   </section>
 
@@ -663,7 +674,7 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
         <h2>One task,<br>end to end.</h2>
       </div>
           <p class="sub">CRADEL checks your tasks and meetings, annotates what matters on the screen, and suggests a plan. Click any step below to scrub through the demo.</p>
-          <p class="sub" style="margin-top:10px;opacity:.8">This is an illustrative scripted walkthrough of the v0.3.0 flow — not a screen recording — and it responds instantly. On real hardware, each step takes roughly 30–60 seconds with a local model, depending on your device and model size.</p>
+          <p class="sub" style="margin-top:10px;opacity:.8">This is an illustrative scripted walkthrough of the flow — not a screen recording — and it responds instantly. Real speed depends on your model: a local model on a phone can take 30–60 seconds per step, while native shortcuts skip the model.</p>
     </div>
     <div class="wide stage-wrap rv">
       <div class="stage" id="voiceStage" data-phase="0" role="img" aria-label="Animated demo: CRADEL checks tasks and meetings on a phone screen, annotates them, and suggests a plan for today">
@@ -760,6 +771,65 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
       <div class="stat"><strong>Human in control</strong><span>Approvals, policy checks and a STOP button.</span></div>
     </div>
   </div>
+
+  <!-- SPEED -->
+  <section id="speed">
+    <div class="wrap">
+      <div class="section-head rv">
+        <div>
+          <span class="eyebrow">New in 0.4.0</span>
+          <h2>Ridiculously quick<br>off the mark.</h2>
+        </div>
+        <p class="sub">The fastest CRADEL we have ever shipped. Everyday commands take native Android shortcuts instead of tapping around the screen.</p>
+      </div>
+      <div class="features">
+        <article class="feature rv">
+          <span class="fnum">Open apps</span>
+          <h3>Under 0.5 s <small class="target">target</small></h3>
+          <p class="sub">Say “CRADEL, open WhatsApp” or tap the chip and it launches with no model call. No thinking, just opening.</p>
+        </article>
+        <article class="feature rv">
+          <span class="fnum">Messaging</span>
+          <h3>Under 2 s <small class="target">target</small></h3>
+          <p class="sub">Name a number and your words, and CRADEL jumps to the chat with the message already written, ready to send.</p>
+        </article>
+        <article class="feature rv">
+          <span class="fnum">Everything else</span>
+          <h3>Fewer wasted steps.</h3>
+          <p class="sub">Leaner screen reading, smaller prompts, repeated taps stopped early, and a fallback model when you hit a rate limit.</p>
+        </article>
+      </div>
+      <p class="dl-note rv" style="margin-top:20px">Times marked “target” are design goals, not measured results. Actual speed varies with your phone, network and model.</p>
+    </div>
+  </section>
+
+  <!-- COMPARISON -->
+  <section id="compare">
+    <div class="wrap">
+      <div class="section-head rv">
+        <div>
+          <span class="eyebrow">CRADEL vs OpenAI Skydive</span>
+          <h2>Why rent an agent<br>when you can own one?</h2>
+        </div>
+        <p class="sub">Skydive drives a desktop. CRADEL goes where you go: the phone in your pocket, plus your Windows PC.</p>
+      </div>
+      <div class="cmp rv">
+        <table>
+          <thead><tr><th scope="col"></th><th scope="col">CRADEL</th><th scope="col">OpenAI Skydive</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Runs on</th><td><b>Android phones</b> and Windows</td><td>ChatGPT desktop app on Mac and Windows</td></tr>
+            <tr><th scope="row">Price</th><td><b>Free</b> app. Bring your own model; your provider may charge.</td><td>Included in ChatGPT Pro ($100–$500/month) and Business Premium; limited trial on some other plans</td></tr>
+            <tr><th scope="row">Usage limits</th><td><b>None from CRADEL.</b> Your model provider’s limits apply.</td><td>Draws from plan allowance, e.g. 5–25 hours a week on Pro</td></tr>
+            <tr><th scope="row">Model</th><td><b>Your choice</b>, including a local one</td><td>OpenAI’s models</td></tr>
+            <tr><th scope="row">Source code</th><td><b>Open</b>, Apache 2.0</td><td>Closed</td></tr>
+            <tr><th scope="row">Your screen</th><td>Text goes to the model you pick; a local model keeps it on the device. Screenshots are opt-in.</td><td>Live video is sent to OpenAI, which says it is not retained</td></tr>
+            <tr><th scope="row">Where Skydive leads</th><td>Early software with no published benchmarks</td><td>Continuous live-video control, far more mature, with published speed results</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="dl-note rv" style="margin-top:20px">Skydive details from OpenAI’s <a href="https://openai.com/index/meet-skydive/">announcement</a> and <a href="https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows">help center</a>, checked 24 December 2026. We have not run a head-to-head speed test. CRADEL is not affiliated with OpenAI.</p>
+    </div>
+  </section>
 
   <!-- FEATURES -->
   <section id="what">
@@ -866,19 +936,19 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
           <div class="platform-top"><span class="platform-icon" aria-hidden="true">▯</span><span class="pill blue">Primary platform</span></div>
           <h3>Android</h3>
           <p>Accessibility-based control, optional screenshots, and support for local or configured remote models. Requires Android 11+ and the permissions you grant.</p>
-          <p class="dl-note"><b>Install.</b> Allow installation from your browser or file manager, open the APK, then enable CRADEL’s accessibility service in Setup. Some Android versions need <b>App info → Allow restricted settings</b> first.</p>
+          <p class="dl-note"><b>Install.</b> Upgrading? Uninstall the old CRADEL first (this removes its settings and keys). Allow installation from your browser or file manager, open the APK, then enable CRADEL’s accessibility service in Setup. Some Android versions need <b>App info → Allow restricted settings</b> first.</p>
           <p class="dl-note warn"><b>Heads up.</b> Android and Play Protect will warn that this debug APK is “unsafe” — expected for a sideloaded debug build. Install only from this link, and test with non-sensitive tasks.</p>
-          <p class="dl-note"><b>SHA-256</b> <code>f4d275d0eefb0afe9e3521f507d732c1f1375610e43170620404022c395c4854</code></p>
-          <a class="dl" href="https://github.com/Panelv4/CRADEL/releases/download/v0.3.0/CRADEL-android-debug-0.3.0.apk">Download debug APK <span aria-hidden="true">↗</span></a>
+          <p class="dl-note"><b>SHA-256</b> <code>ec2d9795c3c6759091955feab988ecf12b15abd816d364235ea35f2d2a9bc7fe</code></p>
+          <a class="dl" href="https://github.com/Panelv4/CRADEL/releases/download/v0.4.0/CRADEL-android-debug-0.4.0.apk">Download debug APK <span aria-hidden="true">↗</span></a>
           <a class="dl alt" href="https://github.com/Panelv4/CRADEL/blob/main/PhoneAgent/README.md">Setup guide (PhoneAgent/README.md) <span aria-hidden="true">↗</span></a>
         </article>
         <article class="platform rv">
           <div class="platform-top"><span class="platform-icon" aria-hidden="true">▤</span><span class="pill">Desktop</span></div>
           <h3>Windows</h3>
           <p>A Kotlin/JVM desktop app with Windows UI Automation for supported interactions. The installer is unsigned and may trigger SmartScreen.</p>
-          <p class="dl-note"><b>Install.</b> Run the installer. If SmartScreen appears, choose <b>More info → Run anyway</b> — the v0.3.0 installer is unsigned. Configure models and surfaces with the desktop guide.</p>
-          <p class="dl-note"><b>SHA-256</b> <code>9c81d0929108d5cd37321dd9218ec080207aeac0b9ddfba50dbc84a0a11314ac</code></p>
-          <a class="dl" href="https://github.com/Panelv4/CRADEL/releases/download/v0.3.0/CRADEL-desktop-0.3.0-687cc8b.exe">Download unsigned installer <span aria-hidden="true">↗</span></a>
+          <p class="dl-note"><b>Install.</b> Run the installer. If SmartScreen appears, choose <b>More info → Run anyway</b> — the v0.4.0 installer is unsigned. Configure models and surfaces with the desktop guide.</p>
+          <p class="dl-note"><b>SHA-256</b> <code>439ac8940715b0a94ee17362cf10ddbad2fe77a8d931e3daf5c750704bffccd1</code></p>
+          <a class="dl" href="https://github.com/Panelv4/CRADEL/releases/download/v0.4.0/CRADEL-desktop-0.4.0-3660f64.exe">Download unsigned installer <span aria-hidden="true">↗</span></a>
           <a class="dl alt" href="https://github.com/Panelv4/CRADEL/blob/main/PhoneAgent/docs/DESKTOP.md">Desktop guide (PhoneAgent/docs/DESKTOP.md) <span aria-hidden="true">↗</span></a>
         </article>
         <article class="platform rv">
@@ -888,7 +958,7 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
           <a class="dl" href="https://github.com/Panelv4/CRADEL">Explore the project <span aria-hidden="true">↗</span></a>
         </article>
       </div>
-      <p class="dl-note rv" style="margin-top:20px;max-width:660px">The v0.3.0 release builds precede the latest code on the main branch. Verify downloads with the checksums above (<code>sha256sum file</code> on Linux/WSL, <code>Get-FileHash</code> in PowerShell), and see the <a href="https://github.com/Panelv4/CRADEL/blob/main/PhoneAgent/README.md">setup guide</a> for full install and build-from-source instructions.</p>
+      <p class="dl-note rv" style="margin-top:20px;max-width:660px">Verify downloads with the checksums above (<code>sha256sum file</code> on Linux/WSL, <code>Get-FileHash</code> in PowerShell), and see the <a href="https://github.com/Panelv4/CRADEL/blob/main/PhoneAgent/README.md">setup guide</a> for full install and build-from-source instructions.</p>
     </div>
   </section>
 
@@ -947,7 +1017,7 @@ footer{border-top:1px solid var(--dark-line);padding:56px 0 40px;position:relati
         </details>
         <details>
           <summary>What should I know before installing?<span class="plus" aria-hidden="true">+</span></summary>
-          <div class="answer">The Android v0.3.0 release is a debug APK and requires sideloading and accessibility permissions. The Windows installer is unsigned and may trigger SmartScreen warnings.</div>
+          <div class="answer">The Android v0.4.0 release is a debug APK and requires sideloading and accessibility permissions. Uninstall an older CRADEL before installing it. The Windows installer is unsigned and may trigger SmartScreen warnings.</div>
         </details>
       </div>
     </div>
