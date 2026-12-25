@@ -53,16 +53,18 @@ class KeystoreTokenStore(context: Context) : SecureTokenStore {
             Base64.encodeToString(ciphertext, Base64.NO_WRAP)
     }
 
-    private fun decrypt(blob: String): String? = try {
+    private fun decrypt(blob: String): String? {
         val parts = blob.split(":")
         if (parts.size != 2) return null
-        val iv = Base64.decode(parts[0], Base64.NO_WRAP)
-        val ciphertext = Base64.decode(parts[1], Base64.NO_WRAP)
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(TAG_BITS, iv))
-        String(cipher.doFinal(ciphertext), Charsets.UTF_8)
-    } catch (_: Exception) {
-        null
+        return try {
+            val iv = Base64.decode(parts[0], Base64.NO_WRAP)
+            val ciphertext = Base64.decode(parts[1], Base64.NO_WRAP)
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(TAG_BITS, iv))
+            String(cipher.doFinal(ciphertext), Charsets.UTF_8)
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun secretKey(): SecretKey {
