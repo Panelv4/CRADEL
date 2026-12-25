@@ -1,0 +1,202 @@
+package dev.phoneagent.auth
+
+import dev.phoneagent.llm.LlmFailure
+import java.util.UUID
+
+/** How a request should be routed, decided from connection state only (never from a dev key). */
+sealed class ModelRoute {
+    /** Responses API with the user's ChatGPT plan token. */
+    object ChatGptPlan : ModelRoute()
+
+    /** The user's own API key (BYOK). */
+    object Byok : ModelRoute()
+
+    /** Nothing connected and no key: local tools only, or prompt to connect. */
+    object NeedsConnection : ModelRoute()
+}
+
+/** Outcome of a logout. [revokedAtProvider] is false when the revocation call failed. */
+data class LogoutResult(val revokedAtProvider: Boolean)
+
+class AuthException(message: String) : Exception(message)
+
+/**
+ * Orchestrates sign-in, token refresh, connection state and logout.
+ *
+ * Logout ordering (acceptance criterion): revoke the refresh token at OpenAI FIRST, then clear
+ * local tokens, then reset UI state. Even when revocation fails we still clear local storage so
+ * the device no longer holds credentials; the failure is reported in [LogoutResult].
+ */
+class AuthController(
+    private val config: AuthConfig,
+    private val tokens: SecureTokenStore,
+    private val kv: KVStore,
+    private val api: AuthApi,
+    private val clock: Clock = SystemClock,
+    private val signature: SignatureVerifier = FailClosedSignatureVerifier,
+    private val onStateChanged: (ConnectionState) -> Unit = {},
+) {
+    private var pending: PendingSignIn? = null
+
+    private data class PendingSignIn(val pkce: PkceChallenge, val planUsage: Boolean)
+
+    var state: ConnectionState = restoreState()
+        private set
+
+    /** Stable per-install id, `urn:uuid:...`, created once and then kept. */
+    fun extAgentHostId(): String {
+        kv.getString(KEY_HOST_ID)?.let { return it }
+        val id = "urn:uuid:${UUID.randomUUID()}"
+        kv.putString(KEY_HOST_ID, id)
+        return id
+    }
+
+    /**
+     * Start an authorization request. Returns the URL to open in the system browser
+     * (Custom Tabs on Android, default browser on Windows).
+     */
+    fun beginSignIn(planUsage: Boolean): String {
+        val pkce = Pkce.generate()
+        pending = PendingSignIn(pkce, planUsage)
+        return config.authorizeUrl(
+            state = pkce.state,
+            codeChallenge = pkce.codeChallenge,
+            planUsage = planUsage,
+        )
+    }
+
+    /**
+     * Finish sign-in from the redirect callback (`?code=...&state=...`). Verifies state (CSRF),
+     * exchanges the code with the PKCE verifier, verifies the ID token, and checks the
+     * plan-sharing grant before storing anything.
+     */
+    suspend fun completeSignIn(callbackQuery: String): ConnectionState {
+        val request = pending ?: throw AuthException("No sign-in in progress.")
+        pending = null
+        val params = Pkce.parseRedirect(callbackQuery)
+        params["error"]?.let { throw AuthException("Sign-in was cancelled or refused ($it).") }
+        if (!Pkce.verifyState(request.pkce.state, params["state"])) {
+            throw AuthException("Sign-in response did not match this request (state check failed).")
+        }
+        val code = params["code"]?.takeIf { it.isNotEmpty() }
+            ?: throw AuthException("Sign-in response had no authorization code.")
+
+        val response = api.exchangeCode(code, request.pkce.codeVerifier, config.redirectUri)
+        val idToken = response.idToken
+            ?: throw AuthException("Sign-in response had no ID token.")
+        val verified = IdTokenVerifier.verify(
+            idToken = idToken,
+            clientId = config.clientId,
+            expectedNonce = null,
+            nowEpochMs = clock.nowEpochMs(),
+            signature = signature,
+        )
+        if (verified is IdTokenResult.Invalid) throw AuthException("ID token rejected: ${verified.reason}")
+
+        val scope = response.scope.ifEmpty { AuthScopes.scopeString(config.scopesFor(request.planUsage)) }
+        val planGranted = AuthScopes.grantsPlanUsage(scope)
+        tokens.save(
+            TokenSet(
+                accessToken = response.accessToken,
+                refreshToken = response.refreshToken,
+                idToken = idToken,
+                expiresAtEpochMs = clock.nowEpochMs() + response.expiresInSeconds * 1000,
+                scope = scope,
+                planUsageGranted = planGranted,
+            ),
+        )
+        return transition(
+            ConnectionStateMachine.next(
+                state,
+                ConnectionEvent.SignedIn(planUsageGranted = planGranted, planUsageRequested = request.planUsage),
+            ),
+        )
+    }
+
+    /** Current access token, refreshing it first when expired. Null when not connected. */
+    suspend fun validAccessToken(): String? {
+        val current = tokens.load() ?: return null
+        if (!current.isExpired(clock.nowEpochMs())) return current.accessToken
+        val refresh = current.refreshToken ?: run {
+            transition(ConnectionState.REVOKED)
+            return null
+        }
+        return try {
+            val fresh = api.refresh(refresh)
+            tokens.save(
+                current.copy(
+                    accessToken = fresh.accessToken,
+                    refreshToken = fresh.refreshToken ?: current.refreshToken,
+                    idToken = fresh.idToken ?: current.idToken,
+                    expiresAtEpochMs = clock.nowEpochMs() + fresh.expiresInSeconds * 1000,
+                ),
+            )
+            fresh.accessToken
+        } catch (_: RefreshRejectedException) {
+            // Revoked or expired at OpenAI: keep the state visible, drop the dead credentials.
+            tokens.clear()
+            transition(ConnectionStateMachine.next(state, ConnectionEvent.RefreshRejected))
+            null
+        }
+    }
+
+    /** Route a model call from connection state. Never selects a bundled developer key. */
+    fun route(hasByokKey: Boolean): ModelRoute = when {
+        tokens.load() != null -> ModelRoute.ChatGptPlan
+        hasByokKey -> ModelRoute.Byok
+        else -> ModelRoute.NeedsConnection
+    }
+
+    /** Apply a failed plan-usage request to the connection state. */
+    fun onLlmFailure(failure: LlmFailure): ConnectionState {
+        val event = when (failure) {
+            is LlmFailure.Http -> ConnectionEvent.HttpError(failure.code, failure.message.orEmpty())
+            else -> return state // network/format problems are transient: no state change
+        }
+        ConnectionStateMachine.next(state, event)?.let { transition(it) }
+        return state
+    }
+
+    /** A plan-usage request succeeded. */
+    fun onRequestSucceeded(): ConnectionState {
+        ConnectionStateMachine.next(state, ConnectionEvent.RequestSucceeded)?.let { transition(it) }
+        return state
+    }
+
+    /**
+     * Sign out. ORDER: (1) revoke refresh token at OpenAI, (2) clear local tokens,
+     * (3) reset state and notify the UI.
+     */
+    suspend fun logout(): LogoutResult {
+        val refresh = tokens.load()?.refreshToken
+        val revoked = if (refresh == null) {
+            false
+        } else {
+            runCatching { api.revoke(refresh) }.getOrDefault(false)
+        }
+        tokens.clear()
+        pending = null
+        transition(ConnectionStateMachine.next(state, ConnectionEvent.LoggedOut) ?: ConnectionState.SIGNED_OUT)
+        return LogoutResult(revokedAtProvider = revoked)
+    }
+
+    private fun transition(next: ConnectionState): ConnectionState {
+        state = next
+        kv.putString(KEY_STATE, next.name)
+        onStateChanged(next)
+        return next
+    }
+
+    private fun restoreState(): ConnectionState {
+        if (tokens.load() == null) return ConnectionState.SIGNED_OUT
+        return kv.getString(KEY_STATE)
+            ?.let { runCatching { ConnectionState.valueOf(it) }.getOrNull() }
+            ?.takeIf { it != ConnectionState.SIGNED_OUT }
+            ?: ConnectionState.GRANTED
+    }
+
+    companion object {
+        const val KEY_HOST_ID = "auth.ext_agent_host_id"
+        const val KEY_STATE = "auth.connection_state"
+    }
+}

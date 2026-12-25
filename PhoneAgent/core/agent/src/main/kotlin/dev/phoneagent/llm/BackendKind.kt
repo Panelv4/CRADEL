@@ -22,9 +22,16 @@ enum class BackendKind(val label: String, val needsApiKey: Boolean) {
      * project's current pipeline. Selecting it shows exactly what is missing and falls back to
      * refusing to run rather than pretending.
      */
-    ON_DEVICE("On-device engine (not in this build)", needsApiKey = false);
+    ON_DEVICE("On-device engine (not in this build)", needsApiKey = false),
 
-    val isLocal: Boolean get() = this != HOSTED
+    /**
+     * "Connect with ChatGPT": cloud inference through the OpenAI Responses API using the
+     * signed-in user's ChatGPT plan token (no API key, no bundled developer key). Requires an
+     * account connection; see the auth package. Counts as cloud, never as local.
+     */
+    CHATGPT_PLAN("ChatGPT plan (connected account)", needsApiKey = false);
+
+    val isLocal: Boolean get() = this == LLAMA_SERVER || this == ON_DEVICE
 }
 
 /**
@@ -37,7 +44,8 @@ fun BackendKind.runRefusal(): String? = when (this) {
         "The on-device engine is not in this build: it needs native libraries " +
             "(NDK build, per-ABI .so) and a verified model file that this project does " +
             "not ship yet. Use llama.cpp in Termux for now (see Settings → Backend)."
-    BackendKind.LLAMA_SERVER, BackendKind.HOSTED -> null
+    // Not-connected ChatGPT plan is handled by ModelRoute.NeedsConnection, not refused here.
+    BackendKind.LLAMA_SERVER, BackendKind.HOSTED, BackendKind.CHATGPT_PLAN -> null
 }
 
 /** One line explaining the trade-off, shown in Settings. */
@@ -48,6 +56,9 @@ fun BackendKind.explain(): String = when (this) {
     BackendKind.HOSTED ->
         "Sends your screen text (and screenshots in vision mode) to a remote provider. " +
             "Turn off \"local-only models\" to use it."
+    BackendKind.CHATGPT_PLAN ->
+        "Sends your text to OpenAI using your ChatGPT plan after you connect your account. " +
+            "Plan limits apply; no API key is needed and no developer key is used as a fallback."
     BackendKind.ON_DEVICE ->
         "In-process inference with no Termux or server at all. Not included in this build: it " +
             "requires native libraries (NDK build, per-ABI .so, model download and verification) " +
