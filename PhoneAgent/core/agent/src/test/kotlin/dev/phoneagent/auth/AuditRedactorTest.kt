@@ -43,4 +43,10 @@ class AuditRedactorTest {
         val r = t.redacted()
         assertTrue(r.accessToken == TokenSet.REDACTED && r.refreshToken == null && r.idToken == null)
     }
+
+    @Test
+    fun `word-boundary keeps ordinary words that contain sk- intact`() {
+        val line = "launch desk-lamp-tools now"
+        assertTrue(AuditRedactor.redact(line) == line)
+    }
 }

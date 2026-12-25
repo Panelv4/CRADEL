@@ -170,12 +170,11 @@ private fun VisualWorkspace(initial: String, openCamera: Boolean, onClose: () ->
                 val response = withContext(Dispatchers.IO) {
                     val settings = app.settings.settings.first()
                     val provider = app.settings.activeProvider.first()
-                    settings.backendKind.runRefusal()?.let { throw IllegalStateException(it) }
-                    val backend = createBackend(
-                        protocol = ProviderProtocol.fromBaseUrl(provider.baseUrl),
-                        baseUrl = provider.baseUrl, apiKey = app.keys.loadApiKey(provider.id),
-                        modelName = provider.modelName, localOnly = settings.localOnly,
-                        schemaEnabled = false, toolCallsEnabled = false,
+                    dev.phoneagent.agent.BackendSelector.refusal(settings)?.let { throw IllegalStateException(it) }
+                    val backend = dev.phoneagent.agent.BackendSelector.create(
+                        settings = settings.copy(baseUrl = provider.baseUrl, modelName = provider.modelName),
+                        apiKey = app.keys.loadApiKey(provider.id),
+                        schemaEnabled = false,
                     )
                     val prompt = "Recent turns: ${oldHistory.joinToString(" | ")}\nPrevious scene: $oldScene\nUser request: ${text.take(2000)}"
                     if (frame != null) {

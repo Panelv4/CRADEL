@@ -34,7 +34,19 @@ data class AuthConfig(
     val planUsageModel: String = "gpt-5",
     /** Stable per-install host id (`urn:uuid:...`). Populated at first launch. */
     val extAgentHostId: String = "",
+    /**
+     * TODO(client-registration): flip to true only after the authorize/token/revoke endpoints
+     * above are confirmed against OpenAI's documentation AND the client id is registered.
+     */
+    val endpointsVerified: Boolean = false,
 ) {
+    /**
+     * True only when sign-in can actually work in this build. Until then the "Connect with
+     * ChatGPT" option stays hidden from the UI rather than shown as a dead button.
+     */
+    val isConfigured: Boolean
+        get() = endpointsVerified && clientId.isNotBlank() && !clientId.startsWith("__TODO")
+
     /** Scopes to request for a given plan-usage intent. */
     fun scopesFor(planUsage: Boolean): List<String> =
         if (planUsage) AuthScopes.IDENTITY_AND_PLAN else AuthScopes.IDENTITY

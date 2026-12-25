@@ -55,3 +55,13 @@ fun resolveReasoningEffort(setting: String, modelName: String): String? =
         "" -> "low".takeIf { "gpt-oss" in modelName.lowercase() }
         else -> null
     }
+
+/**
+ * "Connect with ChatGPT" backend ([BackendKind.CHATGPT_PLAN]): Responses API with the signed-in
+ * user's token. Callers must check [dev.phoneagent.auth.PlanRouting.refusal] first; this factory
+ * does not itself check connection state.
+ */
+fun createChatGptPlanBackendFor(
+    config: dev.phoneagent.auth.AuthConfig,
+    tokenProvider: suspend () -> String?,
+): LlmBackend = ChatGptResponsesBackend(config = config, tokenProvider = tokenProvider)

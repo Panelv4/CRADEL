@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
  *
  * These are secrets. They are stored only through a [SecureTokenStore] (Android Keystore /
  * EncryptedSharedPreferences, Windows Credential Manager / DPAPI) and are NEVER written to
- * the JSONL audit log — see [AuditRedactor] and [AuthController.redactAuditLine].
+ * the JSONL audit log — the app audit writer redacts every field via [AuditRedactor].
  */
 @Serializable
 data class TokenSet(

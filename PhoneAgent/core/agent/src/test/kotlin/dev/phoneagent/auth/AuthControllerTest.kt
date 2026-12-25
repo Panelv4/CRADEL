@@ -11,7 +11,9 @@ import org.junit.Test
 
 class AuthControllerTest {
     private val clock = FakeClock()
-    private val claims = """{"iss":"https://auth.openai.com","aud":"test-client","exp":${clock.now / 1000 + 600},"sub":"u1"}"""
+    private fun claimsWith(nonce: String?) =
+        """{"iss":"https://auth.openai.com","aud":"test-client","exp":${clock.now / 1000 + 600},"sub":"u1"""" +
+            (nonce?.let { ""","nonce":"$it"""" } ?: "") + "}"
 
     private fun controller(
         api: FakeAuthApi,
@@ -27,23 +29,23 @@ class AuthControllerTest {
     )
 
     private fun stateFrom(url: String): String = Pkce.parseRedirect(url)["state"]!!
+    private fun nonceOf(url: String): String = Pkce.parseRedirect(url)["nonce"]!!
 
-    private fun grantResponse(scope: String) = TokenResponse(
+    private fun grantResponse(scope: String, nonce: String?) = TokenResponse(
         accessToken = "access-1",
         refreshToken = "refresh-1",
-        idToken = fakeJwt(claims),
+        idToken = fakeJwt(claimsWith(nonce)),
         expiresInSeconds = 3600,
         scope = scope,
     )
 
     @Test
     fun `sign-in stores tokens and marks granted when plan usage is granted`() = runTest {
-        val api = FakeAuthApi().apply {
-            exchangeResult = grantResponse(AuthScopes.scopeString(AuthScopes.IDENTITY_AND_PLAN))
-        }
+        val api = FakeAuthApi()
         val store = MemorySecureTokenStore()
         val c = controller(api, store)
         val url = c.beginSignIn(planUsage = true)
+        api.exchangeResult = grantResponse(AuthScopes.scopeString(AuthScopes.IDENTITY_AND_PLAN), nonceOf(url))
         assertFalse("routine sign-in must not force reconsent", url.contains("force_reconsent"))
         val state = c.completeSignIn("cradel://auth/callback?code=abc&state=${stateFrom(url)}")
         assertEquals(ConnectionState.GRANTED, state)
@@ -53,11 +55,10 @@ class AuthControllerTest {
 
     @Test
     fun `plan usage requested but not granted becomes not eligible`() = runTest {
-        val api = FakeAuthApi().apply {
-            exchangeResult = grantResponse(AuthScopes.scopeString(AuthScopes.IDENTITY))
-        }
+        val api = FakeAuthApi()
         val c = controller(api)
         val url = c.beginSignIn(planUsage = true)
+        api.exchangeResult = grantResponse(AuthScopes.scopeString(AuthScopes.IDENTITY), nonceOf(url))
         assertEquals(
             ConnectionState.NOT_ELIGIBLE,
             c.completeSignIn("cradel://x?code=abc&state=${stateFrom(url)}"),
@@ -67,7 +68,7 @@ class AuthControllerTest {
     @Test
     fun `state mismatch is rejected and nothing is stored`() = runTest {
         val store = MemorySecureTokenStore()
-        val api = FakeAuthApi().apply { exchangeResult = grantResponse("") }
+        val api = FakeAuthApi().apply { exchangeResult = grantResponse("", nonce = null) }
         val c = controller(api, store)
         c.beginSignIn(planUsage = false)
         try {
@@ -87,6 +88,22 @@ class AuthControllerTest {
             fail("expected rejection")
         } catch (_: AuthException) {
         }
+    }
+
+    @Test
+    fun `ID token without the request nonce is rejected`() = runTest {
+        val api = FakeAuthApi()
+        val store = MemorySecureTokenStore()
+        val c = controller(api, store)
+        val url = c.beginSignIn(planUsage = false)
+        api.exchangeResult = grantResponse(AuthScopes.scopeString(AuthScopes.IDENTITY), nonce = "someone-else")
+        try {
+            c.completeSignIn("cradel://x?code=abc&state=${stateFrom(url)}")
+            fail("expected nonce rejection")
+        } catch (e: AuthException) {
+            assertTrue(e.message!!.contains("nonce"))
+        }
+        assertNull(store.load())
     }
 
     @Test

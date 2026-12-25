@@ -1,6 +1,8 @@
 package dev.phoneagent.auth
 
 import dev.phoneagent.llm.LlmFailure
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.UUID
 
 /** How a request should be routed, decided from connection state only (never from a dev key). */
@@ -36,12 +38,15 @@ class AuthController(
     private val signature: SignatureVerifier = FailClosedSignatureVerifier,
     private val onStateChanged: (ConnectionState) -> Unit = {},
 ) {
-    private var pending: PendingSignIn? = null
+    private data class PendingSignIn(val pkce: PkceChallenge, val nonce: String, val planUsage: Boolean)
 
-    private data class PendingSignIn(val pkce: PkceChallenge, val planUsage: Boolean)
+    private var pending: PendingSignIn? = null
 
     var state: ConnectionState = restoreState()
         private set
+
+    /** True while a token set is stored (any connection state except a clean signed-out). */
+    fun isSignedIn(): Boolean = tokens.load() != null
 
     /** Stable per-install id, `urn:uuid:...`, created once and then kept. */
     fun extAgentHostId(): String {
@@ -53,27 +58,31 @@ class AuthController(
 
     /**
      * Start an authorization request. Returns the URL to open in the system browser
-     * (Custom Tabs on Android, default browser on Windows).
+     * (Custom Tabs on Android, default browser on Windows). Each request gets its own PKCE
+     * verifier, CSRF state and OIDC nonce.
      */
     fun beginSignIn(planUsage: Boolean): String {
         val pkce = Pkce.generate()
-        pending = PendingSignIn(pkce, planUsage)
+        val nonce = Pkce.generateVerifier(16)
+        pending = PendingSignIn(pkce, nonce, planUsage)
         return config.authorizeUrl(
             state = pkce.state,
             codeChallenge = pkce.codeChallenge,
             planUsage = planUsage,
+            nonce = nonce,
         )
     }
 
     /**
-     * Finish sign-in from the redirect callback (`?code=...&state=...`). Verifies state (CSRF),
-     * exchanges the code with the PKCE verifier, verifies the ID token, and checks the
-     * plan-sharing grant before storing anything.
+     * Finish sign-in from the redirect callback (the full redirect URI, `…?code=…&state=…`).
+     * Verifies state (CSRF), exchanges the code with the PKCE verifier, verifies the ID token
+     * (claims, nonce and RS256 signature, off the main thread), and checks the plan-sharing grant
+     * before storing anything.
      */
-    suspend fun completeSignIn(callbackQuery: String): ConnectionState {
+    suspend fun completeSignIn(callbackUri: String): ConnectionState {
         val request = pending ?: throw AuthException("No sign-in in progress.")
         pending = null
-        val params = Pkce.parseRedirect(callbackQuery)
+        val params = Pkce.parseRedirect(callbackUri)
         params["error"]?.let { throw AuthException("Sign-in was cancelled or refused ($it).") }
         if (!Pkce.verifyState(request.pkce.state, params["state"])) {
             throw AuthException("Sign-in response did not match this request (state check failed).")
@@ -82,15 +91,16 @@ class AuthController(
             ?: throw AuthException("Sign-in response had no authorization code.")
 
         val response = api.exchangeCode(code, request.pkce.codeVerifier, config.redirectUri)
-        val idToken = response.idToken
-            ?: throw AuthException("Sign-in response had no ID token.")
-        val verified = IdTokenVerifier.verify(
-            idToken = idToken,
-            clientId = config.clientId,
-            expectedNonce = null,
-            nowEpochMs = clock.nowEpochMs(),
-            signature = signature,
-        )
+        val idToken = response.idToken ?: throw AuthException("Sign-in response had no ID token.")
+        val verified = withContext(Dispatchers.IO) {
+            IdTokenVerifier.verify(
+                idToken = idToken,
+                clientId = config.clientId,
+                expectedNonce = request.nonce,
+                nowEpochMs = clock.nowEpochMs(),
+                signature = signature,
+            )
+        }
         if (verified is IdTokenResult.Invalid) throw AuthException("ID token rejected: ${verified.reason}")
 
         val scope = response.scope.ifEmpty { AuthScopes.scopeString(config.scopesFor(request.planUsage)) }

@@ -257,8 +257,10 @@ object AuditJson {
 
     fun q(value: String?): String {
         if (value == null) return "null"
+        // Redact before escaping: no token, JWT, Authorization header or developer key reaches disk.
+        val safe = dev.phoneagent.auth.AuditRedactor.redact(value)
         val sb = StringBuilder("\"")
-        for (c in value) {
+        for (c in safe) {
             when (c) {
                 '"' -> sb.append("\\\"")
                 '\\' -> sb.append("\\\\")

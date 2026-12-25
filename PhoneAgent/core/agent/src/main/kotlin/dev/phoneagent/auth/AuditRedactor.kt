@@ -21,7 +21,8 @@ object AuditRedactor {
     )
     private val bearer = Regex("(?i)(bearer\\s+)[A-Za-z0-9._~+/=-]+")
     private val jwt = Regex("eyJ[A-Za-z0-9_-]{4,}\\.[A-Za-z0-9_-]{4,}\\.[A-Za-z0-9_-]*")
-    private val skKey = Regex("sk-[A-Za-z0-9_-]{8,}")
+    // Word boundary: "desk-lamp-tools" must not be mistaken for a developer key.
+    private val skKey = Regex("(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{8,}")
 
     fun redact(text: String): String {
         var out = keyValue.replace(text) { m ->

@@ -28,7 +28,8 @@ import java.io.IOException
  */
 class ChatGptResponsesBackend(
     private val config: AuthConfig,
-    private val tokenProvider: () -> String?,
+    /** Supplies the signed-in user's access token (refreshing it when expired). Null = not connected. */
+    private val tokenProvider: suspend () -> String?,
     private val modelName: String = config.planUsageModel,
     private val http: OkHttpClient = OpenAiCompatBackend.defaultClient(),
 ) : LlmBackend {
