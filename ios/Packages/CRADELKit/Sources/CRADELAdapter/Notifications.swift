@@ -95,7 +95,7 @@ import UserNotifications
 ///
 /// DEVICE HONESTY: this presentation path has NOT been exercised on a simulator or
 /// device in this repository (no simulator/device runs exist). Only its decision
-/// core is unit-tested; see CRADEl_IOS_RELEASE_READINESS.md before claiming more.
+/// core is unit-tested; see docs/audits/CRADEl_IOS_RELEASE_READINESS.md before claiming more.
 @MainActor
 public final class NotificationApprovalPresenter {
     public typealias Resolver = @MainActor (Bool) -> Void

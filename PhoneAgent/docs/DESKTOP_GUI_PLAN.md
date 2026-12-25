@@ -21,7 +21,7 @@ implementation"). Living doc: each phase appends its checkpoint.
 | Audit/log | `DesktopAudit.stepLine/endLine/write` (JSONL), `suggestions.jsonl` from the pipeline; stdout logging in CLI. |
 | CI | 5 workflows: `desktop.yml` (ubuntu, JDK17, `:core:agent:test :desktop:test`), `build.yml` (Android build/tests + coverage gate), `ios.yml` (swift tests + xcodebuild + launch smoke), `emulator.yml` + `native-engine.yml` (workflow_dispatch only). No packaging workflow exists yet. |
 | Existing visual identity | Android: Compose Material3, **ember palette** (ink `#080705`, amber `#FFA13B`/`#FF9D36`, gold `#FFD179`), launcher mark = "phone outline + ember core + orbital ring" (vector `ic_launcher_foreground.xml`), floating orb overlay rotates10 s/rev in ember colors. iOS: no custom color assets (SF Symbols). |
-| Design-doc assets | README, `CRADEL_TRIPLATFORM_AUDIT_AND_PLAN.md`, `PROACTIVE_INTELLIGENCE_PLAN.md`, `PhoneAgent/docs/*`. |
+| Design-doc assets | README, `../../docs/audits/CRADEL_TRIPLATFORM_AUDIT_AND_PLAN.md`, `../../docs/audits/PROACTIVE_INTELLIGENCE_PLAN.md`, `PhoneAgent/docs/*`. |
 
 ## 2. Decisions (with rationale)
 
