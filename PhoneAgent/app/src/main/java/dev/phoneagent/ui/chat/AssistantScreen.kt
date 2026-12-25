@@ -621,6 +621,7 @@ fun AssistantScreen(
                 onStopTask = { AgentRuntime.stop() },
                 onOpenSettings = onOpenSettings,
             )
+            HomeSignInChip()
             // P5: a pending sensitive-action approval is its own visible state — the
             // reason is shown verbatim so the user knows exactly what they're approving.
             val pendingApproval by ApprovalBroker.pending.collectAsState()
@@ -770,6 +771,21 @@ fun AssistantScreen(
                 },
                 focusRequester = inputFocus,
             )
+        }
+    }
+}
+
+/** Small Log in / Sign up option on the home screen. Disappears once sign-in succeeds. */
+@Composable
+private fun HomeSignInChip() {
+    val hub = dev.phoneagent.PhoneAgentApp.instance.auth
+    val authState by hub.state.collectAsState()
+    val signedIn = remember(authState) { hub.isSignedIn() }
+    if (!signedIn) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = { hub.openAuthSheet() }) {
+                Text("Log in / Sign up", color = Gold, fontSize = 12.sp)
+            }
         }
     }
 }

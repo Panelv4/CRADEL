@@ -15,7 +15,6 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -97,12 +96,6 @@ fun PhoneAgentRoot(
                 Tab.LOGS -> LogsScreen()
             }
             val authOpen by dev.phoneagent.PhoneAgentApp.instance.auth.sheetOpen.collectAsState()
-            LaunchedEffect(Unit) {
-                // Once per install: offer Log in / Sign up on first launch. It can be dismissed.
-                if (dev.phoneagent.PhoneAgentApp.instance.auth.consumeFirstLaunchPrompt()) {
-                    dev.phoneagent.PhoneAgentApp.instance.auth.openAuthSheet()
-                }
-            }
             if (authOpen) {
                 dev.phoneagent.ui.auth.AuthScreen(
                     onClose = { dev.phoneagent.PhoneAgentApp.instance.auth.closeAuthSheet() },

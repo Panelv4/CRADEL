@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -44,10 +43,6 @@ fun AccountSettings() {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            // Always reachable: the sheet explains when sign-in is not set up in this build.
-            Button(onClick = { hub.openAuthSheet() }) {
-                Text(if (signedIn) "Manage connection" else "Log in or sign up")
-            }
             if (!configured) {
                 Text(
                     "ChatGPT sign-in is not set up in this build yet. Local tools work without it; " +
