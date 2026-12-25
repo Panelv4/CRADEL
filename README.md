@@ -4,17 +4,17 @@
 
 **An open-source AI agent for your Android phone and desktop.** Choose your model, give it a task, and watch it navigate supported interfaces—with an accessibility-first design and a policy layer between the model and your device.
 
-[Download Android APK](https://github.com/Panelv4/CRADEL/releases/download/v0.3.0/CRADEL-android-debug-0.3.0.apk) · [Download Windows installer](https://github.com/Panelv4/CRADEL/releases/download/v0.3.0/CRADEL-desktop-0.3.0-687cc8b.exe) · [All releases](https://github.com/Panelv4/CRADEL/releases) · [Setup guide](PhoneAgent/README.md) · [How it works](#how-it-works)
+[Download Android APK](https://github.com/Panelv4/CRADEL/releases/download/v0.5.0/CRADEL-android-debug-0.5.0.apk) · [Download Windows installer](https://github.com/Panelv4/CRADEL/releases/download/v0.5.0/CRADEL-desktop-0.5.0-e9b3d4c.exe) · [All releases](https://github.com/Panelv4/CRADEL/releases) · [Setup guide](PhoneAgent/README.md) · [How it works](#how-it-works)
 
-> **Early software.** The v0.3.0 APK is a debug build and the Windows installer is unsigned; your device may warn before installation. These release builds precede the latest changes on this branch. Test with non-sensitive accounts and tasks, and keep the stop control within reach.
+> **Early software.** The v0.5.0 APK is a debug build signed with a temporary key, so it will not install over older CRADEL builds; uninstall first. The Windows installer is unsigned; your device may warn before installation. Sign-in is not yet active in this build (see the release notes). Test with non-sensitive accounts and tasks, and keep the stop control within reach.
 
 ## Try it on Android
 
-1. **Install and enable Accessibility.** Download the [APK](https://github.com/Panelv4/CRADEL/releases/download/v0.3.0/CRADEL-android-debug-0.3.0.apk), allow installation from your chosen source, then enable CRADEL’s accessibility service in **Setup**. Some Android versions require **App info → Allow restricted settings** first. Enable the overlay if you want the floating orb and STOP control.
+1. **Install and enable Accessibility.** Download the [APK](https://github.com/Panelv4/CRADEL/releases/download/v0.5.0/CRADEL-android-debug-0.5.0.apk), allow installation from your chosen source, then enable CRADEL’s accessibility service in **Setup**. Some Android versions require **App info → Allow restricted settings** first. Enable the overlay if you want the floating orb and STOP control.
 2. **Connect a model.** In Settings, configure a supported OpenAI-compatible or Gemini provider and API key; remote providers require turning off local-only mode and acknowledging the privacy warning. Alternatively run a compatible local model with Termux + llama.cpp. [Local setup →](PhoneAgent/README.md#running-the-model-locally-termux--llamacpp)
 3. **Start small.** Type a device task or tap the orb and say **“CRADEL do open Settings.”** Watch the run and use STOP if needed. Availability and latency depend on the device, model, app and permissions.
 
-**Windows:** install the [unsigned v0.3.0 build](https://github.com/Panelv4/CRADEL/releases/download/v0.3.0/CRADEL-desktop-0.3.0-687cc8b.exe). SmartScreen may warn. See the [desktop guide](PhoneAgent/docs/DESKTOP.md) for surfaces, configuration and build instructions.
+**Windows:** install the [unsigned v0.5.0 build](https://github.com/Panelv4/CRADEL/releases/download/v0.5.0/CRADEL-desktop-0.5.0-e9b3d4c.exe). SmartScreen may warn. See the [desktop guide](PhoneAgent/docs/DESKTOP.md) for surfaces, configuration and build instructions.
 
 ## Why CRADEL?
 

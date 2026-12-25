@@ -23,7 +23,7 @@ each artifact below records the exact shape they already implement.
 > v1's `riskClasses` block contradicted its own declared Android source (AUTH/SENSITIVE
 > tiers inverted, DESTRUCTIVE/INSTALL missing). v2 fixes it **additively** — v1 was left
 > untouched and no persisted data was rewritten. Full discrepancy register and migration
-> path: `DEF2_CONTRACT_V2_SPEC.md` + `../../docs/audits/DEF2_MIGRATION_REPORT.md`.
+> path: `docs/audits/DEF2_CONTRACT_V2_SPEC.md` + `../../docs/audits/DEF2_MIGRATION_REPORT.md`.
 
 ## Change process
 

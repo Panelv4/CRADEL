@@ -3,7 +3,7 @@
   "version": 2,
   "supersedes": "policy-vocabulary.json (version 1, preserved byte-identical)",
   "source": "PhoneAgent/app/src/main/java/dev/phoneagent/policy/PolicyModels.kt + PolicyEngine.kt (verified against Android production source; DEF-2 correction)",
-  "spec": "../../DEF2_CONTRACT_V2_SPEC.md",
+  "spec": "../../docs/audits/DEF2_CONTRACT_V2_SPEC.md",
   "history": [
     {
       "version": 1,
