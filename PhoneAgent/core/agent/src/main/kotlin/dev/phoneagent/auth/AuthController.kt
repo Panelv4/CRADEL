@@ -105,12 +105,11 @@ class AuthController(
                 planUsageGranted = planGranted,
             ),
         )
-        return transition(
-            ConnectionStateMachine.next(
-                state,
-                ConnectionEvent.SignedIn(planUsageGranted = planGranted, planUsageRequested = request.planUsage),
-            ),
-        )
+        val next = ConnectionStateMachine.next(
+            state,
+            ConnectionEvent.SignedIn(planUsageGranted = planGranted, planUsageRequested = request.planUsage),
+        ) ?: state
+        return transition(next)
     }
 
     /** Current access token, refreshing it first when expired. Null when not connected. */
@@ -135,7 +134,7 @@ class AuthController(
         } catch (_: RefreshRejectedException) {
             // Revoked or expired at OpenAI: keep the state visible, drop the dead credentials.
             tokens.clear()
-            transition(ConnectionStateMachine.next(state, ConnectionEvent.RefreshRejected))
+            transition(ConnectionStateMachine.next(state, ConnectionEvent.RefreshRejected) ?: state)
             null
         }
     }
