@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -21,7 +20,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Settings → Account: connection state, its recovery message, Connect / Reconnect, and Sign out.
- * The Connect button is hidden until sign-in is configured in this build (see AuthConfig).
+ * The entry button is always shown; the sheet explains when sign-in is not set up (see AuthConfig).
  */
 @Composable
 fun AccountSettings() {
@@ -51,10 +50,6 @@ fun AccountSettings() {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            } else if (state != ConnectionState.GRANTED) {
-                Button(onClick = { hub.openAuthSheet() }) {
-                    Text(if (signedIn) "Manage connection" else "Log in or sign up")
-                }
             }
             if (signedIn) {
                 OutlinedButton(onClick = {

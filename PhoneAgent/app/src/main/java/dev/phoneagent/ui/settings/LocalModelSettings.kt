@@ -69,7 +69,7 @@ fun LocalModelSettings(settings: AppSettings) {
             // refuses to run with an honest message instead of pretending (runRefusal).
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // ChatGPT plan is offered only once sign-in is configured (no dead options).
-                BackendKind.entries.filter { it != BackendKind.CHATGPT_PLAN || dev.phoneagent.auth.AuthConfig().isConfigured }.forEach { kind ->
+                BackendKind.entries.filter { it != BackendKind.CHATGPT_PLAN || dev.phoneagent.auth.AuthConfig.production().isConfigured }.forEach { kind ->
                     FilterChip(
                         selected = settings.backendKind == kind,
                         onClick = {

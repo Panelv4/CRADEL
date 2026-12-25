@@ -17,9 +17,8 @@ import java.security.spec.RSAPublicKeySpec
 import java.util.Base64
 
 /**
- * TODO(openai-jwks): confirm the production JWKS URL from OpenAI's OpenID discovery document
- * (`.well-known/openid-configuration` → `jwks_uri`) before shipping. Until then sign-in fails
- * closed because no key can be fetched.
+ * OpenAI's JWKS, from the endpoints listed in OpenAI's sign-in docs. If keys cannot be fetched,
+ * sign-in fails closed.
  */
 const val OPENAI_JWKS_URL: String = "https://auth.openai.com/.well-known/jwks.json"
 

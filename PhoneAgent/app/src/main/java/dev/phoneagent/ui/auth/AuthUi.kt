@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -23,8 +22,8 @@ import dev.phoneagent.auth.AuthHub
  * Opens the OpenAI sign-in page in the system browser. Returns false when no browser can open it,
  * so the caller can say so instead of failing silently.
  */
-fun startChatGptSignIn(context: Context, hub: AuthHub): Boolean = runCatching {
-    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(hub.beginSignIn())))
+fun startChatGptSignIn(context: Context, hub: AuthHub, signUp: Boolean = false): Boolean = runCatching {
+    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(hub.beginSignIn(signUp))))
     true
 }.getOrElse {
     hub.setMessage("No browser is available to sign in. Install a browser and try again.")
@@ -37,16 +36,14 @@ fun startChatGptSignIn(context: Context, hub: AuthHub): Boolean = runCatching {
  */
 @Composable
 fun GuestCapPrompt(onUseApiKey: () -> Unit) {
-    val hub = PhoneAgentApp.instance.auth
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Today's free cloud answers are used up", style = MaterialTheme.typography.titleSmall)
             Text(
-                "Local tools still work. Connect with ChatGPT or add your own API key to keep going.",
+                "Local tools still work. Add your own API key to keep going.",
                 style = MaterialTheme.typography.bodySmall,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { hub.openAuthSheet() }) { Text("Log in or sign up") }
                 OutlinedButton(onClick = onUseApiKey) { Text("Use API Key") }
             }
         }

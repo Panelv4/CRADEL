@@ -32,14 +32,24 @@ class FakeAuthApi(private val log: OrderLog? = null) : AuthApi {
     var refreshResult: () -> TokenResponse = { error("no refresh configured") }
     var exchangeResult: TokenResponse? = null
     val revokedTokens = mutableListOf<String>()
+    val exchangedClientIds = mutableListOf<String>()
+    val revokedClientIds = mutableListOf<String>()
 
-    override suspend fun exchangeCode(code: String, codeVerifier: String, redirectUri: String): TokenResponse =
-        exchangeResult ?: error("no exchange configured")
+    override suspend fun exchangeCode(
+        code: String,
+        codeVerifier: String,
+        redirectUri: String,
+        clientId: String,
+    ): TokenResponse {
+        exchangedClientIds += clientId
+        return exchangeResult ?: error("no exchange configured")
+    }
 
-    override suspend fun refresh(refreshToken: String): TokenResponse = refreshResult()
+    override suspend fun refresh(refreshToken: String, clientId: String): TokenResponse = refreshResult()
 
-    override suspend fun revoke(refreshToken: String): Boolean {
+    override suspend fun revoke(refreshToken: String, clientId: String): Boolean {
         log?.events?.add("revoke")
+        revokedClientIds += clientId
         revokedTokens += refreshToken
         return revokeResult()
     }

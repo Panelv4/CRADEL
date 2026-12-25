@@ -3,31 +3,34 @@ package dev.phoneagent.auth
 import kotlinx.serialization.Serializable
 
 /**
- * Registration values for the OpenAI OAuth client.
+ * OpenAI "Sign in with ChatGPT" configuration for the open-source (dynamic registration) flow.
  *
- * The client id and redirect URI are issued by OpenAI when the app is registered; they are NOT
- * secrets but MUST be filled in per build before the flow can run.
+ * Endpoints are from OpenAI's developer docs (developers.openai.com/siwc). First sign-in uses
+ * [REGISTRATION_CLIENT_ID]; OpenAI returns the client id to save for this install, and later
+ * sign-ins reuse it. The redirect is an HTTP loopback URL on 127.0.0.1 whose port is chosen per
+ * attempt (see the app's LoopbackCallbackServer).
  *
- * TODO(client-registration): plug in the OpenAI-issued CLIENT_ID and REDIRECT_URI for this app.
- *   - Android redirect URI: a registered deep link, e.g. `cradel://auth/callback`.
- *   - Windows redirect URI: a loopback URL handled by a local HTTP server, e.g.
- *     `http://127.0.0.1:8765/callback` (the port is chosen at runtime; register the whole
- *     `http://127.0.0.1/callback` loopback family).
- *   Self-serve plan-usage access is for open-source / local projects; closed-source commercial
- *   builds require OpenAI approval via their interest form.
+ * TODO(client-registration): self-serve registration is for open-source / local projects. A
+ *   closed-source commercial build needs OpenAI approval through their interest form first.
+ * TODO(openai-docs): the docs show the callback path as both `/callback` and `/auth/callback`;
+ *   this build uses [LOOPBACK_PATH] = `/auth/callback`. Confirm against a live registration.
+ * TODO(openai-docs): `screen_hint=signup` for the account-creation page is not in the docs we
+ *   verified against. Confirm it is accepted, or remove it.
  */
 @Serializable
 data class AuthConfig(
-    /** OpenAI OAuth client id. TODO: replace with the registered value. */
-    val clientId: String = "__TODO_OPENAI_CLIENT_ID__",
-    /** Registered redirect URI. Overridden per-platform at runtime. */
-    val redirectUri: String = "cradel://auth/callback",
-    /** OpenID authorize endpoint. */
-    val authorizeEndpoint: String = "https://auth.openai.com/authorize",
-    /** OAuth2 token endpoint. TODO: confirm the exact production path with OpenAI docs. */
-    val tokenEndpoint: String = "https://auth.openai.com/oauth/token",
-    /** OAuth2 revocation endpoint. TODO: confirm the exact production path. */
-    val revokeEndpoint: String = "https://auth.openai.com/oauth/revoke",
+    /** Client id used for the first registration; a saved issued id replaces it afterwards. */
+    val clientId: String = REGISTRATION_CLIENT_ID,
+    /** Loopback redirect for this attempt. The app sets it to the real port at runtime. */
+    val redirectUri: String = "http://127.0.0.1$LOOPBACK_PATH",
+    /** Authorization endpoint (OpenAI docs). */
+    val authorizeEndpoint: String = "https://auth.openai.com/api/accounts/authorize",
+    /** Token endpoint (OpenAI docs). */
+    val tokenEndpoint: String = "https://auth.openai.com/api/accounts/oauth/token",
+    /** Revocation endpoint (OpenAI docs). */
+    val revokeEndpoint: String = "https://auth.openai.com/api/accounts/oauth/revoke",
+    /** Resource indicator sent with authorize, token and refresh requests (RFC 8707). */
+    val resource: String = RESOURCE,
     /** OpenAI Responses API base used for plan-usage inference. */
     val responsesEndpoint: String = "https://api.openai.com/v1/responses",
     /** Model used for plan-usage Responses API calls. TODO: pick the right ChatGPT-plan model. */
@@ -35,17 +38,14 @@ data class AuthConfig(
     /** Stable per-install host id (`urn:uuid:...`). Populated at first launch. */
     val extAgentHostId: String = "",
     /**
-     * TODO(client-registration): flip to true only after the authorize/token/revoke endpoints
-     * above are confirmed against OpenAI's documentation AND the client id is registered.
+     * True once the endpoints above were checked against OpenAI's docs. The app production config
+     * ([production]) sets this. Tests and defaults keep it false so nothing claims to be live.
      */
     val endpointsVerified: Boolean = false,
 ) {
-    /**
-     * True only when sign-in can actually work in this build. Until then the "Connect with
-     * ChatGPT" option stays hidden from the UI rather than shown as a dead button.
-     */
+    /** True only when sign-in can actually work in this build. */
     val isConfigured: Boolean
-        get() = endpointsVerified && clientId.isNotBlank() && !clientId.startsWith("__TODO")
+        get() = endpointsVerified && clientId.isNotBlank()
 
     /** Scopes to request for a given plan-usage intent. */
     fun scopesFor(planUsage: Boolean): List<String> =
@@ -54,15 +54,19 @@ data class AuthConfig(
     /**
      * Build the OAuth2 authorize URL.
      *
-     * Note: `force_reconsent=true` is deliberately NOT set — routine sign-ins stay seamless.
-     * `prompt=consent` should only be requested when the user explicitly re-authorizes plan
-     * usage after having toggled it off.
+     * `force_reconsent=true` is deliberately NOT set: routine sign-ins stay seamless. The
+     * `agent_name_hint` is sent only on the first (dynamic-registration) request, and
+     * `resource` only when plan usage is requested.
      */
     fun authorizeUrl(
         state: String,
         codeChallenge: String,
         planUsage: Boolean,
         nonce: String? = null,
+        signUp: Boolean = false,
+        clientId: String = this.clientId,
+        redirectUri: String = this.redirectUri,
+        extAgentHostId: String? = null,
     ): String {
         val params = linkedMapOf(
             "response_type" to "code",
@@ -73,7 +77,11 @@ data class AuthConfig(
             "code_challenge" to codeChallenge,
             "code_challenge_method" to "S256",
         )
+        if (planUsage) params["resource"] = resource
         nonce?.let { params["nonce"] = it }
+        extAgentHostId?.takeIf { it.isNotBlank() }?.let { params["ext_agent_host_id"] = it }
+        if (clientId == REGISTRATION_CLIENT_ID) params["agent_name_hint"] = AGENT_NAME
+        if (signUp) params["screen_hint"] = "signup"
         val query = params.entries.joinToString("&") { (k, v) ->
             "${encode(k)}=${encode(v)}"
         }
@@ -81,6 +89,20 @@ data class AuthConfig(
     }
 
     companion object {
+        /** Sent as client_id for a first-time registration. Not a credential; never saved. */
+        const val REGISTRATION_CLIENT_ID = "dynamic_agent_client"
+
+        /** Name shown to the user on OpenAI's approval page. */
+        const val AGENT_NAME = "CRADEL"
+
+        /** Path the loopback listener accepts the redirect on. */
+        const val LOOPBACK_PATH = "/auth/callback"
+
+        const val RESOURCE = "https://api.openai.com/v1"
+
+        /** The configuration this app ships with. */
+        fun production(): AuthConfig = AuthConfig(endpointsVerified = true)
+
         fun encode(s: String): String = java.net.URLEncoder.encode(s, "UTF-8")
     }
 }
