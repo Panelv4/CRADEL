@@ -35,6 +35,7 @@ class AuthCallbackActivity : ComponentActivity() {
                 }
             }
             hub.setMessage(text)
+            hub.closeAuthSheet()
             startActivity(
                 Intent(this@AuthCallbackActivity, MainActivity::class.java).addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,

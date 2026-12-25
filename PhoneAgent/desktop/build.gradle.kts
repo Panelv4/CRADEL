@@ -18,7 +18,7 @@ application {
     mainClass.set("dev.phoneagent.desktop.MainKt")
 }
 
-version = "0.4.0"
+version = "0.5.0"
 
 tasks.register<JavaExec>("generateDesktopAssets") {
     group = "craedel"

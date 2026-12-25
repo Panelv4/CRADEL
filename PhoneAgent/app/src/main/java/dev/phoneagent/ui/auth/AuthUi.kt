@@ -15,7 +15,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.phoneagent.PhoneAgentApp
 import dev.phoneagent.auth.AuthHub
@@ -38,7 +37,6 @@ fun startChatGptSignIn(context: Context, hub: AuthHub): Boolean = runCatching {
  */
 @Composable
 fun GuestCapPrompt(onUseApiKey: () -> Unit) {
-    val context = LocalContext.current
     val hub = PhoneAgentApp.instance.auth
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -48,9 +46,7 @@ fun GuestCapPrompt(onUseApiKey: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (hub.config.isConfigured) {
-                    Button(onClick = { startChatGptSignIn(context, hub) }) { Text("Connect with ChatGPT") }
-                }
+                Button(onClick = { hub.openAuthSheet() }) { Text("Log in or sign up") }
                 OutlinedButton(onClick = onUseApiKey) { Text("Use API Key") }
             }
         }

@@ -46,6 +46,19 @@ class AuthHub(context: Context) {
         _state.value = controller.state
     }
 
+    private val _sheetOpen = MutableStateFlow(false)
+
+    /** Whether the Log in / Sign up screen is showing. Opened from Settings and the chat prompt. */
+    val sheetOpen: StateFlow<Boolean> = _sheetOpen.asStateFlow()
+
+    fun openAuthSheet() {
+        _sheetOpen.value = true
+    }
+
+    fun closeAuthSheet() {
+        _sheetOpen.value = false
+    }
+
     fun isSignedIn(): Boolean = controller.isSignedIn()
 
     fun setMessage(text: String?) {

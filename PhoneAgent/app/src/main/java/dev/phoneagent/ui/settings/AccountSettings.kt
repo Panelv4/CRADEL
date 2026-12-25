@@ -14,11 +14,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.phoneagent.PhoneAgentApp
 import dev.phoneagent.auth.ConnectionState
-import dev.phoneagent.ui.auth.startChatGptSignIn
 import kotlinx.coroutines.launch
 
 /**
@@ -27,7 +25,6 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun AccountSettings() {
-    val context = LocalContext.current
     val hub = PhoneAgentApp.instance.auth
     val state by hub.state.collectAsState()
     val message by hub.message.collectAsState()
@@ -55,8 +52,8 @@ fun AccountSettings() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else if (state != ConnectionState.GRANTED) {
-                Button(onClick = { startChatGptSignIn(context, hub) }) {
-                    Text(if (signedIn) "Reconnect with ChatGPT" else "Connect with ChatGPT")
+                Button(onClick = { hub.openAuthSheet() }) {
+                    Text(if (signedIn) "Manage connection" else "Log in or sign up")
                 }
             }
             if (signedIn) {
