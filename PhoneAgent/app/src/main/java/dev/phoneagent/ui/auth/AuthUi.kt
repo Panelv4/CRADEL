@@ -23,8 +23,8 @@ import dev.phoneagent.auth.AuthHub
  * Opens the OpenAI sign-in page in the system browser. Returns false when no browser can open it,
  * so the caller can say so instead of failing silently.
  */
-fun startChatGptSignIn(context: Context, hub: AuthHub): Boolean = runCatching {
-    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(hub.beginSignIn())))
+fun startChatGptSignIn(context: Context, hub: AuthHub, signUp: Boolean = false): Boolean = runCatching {
+    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(hub.beginSignIn(signUp))))
     true
 }.getOrElse {
     hub.setMessage("No browser is available to sign in. Install a browser and try again.")

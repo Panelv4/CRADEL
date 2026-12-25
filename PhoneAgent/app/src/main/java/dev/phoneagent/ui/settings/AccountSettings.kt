@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Settings → Account: connection state, its recovery message, Connect / Reconnect, and Sign out.
- * The Connect button is hidden until sign-in is configured in this build (see AuthConfig).
+ * The entry button is always shown; the sheet explains when sign-in is not set up (see AuthConfig).
  */
 @Composable
 fun AccountSettings() {
@@ -44,6 +44,10 @@ fun AccountSettings() {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            // Always reachable: the sheet explains when sign-in is not set up in this build.
+            Button(onClick = { hub.openAuthSheet() }) {
+                Text(if (signedIn) "Manage connection" else "Log in or sign up")
+            }
             if (!configured) {
                 Text(
                     "ChatGPT sign-in is not set up in this build yet. Local tools work without it; " +
@@ -51,10 +55,6 @@ fun AccountSettings() {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            } else if (state != ConnectionState.GRANTED) {
-                Button(onClick = { hub.openAuthSheet() }) {
-                    Text(if (signedIn) "Manage connection" else "Log in or sign up")
-                }
             }
             if (signedIn) {
                 OutlinedButton(onClick = {

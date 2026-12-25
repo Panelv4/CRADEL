@@ -79,7 +79,7 @@ fun AuthScreen(onClose: () -> Unit) {
             // UNAVAILABLE shows no button: the note above already says what to do instead.
             if (model.primary == PrimaryAction.CONNECT || model.primary == PrimaryAction.RECONNECT) {
                 Button(
-                    onClick = { startChatGptSignIn(context, hub) },
+                    onClick = { startChatGptSignIn(context, hub, signUp = tab == AuthTab.SIGN_UP) },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(model.primaryLabel) }
             }

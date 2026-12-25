@@ -63,6 +63,7 @@ data class AuthConfig(
         codeChallenge: String,
         planUsage: Boolean,
         nonce: String? = null,
+        signUp: Boolean = false,
     ): String {
         val params = linkedMapOf(
             "response_type" to "code",
@@ -74,6 +75,8 @@ data class AuthConfig(
             "code_challenge_method" to "S256",
         )
         nonce?.let { params["nonce"] = it }
+        // TODO(client-registration): confirm OpenAI's accepted hint for the account-creation page.
+        if (signUp) params["screen_hint"] = "signup"
         val query = params.entries.joinToString("&") { (k, v) ->
             "${encode(k)}=${encode(v)}"
         }

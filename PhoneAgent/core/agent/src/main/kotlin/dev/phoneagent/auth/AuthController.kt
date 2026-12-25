@@ -61,7 +61,7 @@ class AuthController(
      * (Custom Tabs on Android, default browser on Windows). Each request gets its own PKCE
      * verifier, CSRF state and OIDC nonce.
      */
-    fun beginSignIn(planUsage: Boolean): String {
+    fun beginSignIn(planUsage: Boolean, signUp: Boolean = false): String {
         val pkce = Pkce.generate()
         val nonce = Pkce.generateVerifier(16)
         pending = PendingSignIn(pkce, nonce, planUsage)
@@ -70,6 +70,7 @@ class AuthController(
             codeChallenge = pkce.codeChallenge,
             planUsage = planUsage,
             nonce = nonce,
+            signUp = signUp,
         )
     }
 

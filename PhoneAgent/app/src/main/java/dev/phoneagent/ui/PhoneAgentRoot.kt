@@ -97,6 +97,12 @@ fun PhoneAgentRoot(
                 Tab.LOGS -> LogsScreen()
             }
             val authOpen by dev.phoneagent.PhoneAgentApp.instance.auth.sheetOpen.collectAsState()
+            LaunchedEffect(Unit) {
+                // Once per install: offer Log in / Sign up on first launch. It can be dismissed.
+                if (dev.phoneagent.PhoneAgentApp.instance.auth.consumeFirstLaunchPrompt()) {
+                    dev.phoneagent.PhoneAgentApp.instance.auth.openAuthSheet()
+                }
+            }
             if (authOpen) {
                 dev.phoneagent.ui.auth.AuthScreen(
                     onClose = { dev.phoneagent.PhoneAgentApp.instance.auth.closeAuthSheet() },

@@ -65,11 +65,25 @@ class AuthHub(context: Context) {
         _message.value = text
     }
 
-    /** The authorize URL to open in the browser. */
-    fun beginSignIn(): String = controller.beginSignIn(planUsage = true)
+    /** The authorize URL to open in the browser. [signUp] opens OpenAI's account-creation page. */
+    fun beginSignIn(signUp: Boolean = false): String = controller.beginSignIn(planUsage = true, signUp = signUp)
+
+    /**
+     * True exactly once per install: the first call returns true and records it, so the Log in /
+     * Sign up sheet appears on first launch and never again. Dismissing it keeps local tools usable.
+     */
+    fun consumeFirstLaunchPrompt(): Boolean {
+        if (kv.getString(KEY_FIRST_LAUNCH_SEEN) != null) return false
+        kv.putString(KEY_FIRST_LAUNCH_SEEN, "1")
+        return true
+    }
 
     /** Completes sign-in from the redirect URI (`cradel://auth/callback?code=…&state=…`). */
     suspend fun finishSignIn(redirectUri: String): ConnectionState = controller.completeSignIn(redirectUri)
 
     suspend fun signOut(): LogoutResult = controller.logout()
+
+    private companion object {
+        const val KEY_FIRST_LAUNCH_SEEN = "auth.first_launch_prompt_seen"
+    }
 }
