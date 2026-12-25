@@ -271,18 +271,14 @@ object OrbVoiceEngine {
             val provider = phoneApp.settings.activeProvider.first()
             val settings: AppSettings =
                 current.copy(baseUrl = provider.baseUrl, modelName = provider.modelName)
-            settings.backendKind.runRefusal()?.let { error(it) }
+            dev.phoneagent.agent.BackendSelector.refusal(settings)?.let { error(it) }
             if (LocalOnlyPolicy.check(settings.baseUrl, settings.localOnly) is EndpointVerdict.Blocked) {
                 error("This endpoint is blocked by your local-only setting.")
             }
-            val backend = createBackend(
-                protocol = ProviderProtocol.fromBaseUrl(settings.baseUrl),
-                baseUrl = settings.baseUrl,
+            val backend = dev.phoneagent.agent.BackendSelector.create(
+                settings = settings.copy(baseUrl = provider.baseUrl, modelName = provider.modelName),
                 apiKey = phoneApp.keys.loadApiKey(provider.id),
-                modelName = settings.modelName,
-                localOnly = settings.localOnly,
                 schemaEnabled = false,
-                reasoningEffort = resolveReasoningEffort(settings.reasoningEffort, settings.modelName),
             )
             val history = packed.recent.mapNotNull {
                 when (it.role) {

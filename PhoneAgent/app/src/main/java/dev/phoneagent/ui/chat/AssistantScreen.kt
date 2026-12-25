@@ -145,6 +145,8 @@ fun AssistantScreen(
     var streamingDraft by remember { mutableStateOf("") }
     var voicePhase by remember { mutableStateOf(VoicePhase.IDLE) }
     var transientError by remember { mutableStateOf<String?>(null) }
+    // Set when a guest has used the daily cloud allowance; shows the inline Connect/API-key prompt.
+    var guestCapHit by remember { mutableStateOf(false) }
     var showVoicePrivacy by remember { mutableStateOf(false) }
     var visualAmbiguity by remember { mutableStateOf<String?>(null) }
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
@@ -317,6 +319,7 @@ fun AssistantScreen(
         }
         draft = ""
         transientError = null
+        guestCapHit = false
         val gen = chatGen + 1
         chatGen = gen
         thinking = true
@@ -338,7 +341,7 @@ fun AssistantScreen(
                 val current = app.settings.settings.first()
                 val provider = app.settings.activeProvider.first()
                 val effective = current.copy(baseUrl = provider.baseUrl, modelName = provider.modelName)
-                val unavailable = effective.backendKind.runRefusal()
+                val unavailable = dev.phoneagent.agent.BackendSelector.refusal(effective)
                 if (unavailable != null) error(unavailable)
                 if (LocalOnlyPolicy.check(effective.baseUrl, effective.localOnly) is
                     dev.phoneagent.llm.EndpointVerdict.Blocked
@@ -346,20 +349,12 @@ fun AssistantScreen(
                 val key = app.keys.loadApiKey(provider.id)
                 // Same provider-switching seam as the agent runtime: the profile's
                 // base URL picks OpenAI-compatible vs Gemini behind LlmBackend.
-                val primary = createBackend(
-                    protocol = ProviderProtocol.fromBaseUrl(effective.baseUrl),
-                    baseUrl = effective.baseUrl,
+                val backend = dev.phoneagent.agent.BackendSelector.create(
+                    settings = effective,
                     apiKey = key,
-                    modelName = effective.modelName,
-                    localOnly = effective.localOnly,
-                    grammar = null,
                     schemaEnabled = false,
-                    toolCallsEnabled = false,
-                    reasoningEffort = dev.phoneagent.llm.resolveReasoningEffort(
-                        effective.reasoningEffort, effective.modelName,
-                    ),
+                    withFallback = true,
                 )
-                val backend = withRateLimitFallback(primary, effective, schema = false)
                 val activeTask = run.task.takeIf { run.isActive }
                 val personaLine = personaPromptLine(current.companionPersona)
                 val systemPrompt = """
@@ -475,6 +470,7 @@ fun AssistantScreen(
                 throw e
             } catch (e: Exception) {
                 if (chatGen != gen) return@launch
+                if (e is dev.phoneagent.auth.GuestCapException) guestCapHit = true
                 val base = e.message?.takeIf(String::isNotBlank) ?: "Couldn't reach the assistant. Check the model endpoint in Setup."
                 // Show the failure ONCE: the persisted notice below is the single copy —
                 // setting transientError too used to render the same text twice.
@@ -522,6 +518,7 @@ fun AssistantScreen(
             // Dismissing the recognizer is not a task failure. Do not stop AgentRuntime.
             if (err.contains("cancelled", ignoreCase = true)) {
                 transientError = null
+                guestCapHit = false
             } else {
                 transientError = err
             }
@@ -735,6 +732,7 @@ fun AssistantScreen(
             transientError?.let { error ->
                 Text(error, color = Color(0xFFFFB4AB), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             }
+            if (guestCapHit) dev.phoneagent.ui.auth.GuestCapPrompt(onUseApiKey = onOpenSettings)
             if (liveHeard.isNotBlank() && (voicePhase == VoicePhase.LISTENING || voicePhase == VoicePhase.SPEAKING)) {
                 Text(
                     "“$liveHeard”",

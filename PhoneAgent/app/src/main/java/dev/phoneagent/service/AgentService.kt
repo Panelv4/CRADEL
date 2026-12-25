@@ -252,9 +252,15 @@ class AgentService : Service() {
             // P6-1 (G1/D4): honest refusal — the in-process engine is not in this build,
             // so a run must not start and pretend otherwise (mirrors the blocked-endpoint
             // pattern below: notify, stop, never reach the loop).
-            val engineRefusal = settings.backendKind.runRefusal()
+            val engineRefusal = dev.phoneagent.agent.BackendSelector.refusal(settings)
             if (engineRefusal != null) {
-                updateNotification("On-device engine: not in this build")
+                updateNotification(
+                    if (settings.backendKind == dev.phoneagent.llm.BackendKind.CHATGPT_PLAN) {
+                        "ChatGPT: reconnect in Settings → Account"
+                    } else {
+                        "On-device engine: not in this build"
+                    },
+                )
                 stopSelf()
                 return@launch
             }

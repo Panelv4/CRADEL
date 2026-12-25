@@ -15,6 +15,8 @@ class PhoneAgentApp : Application() {
     val conversation: dev.phoneagent.data.ConversationRepository by lazy {
         dev.phoneagent.data.ConversationRepository(this)
     }
+    /** "Connect with ChatGPT": OAuth state, token storage, guest allowance. Optional to use the app. */
+    val auth: dev.phoneagent.auth.AuthHub by lazy { dev.phoneagent.auth.AuthHub(this) }
     val collab: dev.phoneagent.collab.AndroidCollabHost by lazy {
         dev.phoneagent.collab.AndroidCollabHost(this)
     }

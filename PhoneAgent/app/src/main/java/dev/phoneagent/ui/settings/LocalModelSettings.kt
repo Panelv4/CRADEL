@@ -68,7 +68,8 @@ fun LocalModelSettings(settings: AppSettings) {
             // P6-1: selectable backends; ON_DEVICE is selectable on purpose — it
             // refuses to run with an honest message instead of pretending (runRefusal).
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BackendKind.entries.forEach { kind ->
+                // ChatGPT plan is offered only once sign-in is configured (no dead options).
+                BackendKind.entries.filter { it != BackendKind.CHATGPT_PLAN || dev.phoneagent.auth.AuthConfig().isConfigured }.forEach { kind ->
                     FilterChip(
                         selected = settings.backendKind == kind,
                         onClick = {

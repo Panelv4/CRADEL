@@ -184,5 +184,24 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+        <!--
+            PKCE redirect for "Connect with ChatGPT" (AuthCallbackActivity).
+            TODO(client-registration): scheme/host/path must match the redirect URI registered
+            with OpenAI and AuthConfig.redirectUri (currently the placeholder cradel://auth/callback).
+        -->
+        <activity
+            android:name=".ui.auth.AuthCallbackActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.PhoneAgent">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="cradel" android:host="auth" android:path="/callback" />
+            </intent-filter>
+        </activity>
+
     </application>
 </manifest>

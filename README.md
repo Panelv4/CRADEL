@@ -1,5 +1,7 @@
 # CRADEL
 
+<p align="center"><img src="docs/media/cradel-home.gif" alt="CRADEL home screen" width="360"></p>
+
 **An open-source AI agent for your Android phone and desktop.** Choose your model, give it a task, and watch it navigate supported interfaces—with an accessibility-first design and a policy layer between the model and your device.
 
 [Download Android APK](https://github.com/Panelv4/CRADEL/releases/download/v0.3.0/CRADEL-android-debug-0.3.0.apk) · [Download Windows installer](https://github.com/Panelv4/CRADEL/releases/download/v0.3.0/CRADEL-desktop-0.3.0-687cc8b.exe) · [All releases](https://github.com/Panelv4/CRADEL/releases) · [Setup guide](PhoneAgent/README.md) · [How it works](#how-it-works)

@@ -765,6 +765,9 @@ fun SettingsScreen() {
             }
         }
 
+        // ---------------------------------------------------------------- account (Connect with ChatGPT)
+        AccountSettings()
+
         // ---------------------------------------------------------------- local model
         LocalModelSettings(settings)
 

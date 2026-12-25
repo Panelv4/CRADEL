@@ -268,30 +268,18 @@ object AgentRuntime {
         // One switch point for provider switching (Settings → Providers → Activate):
         // the profile's base URL selects the wire protocol — OpenAI-compatible or
         // Gemini native (see ProviderProtocol) — behind the same LlmBackend seam.
-        val primaryBackend = createBackend(
-            protocol = ProviderProtocol.fromBaseUrl(settings.baseUrl),
-            baseUrl = settings.baseUrl,
+        // One switch point for backends (BackendSelector): ChatGPT plan when granted, BYOK/hosted
+        // behind the guest cap, or local llama.cpp. Same LlmBackend seam for all of them.
+        val backend = dev.phoneagent.agent.BackendSelector.create(
+            settings = settings,
             apiKey = apiKey,
-            modelName = settings.modelName,
-            localOnly = settings.localOnly,
-            // Optional GBNF constraint (llama.cpp `grammar` field); null when the user has
-            // not opted in, and auto-dropped by the backend if the server rejects it.
-            // Gemini has no GBNF equivalent — createBackend drops it for that protocol.
-            grammar = if (settings.grammarConstrained) {
-                dev.phoneagent.llm.ActionGrammar.GBNF
-            } else {
-                null
-            },
-            // json_schema rung (the F1 fix) — default on; off only for the E2 matrix.
+            // Optional GBNF constraint (llama.cpp only); null unless the user opted in.
+            grammar = if (settings.grammarConstrained) dev.phoneagent.llm.ActionGrammar.GBNF else null,
             schemaEnabled = settings.schemaConstrained,
-            // P2-5 experiment (default OFF) — native tool-calls rung.
             toolCallsEnabled = settings.toolCallsExperiment,
             readTimeoutMs = modelTimeoutMs,
-            reasoningEffort = dev.phoneagent.llm.resolveReasoningEffort(
-                settings.reasoningEffort, settings.modelName,
-            ),
+            withFallback = true,
         )
-        val backend = withRateLimitFallback(primaryBackend, settings, modelTimeoutMs)
 
         var pendingDecision: ActionDecision = ActionDecision.Allow
         var pendingExplain: String? = null
