@@ -25,11 +25,11 @@ class RefreshRejectedException(message: String) : Exception(message)
 
 /** Network / server operations the controller needs. Faked in tests. */
 interface AuthApi {
-    suspend fun exchangeCode(code: String, codeVerifier: String, redirectUri: String): TokenResponse
-    suspend fun refresh(refreshToken: String): TokenResponse
+    suspend fun exchangeCode(code: String, codeVerifier: String, redirectUri: String, clientId: String): TokenResponse
+    suspend fun refresh(refreshToken: String, clientId: String): TokenResponse
 
     /** Revokes the refresh token at OpenAI. Returns true on HTTP success. Throws on network error. */
-    suspend fun revoke(refreshToken: String): Boolean
+    suspend fun revoke(refreshToken: String, clientId: String): Boolean
 }
 
 /** Concrete OkHttp client for the OAuth token + revocation endpoints. */
@@ -40,31 +40,38 @@ class OpenAiOAuthClient(
 ) : AuthApi {
     private val json = Json { ignoreUnknownKeys = true }
 
-    override suspend fun exchangeCode(code: String, codeVerifier: String, redirectUri: String): TokenResponse =
+    override suspend fun exchangeCode(
+        code: String,
+        codeVerifier: String,
+        redirectUri: String,
+        clientId: String,
+    ): TokenResponse =
         postToken(
             FormBody.Builder()
                 .add("grant_type", "authorization_code")
                 .add("code", code)
                 .add("redirect_uri", redirectUri)
-                .add("client_id", config.clientId)
+                .add("client_id", clientId)
                 .add("code_verifier", codeVerifier)
+                .add("resource", config.resource)
                 .build(),
         )
 
-    override suspend fun refresh(refreshToken: String): TokenResponse =
+    override suspend fun refresh(refreshToken: String, clientId: String): TokenResponse =
         postToken(
             FormBody.Builder()
                 .add("grant_type", "refresh_token")
                 .add("refresh_token", refreshToken)
-                .add("client_id", config.clientId)
+                .add("client_id", clientId)
+                .add("resource", config.resource)
                 .build(),
         )
 
-    override suspend fun revoke(refreshToken: String): Boolean {
+    override suspend fun revoke(refreshToken: String, clientId: String): Boolean {
         val body = FormBody.Builder()
             .add("token", refreshToken)
             .add("token_type_hint", "refresh_token")
-            .add("client_id", config.clientId)
+            .add("client_id", clientId)
             .build()
         val req = Request.Builder().url(config.revokeEndpoint).post(body).build()
         http.newCall(req).execute().use { return it.isSuccessful }

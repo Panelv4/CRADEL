@@ -38,12 +38,24 @@ class AuthController(
     private val signature: SignatureVerifier = FailClosedSignatureVerifier,
     private val onStateChanged: (ConnectionState) -> Unit = {},
 ) {
-    private data class PendingSignIn(val pkce: PkceChallenge, val nonce: String, val planUsage: Boolean)
+    private data class PendingSignIn(
+        val pkce: PkceChallenge,
+        val nonce: String,
+        val planUsage: Boolean,
+        val redirectUri: String,
+        val clientId: String,
+    )
 
     private var pending: PendingSignIn? = null
 
     var state: ConnectionState = restoreState()
         private set
+
+    /**
+     * The OAuth client id for this install: the one OpenAI issued at registration, or the
+     * registration entrypoint before that. Not a secret; kept in the non-secret store.
+     */
+    fun clientId(): String = kv.getString(KEY_CLIENT_ID) ?: config.clientId
 
     /** True while a token set is stored (any connection state except a clean signed-out). */
     fun isSignedIn(): Boolean = tokens.load() != null
@@ -61,16 +73,24 @@ class AuthController(
      * (Custom Tabs on Android, default browser on Windows). Each request gets its own PKCE
      * verifier, CSRF state and OIDC nonce.
      */
-    fun beginSignIn(planUsage: Boolean, signUp: Boolean = false): String {
+    fun beginSignIn(
+        planUsage: Boolean,
+        signUp: Boolean = false,
+        redirectUri: String = config.redirectUri,
+    ): String {
         val pkce = Pkce.generate()
         val nonce = Pkce.generateVerifier(16)
-        pending = PendingSignIn(pkce, nonce, planUsage)
+        val client = clientId()
+        pending = PendingSignIn(pkce, nonce, planUsage, redirectUri, client)
         return config.authorizeUrl(
             state = pkce.state,
             codeChallenge = pkce.codeChallenge,
             planUsage = planUsage,
             nonce = nonce,
             signUp = signUp,
+            clientId = client,
+            redirectUri = redirectUri,
+            extAgentHostId = extAgentHostId(),
         )
     }
 
@@ -91,12 +111,14 @@ class AuthController(
         val code = params["code"]?.takeIf { it.isNotEmpty() }
             ?: throw AuthException("Sign-in response had no authorization code.")
 
-        val response = api.exchangeCode(code, request.pkce.codeVerifier, config.redirectUri)
+        // A new registration's callback carries the issued client id; reuse it for the exchange.
+        val client = params["client_id"]?.takeIf { it.isNotEmpty() } ?: request.clientId
+        val response = api.exchangeCode(code, request.pkce.codeVerifier, request.redirectUri, client)
         val idToken = response.idToken ?: throw AuthException("Sign-in response had no ID token.")
         val verified = withContext(Dispatchers.IO) {
             IdTokenVerifier.verify(
                 idToken = idToken,
-                clientId = config.clientId,
+                clientId = client,
                 expectedNonce = request.nonce,
                 nowEpochMs = clock.nowEpochMs(),
                 signature = signature,
@@ -106,6 +128,7 @@ class AuthController(
 
         val scope = response.scope.ifEmpty { AuthScopes.scopeString(config.scopesFor(request.planUsage)) }
         val planGranted = AuthScopes.grantsPlanUsage(scope)
+        kv.putString(KEY_CLIENT_ID, client)
         tokens.save(
             TokenSet(
                 accessToken = response.accessToken,
@@ -132,7 +155,7 @@ class AuthController(
             return null
         }
         return try {
-            val fresh = api.refresh(refresh)
+            val fresh = api.refresh(refresh, clientId())
             tokens.save(
                 current.copy(
                     accessToken = fresh.accessToken,
@@ -182,7 +205,7 @@ class AuthController(
         val revoked = if (refresh == null) {
             false
         } else {
-            runCatching { api.revoke(refresh) }.getOrDefault(false)
+            runCatching { api.revoke(refresh, clientId()) }.getOrDefault(false)
         }
         tokens.clear()
         pending = null
@@ -208,5 +231,6 @@ class AuthController(
     companion object {
         const val KEY_HOST_ID = "auth.ext_agent_host_id"
         const val KEY_STATE = "auth.connection_state"
+        const val KEY_CLIENT_ID = "auth.issued_client_id"
     }
 }

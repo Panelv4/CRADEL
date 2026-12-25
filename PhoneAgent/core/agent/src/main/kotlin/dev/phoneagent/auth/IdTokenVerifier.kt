@@ -14,7 +14,7 @@ fun interface SignatureVerifier {
     fun verify(jwt: String): Boolean
 }
 
-/** TODO(jwks): replace with a JWKS-backed RS256 verifier (fetch keys from the issuer's jwks_uri). */
+/** Signature verification is done by [JwksSignatureVerifier] (RS256 against the issuer's JWKS). */
 object FailClosedSignatureVerifier : SignatureVerifier {
     override fun verify(jwt: String): Boolean = false
 }
