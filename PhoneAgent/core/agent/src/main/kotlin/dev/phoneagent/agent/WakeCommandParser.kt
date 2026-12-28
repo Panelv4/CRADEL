@@ -16,6 +16,19 @@ object WakeCommandParser {
     )
     private val TRAIL = Regex("""^(?:do|please|now)(?:\s+|$)""", RegexOption.IGNORE_CASE)
     private val PUNCT = Regex("""^[,.:;!\-—]+""")
+    private val FILLER_ONLY = Regex(
+        """^(?:(?:um+|uh+|ah+|eh+|er+|hm+|hmm+|like|just|well|so|oh+)\s*)+$""",
+        RegexOption.IGNORE_CASE,
+    )
+    /**
+     * Third-person / noun-phrase continuations where the speaker is talking *about*
+     * a cradle rather than addressing CRADEL (e.g. "the cradle is broken",
+     * "cradle of civilization", "cradle for the baby").
+     */
+    private val NON_ADDRESS_CONTINUATION = Regex(
+        """^(?:is|was|are|were|has|had|of|for|in|on|at|with|without|looks|seems|feels|sounds|rocking|holder|stand|dock|mount|grave)\b""",
+        RegexOption.IGNORE_CASE,
+    )
 
     private val EXACT = setOf(
         "cradel", "cradle", "craydel", "kradel", "cradell", "craydell",
@@ -86,10 +99,16 @@ object WakeCommandParser {
     }
 
     private fun commandOf(rest: String): String? {
-        var cmd = rest
-        cmd = TRAIL.replaceFirst(cmd, "").trim()
-        cmd = PUNCT.replaceFirst(cmd, "").trim()
-        return cmd.takeIf { it.length >= 2 }
+        var cmd = PUNCT.replaceFirst(rest.trim(), "").trim()
+        val hadExplicitCue = TRAIL.containsMatchIn(cmd)
+        if (hadExplicitCue) {
+            cmd = TRAIL.replaceFirst(cmd, "").trim()
+            cmd = PUNCT.replaceFirst(cmd, "").trim()
+        }
+        if (cmd.length < 2) return null
+        if (FILLER_ONLY.matches(cmd)) return null
+        if (!hadExplicitCue && NON_ADDRESS_CONTINUATION.containsMatchIn(cmd)) return null
+        return cmd
     }
 
     private fun normalize(raw: String): String =

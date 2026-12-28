@@ -54,4 +54,16 @@ class WakeCommandParserTest {
         assertEquals(3, WakeCommandParser.editDistance("credit", "cradel"))
         assertNull(WakeCommandParser.parse("credit card"))
     }
+
+    @Test
+    fun `casual mentions of cradle do not start a task`() {
+        assertNull(WakeCommandParser.parse("cradle is broken"))
+        assertNull(WakeCommandParser.parse("cradle was really loud"))
+        assertNull(WakeCommandParser.parse("cradle of civilization"))
+        assertNull(WakeCommandParser.parse("cradle for the baby"))
+        assertNull(WakeCommandParser.parse("cradle holder on my desk"))
+        assertNull(WakeCommandParser.parse("hey cradle uh um"))
+        assertNull(WakeCommandParser.parse("cradel do um"))
+        assertTrue(WakeCommandParser.isWakeOnly("hey cradle uh um"))
+    }
 }
