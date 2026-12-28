@@ -11,8 +11,8 @@ object AuditRedactor {
     private const val MASK = "[redacted]"
 
     private val sensitiveKeys = listOf(
-        "access_token", "refresh_token", "id_token", "api_key", "apikey", "api-key",
-        "client_secret", "password", "code_verifier",
+        "access_token", "refresh_token", "id_token", "token", "api_key", "apikey", "api-key",
+        "client_secret", "password", "code_verifier", "authorization",
     )
 
     // "key": "value"  or  key=value  (value = quoted string or non-space run)
