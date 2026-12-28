@@ -12,7 +12,7 @@ object AuditRedactor {
 
     private val sensitiveKeys = listOf(
         "access_token", "refresh_token", "id_token", "token", "api_key", "apikey", "api-key",
-        "client_secret", "password", "code_verifier", "authorization",
+        "client_secret", "password", "code_verifier",
     )
 
     // "key": "value"  or  key=value  (value = quoted string or non-space run)
